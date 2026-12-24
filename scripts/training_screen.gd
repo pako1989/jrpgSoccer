@@ -31,6 +31,7 @@ func _ready() -> void:
 	Snd.music("hub")
 	add_child(UI.bg("bg/school_sunset", 0.1))
 	_body = Control.new()
+	_body.mouse_filter = Control.MOUSE_FILTER_IGNORE      # altrimenti copre lo schermo e si prende i tocchi
 	add_child(UI.full(_body))
 	_menu()
 

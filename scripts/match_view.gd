@@ -133,7 +133,7 @@ func _exit_tree() -> void:
 
 func _intro() -> void:
 	Snd.play("whistle")
-	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Calcio d'inizio!")
+	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!")
 	sim.events = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] != "kickoff")
 	if tutorial:
 		await tip("mister", "La palla è nostra! Trascina il dito sulla metà sinistra dello schermo per guidare chi ha il pallone. Se non tocchi nulla, corre da solo verso la porta.")
@@ -153,7 +153,7 @@ func _build_hud() -> void:
 	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var h := UI.hbox(10)
 	_clock = UI.label("0'", 20, UI.GOLD)
-	_clock.custom_minimum_size.x = 30
+	_clock.custom_minimum_size.x = 70
 	_score = UI.label("", 22)
 	h.add_child(_clock)
 	h.add_child(_score)
@@ -392,7 +392,7 @@ func _sync(d: float) -> void:
 	_world.position = hs - c
 	_marks.queue_redraw()
 	_radar.queue_redraw()
-	_clock.text = "%d'" % int(sim.clock)
+	_clock.text = "%d° T  %d'" % [sim.half, int(sim.clock)]
 	_score.text = "%s  %d - %d  %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]]
 	var fo := _focus()
 	_name.visible = fo != null
@@ -457,7 +457,33 @@ func _play(e: Dictionary) -> void:
 			if not autoplay and sim.subs_left(0) > 0:
 				await _subs("Intervallo")
 			Snd.play("whistle")
+			await _cut.banner("Secondo tempo", "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
 			_cam = Vector2(800, 480)
+		"foul":
+			Snd.play("whistle")
+			var line := "%s su %s" % [e["def"].short, e["att"].short]
+			if e["pen"]:
+				await _cut.banner("Rigore!", "Fallo in area di " + line, 1.6)
+				await _tip_once("rigore", "Rigore! Scegli l'angolo. L'indizio sull'avversario è giusto più spesso di quanto sbagli.")
+			else:
+				await _cut.banner("Fallo!", line)
+				if e["att"].team == 0:
+					await _tip_once("punizione", "Punizione per noi! Vicino alla porta puoi tirare sopra la barriera, da lontano conviene passare.")
+				else:
+					await _tip_once("fallo", "Il contrasto può diventare fallo, soprattutto se chi lo fa è stanco. In area costa un rigore: lì meglio Blocco o Intercetto.")
+			_snap()
+		"corner":
+			Snd.play("whistle")
+			await _cut.banner("Calcio d'angolo", sim.names[e["team"]])
+			if e["team"] == 0:
+				await _tip_once("angolo", "Angolo! Scegli un compagno in area: se la palla arriva, può tirare al volo o di testa.")
+			_snap()
+		"offside":
+			Snd.play("whistle")
+			await _cut.banner("Fuorigioco!", "%s era oltre la difesa" % e["p"].short)
+			if e["p"].team == 0:
+				await _tip_once("fuorigioco", "Fuorigioco: chi riceve non può stare oltre l'ultimo difensore quando parte il passaggio. Nella mappa dei passaggi la linea gialla te lo mostra.")
+			_snap()
 		"penalties":
 			Snd.play("whistle3")
 			await _cut.banner("Calci di rigore!", "%d - %d al novantesimo" % [sim.score[0], sim.score[1]], 1.8)
@@ -475,6 +501,19 @@ func _play(e: Dictionary) -> void:
 func _refresh_techs() -> void:
 	for p: MatchSim.Player in sim.teams[0] + sim.bench[0]:
 		p.techs = Game.roster[p.id]["techs"].duplicate()
+
+
+## Spiega una regola la prima volta che capita, anche in partite diverse.
+func _tip_once(key: String, text: String) -> void:
+	if autoplay or Game.flags.has("regola_" + key):
+		return
+	Game.flags["regola_" + key] = 1
+	await tip("mister", text)
+
+
+## Dopo un calcio piazzato i giocatori hanno cambiato posto: la telecamera li segue subito.
+func _snap() -> void:
+	_cam = sim.ball
 
 
 func _final_text() -> String:
@@ -508,7 +547,7 @@ func _decide() -> void:
 	while picked.is_empty():
 		picked = await _choose_panel(d)
 		if picked["type"] == "pass":
-			var target := await _pick_target(d["actor"], picked, d["foe"], d["kind"] != "gk_ball")
+			var target := await _pick_target(d["actor"], picked, d["foe"], d["kind"] != "gk_ball", d["kind"] == "corner")
 			if target == null:
 				picked = {}
 				continue
@@ -596,6 +635,8 @@ func _choose_panel(d: Dictionary) -> Dictionary:
 			parts.append("%d%%" % int(o["chance"] * 100))
 		if o["cost"] > 0:
 			parts.append("G %d" % o["cost"])
+		if o.has("warn"):
+			parts.append(o["warn"])
 		if o.get("note", "") != "":
 			parts.append(o["note"])
 		if not parts.is_empty():
@@ -620,7 +661,7 @@ func _choose_panel(d: Dictionary) -> Dictionary:
 
 
 ## Mappa tattica: tocca un compagno per scegliere, tocca di nuovo per passare.
-func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, can_cancel: bool) -> MatchSim.Player:
+func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, can_cancel: bool, corner := false) -> MatchSim.Player:
 	var root := ColorRect.new()
 	root.color = Color(0.03, 0.05, 0.15, 0.9)
 	add_child(UI.full(root))
@@ -641,7 +682,11 @@ func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, ca
 	for p: MatchSim.Player in sim.teams[0]:
 		if p != from and p.role != "GK":
 			risk[p] = sim.pass_risk(from, p, o["mult"] * (1.5 if from.role == "GK" else 1.0), foe)
-	sel[0] = sim._best_target(from)
+	sel[0] = sim._best_target(from, corner)
+	var off := {}
+	if not corner:
+		for p: MatchSim.Player in risk:
+			off[p] = sim.is_offside(from, p)
 	var side := UI.vbox(6)
 	side.position = Vector2(field.position.x + fs.x + 10, 40)
 	root.add_child(side)
@@ -661,8 +706,8 @@ func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, ca
 		face.texture = DB.portrait(p.id, "happy")
 		nm.text = p.short
 		var r: float = risk[p]
-		rk.text = "Rischio %d%%" % int(r * 100)
-		rk.add_theme_color_override("font_color", rcol.call(r))
+		rk.text = "Fuorigioco!" if off.get(p, false) else "Rischio %d%%" % int(r * 100)
+		rk.add_theme_color_override("font_color", UI.RED if off.get(p, false) else rcol.call(r))
 		field.queue_redraw()
 	field.draw.connect(func() -> void:
 		field.draw_rect(Rect2(Vector2.ZERO, fs), Color("2f7f3c"))
@@ -675,7 +720,10 @@ func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, ca
 		for x: float in [0.0, MatchSim.W - 250]:
 			field.draw_rect(Rect2(x * k, 210 * k, 250 * k, 540 * k), wh, false, 2)
 		var s: MatchSim.Player = sel[0]
-		field.draw_line(from.pos * k, s.pos * k, rcol.call(risk[s]), 4)
+		if not corner:
+			var lx := maxf(sim.offside_line(0), from.pos.x) * k
+			field.draw_dashed_line(Vector2(lx, 0), Vector2(lx, fs.y), UI.GOLD, 2, 8)
+		field.draw_line(from.pos * k, s.pos * k, UI.RED if off.get(s, false) else rcol.call(risk[s]), 4)
 		for p: MatchSim.Player in sim.teams[1]:
 			field.draw_circle(p.pos * k, 6, Color("16224f"))
 			field.draw_circle(p.pos * k, 4.5, Color("7ac0ff") if p.stun <= 0 else Color("50607a"))
@@ -683,7 +731,7 @@ func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, ca
 			if p == s:
 				field.draw_circle(p.pos * k, 14, Color.WHITE)
 			field.draw_circle(p.pos * k, 11, Color("16224f"))
-			field.draw_circle(p.pos * k, 9.5, UI.ORANGE)
+			field.draw_circle(p.pos * k, 9.5, UI.RED.darkened(0.3) if off.get(p, false) else UI.ORANGE)
 			var num := str(int(DB.people[p.id]["num"]))
 			field.draw_string(UI.theme().default_font, p.pos * k + Vector2(-9, 6), num, HORIZONTAL_ALIGNMENT_CENTER, 18, 18, Color.WHITE)
 		field.draw_circle(from.pos * k, 8, Color.WHITE)
