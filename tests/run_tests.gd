@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -589,6 +589,38 @@ func new_sim(team: String, seed_: int, human: Array) -> Object:
 	m.human = human
 	m.setup(setup.ours(), setup.enemy(team, 8), seed_)
 	return m
+
+
+## Slancio: si riempie, si usa quando si vuole, dura poco e dimezza il costo delle tecniche.
+func t_surge() -> bool:
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	leo.techs = ["tiro_cometa"]
+	m.start_surge(0)
+	check(m.surge[0] == 0.0, "a barra vuota non parte")
+	var cost: int = m.opt(leo, "shot", "tiro_cometa")["cost"]
+	var v: float = m.val(leo, "tir")
+	for i in 20:
+		m._flow(0, "duel")
+	check(m.flow[0] == 100.0 and m.can_surge(0) and not m.can_surge(1), "barra piena")
+	m.events.clear()
+	m.start_surge(0)
+	check(m.events.size() == 1 and m.events[0]["type"] == "surge", "annuncio")
+	check(m.opt(leo, "shot", "tiro_cometa")["cost"] == ceili(cost / 2.0) and m.val(leo, "tir") > v, "effetti")
+	m._flow(0, "duel")
+	check(m.flow[0] == 0.0, "durante lo slancio la barra non si riempie")
+	m.surge[0] = 0.01
+	m.phase = 0
+	m.tick(0.05)
+	check(m.surge[0] == 0.0 and m.opt(leo, "shot", "tiro_cometa")["cost"] == cost, "finisce")
+	m.flow[1] = 100.0
+	m.phase = 0
+	m._give(m.teams[1][9])
+	m.teams[1][9].pos = Vector2(500, 480)
+	m.tick(0.02)
+	check(m.surge[1] > 0.0, "l'avversario lo usa in attacco")
+	return true
 
 
 func t_sim() -> bool:

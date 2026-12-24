@@ -29,6 +29,8 @@ const DUO_RANGE := 480.0      # distanza massima del compagno in una tecnica com
 const AREA := Vector2(250, 270)   # profondita' e mezza larghezza dell'area di rigore
 const THROW := 330.0          # quanto lontano arriva una rimessa con le mani
 const MIN_TEAM := 9           # sotto questo numero l'arbitro perdona: niente partite senza squadra
+const SURGE := 14.0           # secondi di corsa che dura uno slancio
+const FLOW := {"duel": 13.0, "tech": 6.0, "save": 20.0, "block": 12.0, "goal": 8.0, "hurt": 30.0}      # quanto riempie la barra
 const DUO_COST := 16.0        # grinta che ci mette il compagno
 
 enum Phase { RUN, FLIGHT, DECIDE, DONE }
@@ -86,6 +88,9 @@ var off: Array = [[], []]         # giocatori sostituiti
 var sent: Array = [[], []]        # espulsi
 var hint_truth := 0.78            # quanto spesso l'indizio e' vero
 var ai_tech := 1.0                # quanto l'avversario usa le tecniche
+
+var flow: Array = [0.0, 0.0]      # barra dello slancio, 0-100
+var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
 var used := {"dribble": 0.0, "pass": 0.0, "shot": 0.0}      # mosse del giocatore nei duelli, le ultime contano di piu'
@@ -179,7 +184,7 @@ func played(t: int) -> Array:
 
 ## Valore di una statistica adesso: chi e' stanco rende meno. Il portiere non si stanca correndo.
 func val(p: Player, stat: String) -> float:
-	return p.st[stat] * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
+	return p.st[stat] * (1.1 if surge[p.team] > 0.0 else 1.0) * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
 
 
 func goal_of(t: int) -> Vector2:      # porta che la squadra t attacca
@@ -236,7 +241,28 @@ func speed(p: Player) -> float:
 	var v := 74.0 + 46.0 * (1.0 - exp(-p.st["vel"] / 26.0))
 	if p == carrier:
 		v *= 0.93
+	if surge[p.team] > 0.0:
+		v *= 1.06
 	return v * (0.88 + 0.12 * p.gp / p.gp_max) * (0.92 + 0.08 * p.fresh)
+
+
+## La barra dello slancio si riempie con duelli vinti, tecniche, parate e gol; un gol subito la riempie di piu'.
+func _flow(t: int, why: String) -> void:
+	if surge[t] <= 0.0:
+		flow[t] = minf(100.0, flow[t] + FLOW[why])
+
+
+func can_surge(t: int) -> bool:
+	return flow[t] >= 100.0 and phase == Phase.RUN
+
+
+## Slancio: per un po' tutta la squadra rende di piu' e le tecniche costano la meta'.
+func start_surge(t: int) -> void:
+	if not can_surge(t):
+		return
+	flow[t] = 0.0
+	surge[t] = SURGE
+	_emit("surge", {"team": t, "p": _best_at(t, "tir")})
 
 
 ## Avanza la simulazione. dir = comando del giocatore (zero = automatico).
@@ -247,6 +273,10 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 	clock += minutes
 	_duel_cd -= dt
 	for tm in 2:
+		surge[tm] = maxf(0.0, surge[tm] - dt)
+		if not human[tm] and can_surge(tm) and carrier and carrier.pos.distance_to(goal_of(tm)) < W * 0.6:
+			start_surge(tm)
+			return
 		for p: Player in teams[tm]:
 			p.stun = maxf(0.0, p.stun - dt)
 			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * (0.0085 if p.moving else 0.004))
@@ -418,7 +448,10 @@ func opt(p: Player, type: String, tech := "") -> Dictionary:
 	if tech == "":
 		return {"type": type, "tech": "", "label": BASE_LABEL.get(type, type), "cost": BASE_COST.get(type, 0), "mult": 1.0, "enabled": true}
 	var t: Dictionary = DB.techs[tech]
-	var o := {"type": type, "tech": tech, "label": t["name"], "cost": int(t["cost"]), "mult": float(t["mult"]), "enabled": p.gp >= t["cost"]}
+	var o := {"type": type, "tech": tech, "label": t["name"], "cost": int(t["cost"]), "mult": float(t["mult"])}
+	if surge[p.team] > 0.0:
+		o["cost"] = ceili(o["cost"] / 2.0)
+	o["enabled"] = p.gp >= o["cost"]
 	if t.has("duo"):
 		var mate := by_id(p.team, t["duo"])
 		o["mate"] = mate
@@ -549,7 +582,7 @@ func _dist_factor(d: float) -> float:
 
 
 func _save_value(k: Player, mult: float) -> float:
-	return k.st["par"] * 1.22 * mult * (0.72 + 0.28 * k.gp / k.gp_max)
+	return k.st["par"] * (1.05 if surge[k.team] > 0.0 else 1.0) * 1.22 * mult * (0.72 + 0.28 * k.gp / k.gp_max)
 
 
 ## Stima della probabilita' di segnare, mostrata nel menu.
@@ -980,6 +1013,9 @@ func _resolve_duel() -> void:
 		return
 	var chance := duel_chance(a, {"type": ao["type"], "mult": ao["mult"] * ka}, d, {"type": dop["type"], "mult": dop["mult"] * kd})
 	var win := rng.randf() < chance
+	_flow(a.team if win else d.team, "duel")
+	if (ao if win else dop)["tech"] != "":
+		_flow(a.team if win else d.team, "tech")
 	if ao["type"] == "onetwo":
 		target = _partner(a)
 	elif ao["type"] == "pass" and target == null:
@@ -1138,6 +1174,7 @@ func _begin_shot(p: Player, o: Dictionary, aerial: bool, active: Player, active_
 		b.stun = 1.4
 		if hit:
 			stopped = b
+			_flow(b.team, "block")
 			b.duels += 1
 			break
 		pw *= 0.86 if b == active else 0.93
@@ -1191,12 +1228,15 @@ func _finish_shot(ko: Dictionary) -> void:
 	var res := "goal"
 	if saved:
 		gk.saves += 1
+		_flow(gk.team, "save")
 		if gk.team == 0 and ko["tech"] != "":
 			feats["glove"] += 1
 		res = "punch" if ko.get("punch", false) else "catch"
 	_emit("save", {"p": p, "o": o, "gk": gk, "ko": ko, "result": res})
 	if res == "goal":
 		score[p.team] += 1
+		_flow(p.team, "goal")
+		_flow(1 - p.team, "hurt")
 		p.goals += 1
 		if p.team == 0:
 			feats["tech"] += int(o["tech"] != "")

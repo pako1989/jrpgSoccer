@@ -112,6 +112,8 @@ func play(m: Object, ev: Dictionary) -> void:
 			count(m, ev)
 			continue
 		m.tick(1.0 / 20.0)
+		if m.can_surge(0) and m.carrier and m.carrier.team == 0:      # come un giocatore attento: si parte con il pallone
+			m.start_surge(0)
 		if m.can_command() and m.carrier.pos.distance_to(m.goal_of(0)) < 260.0 and luck.randf() < 0.05:
 			m.open_command()
 		if m.half > half and m.phase == 0:

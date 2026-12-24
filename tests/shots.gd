@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -627,3 +627,24 @@ func s_quests(m: Control) -> void:
 	game.flags["fot2"] = 1
 	await at(m, 14, 0, "casa", 240, 150)
 	await snap("quest_casa")
+
+
+func s_surge(m: Control) -> void:
+	game.new_game()
+	game.chapter = 3
+	var v := await mk(m, "lupi")
+	game.flags["regola_slancio"] = 1
+	while v._busy:
+		await secs(0.05)
+	v.sim.flow = [100.0, 60.0]
+	v.sim._duel_cd = 9.0
+	await secs(0.4)
+	await snap("surge_pronto")
+	v._on_surge()
+	await secs(0.7)
+	await snap("surge_annuncio")
+	await secs(1.3)
+	await snap("surge_corsa")
+	v.sim.open_command()
+	await secs(0.6)
+	await snap("surge_comandi")
