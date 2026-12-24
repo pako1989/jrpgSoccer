@@ -3,14 +3,14 @@ import sys,os,cv2,numpy as np
 from PIL import Image,ImageFilter,ImageDraw
 from diffusers import StableDiffusionXLInpaintPipeline
 from pipe import *
-import chars
+import chars,auto
 CAS=cv2.CascadeClassifier('/home/user/models/face/lbpcascade_animeface.xml')
 EX={
-"happy":"happy, closed eyes, big open smile, open mouth, laughing",
+"happy":"happy, ^_^, closed eyes, big smile, open mouth, raised eyebrows",
 "determined":"determined, v-shaped eyebrows, serious, closed mouth, fierce eyes",
 "shout":"shouting, angry, wide open mouth, teeth, v-shaped eyebrows",
-"shock":"surprised, shocked, wide-eyed, constricted pupils, raised eyebrows, open mouth",
-"sad":"sad, frown, raised inner eyebrows, looking down, closed mouth",
+"shock":"surprised, wide-eyed, small pupils, raised eyebrows, open mouth, sweatdrop",
+"sad":"sad, worried, furrowed brow, looking down, half-closed eyes",
 }
 def face(im):
     g=cv2.cvtColor(np.asarray(im.convert('RGB')),cv2.COLOR_RGB2GRAY)
@@ -31,12 +31,13 @@ def run(p,k,src,out,exprs,seed=1,st=.72,steps=24,N=640):
     m=Image.new('L',(N,N),0);d=ImageDraw.Draw(m)
     fx,fy=(cx-x0)/s*N,(cy-y0)/s*N;r=w/s*N/2
     d.ellipse((fx-r*.88,fy-r*.62,fx+r*.88,fy+r*.98),fill=255);soft=m.filter(ImageFilter.GaussianBlur(9))
-    a,b,cl=chars.C[k];hair=', '.join(t for t in b.split(', ') if not any(q in t for q in('smile','grin','serious','calm','cold','happy')))
+    a,b,cl=auto.desc(k);hair=', '.join(t for t in b.split(', ') if not any(q in t for q in('smile','grin','smirk','serious','calm','stern','laugh','open mouth','sharp eyes')))
     for e in exprs:
+        if os.path.exists(f'{out}/{k}_{e}.png'): continue
         t=time.time()
         pr=f"{a}, original, safe, solo, portrait, close-up, face, {EX[e]}, {hair}, anime coloring, game cg, {chars.Q}"
         with torch.inference_mode():
-            o=p(pr,image=c,mask_image=m,strength=st,width=N,height=N,negative_prompt=chars.NEG+', tears',num_inference_steps=steps,guidance_scale=6,generator=torch.Generator().manual_seed(seed)).images[0]
+            o=p(pr,image=c,mask_image=m,strength={"happy":.9,"shock":.9,"sad":.84}.get(e,.8),width=N,height=N,negative_prompt=auto.neg(k),num_inference_steps=steps,guidance_scale=6,generator=torch.Generator().manual_seed(seed)).images[0]
         full=im.copy();full.paste(Image.composite(o,c,soft).resize((s,s),Image.LANCZOS),(x0,y0));full.save(f'{out}/{k}_{e}.png')
         print(e,'%.0fs'%(time.time()-t),flush=True)
 if __name__=='__main__':

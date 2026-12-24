@@ -109,6 +109,7 @@ static func full(c: Control) -> Control:
 static func bg(tex: String, dim := 0.0) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = DB.tex(tex)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.modulate = Color.WHITE.lerp(Color("101840"), dim)

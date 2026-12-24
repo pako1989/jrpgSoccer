@@ -26,6 +26,8 @@ var map: Dictionary = {}      # geometria delle zone
 var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
 var _tex: Dictionary = {}
 var action_order: Array = []
+## Pose anime: posizione e rotazione della testa (vuoto finche' i corpi non ci sono tutti).
+var bodies: Dictionary = {}
 
 
 func _init() -> void:
@@ -37,6 +39,8 @@ func _init() -> void:
 	map = _json("res://data/map.json")
 	world = _json("res://data/world.json")
 	action_order = _json("res://data/action_atlas.json")["order"]
+	if FileAccess.file_exists("res://data/bodies.json"):
+		bodies = _json("res://data/bodies.json")
 	for k: String in teams:
 		for p: Dictionary in teams[k]["players"] + teams[k].get("bench", []):
 			p["team"] = k
@@ -50,6 +54,10 @@ func _json(path: String) -> Dictionary:
 
 
 func tex(path: String) -> Texture2D:
+	if path.begins_with("bg/"):
+		var hd := art("bg_hd/" + path.trim_prefix("bg/"))
+		if hd:
+			return hd
 	if not _tex.has(path):
 		_tex[path] = load("res://assets/" + path + ".png")
 	return _tex[path]

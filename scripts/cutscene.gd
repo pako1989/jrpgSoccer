@@ -36,6 +36,7 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://assets/speed.gdshader")
 	_bg.material = _mat
+	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(UI.full(_bg))
 	_stage = Node2D.new()
 	add_child(_stage)
@@ -71,7 +72,11 @@ func _process(d: float) -> void:
 
 
 func _pose(s: Sprite2D, pose: String) -> void:
-	s.texture = DB.action(s.get_meta("id"), pose)
+	var id: String = s.get_meta("id")
+	if AnimeBody.has(id):
+		AnimeBody.pose(s, id, pose, s.offset)
+	else:
+		s.texture = DB.action(id, pose)
 
 
 func _spr(id: String, pose: String, x: float, flip := false, y := GROUND) -> Sprite2D:
@@ -199,6 +204,7 @@ func cutin(pid: String, tech: String, right := false) -> void:
 	m.set_shader_parameter("glow", col.lightened(0.3))
 	m.set_shader_parameter("px", size / 2)
 	back.material = m
+	back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	root.add_child(back)
 	var scene := DB.art("specials/" + tech)
 	if scene:

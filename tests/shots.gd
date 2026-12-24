@@ -112,7 +112,7 @@ func s_duo(m: Control) -> void:
 
 func s_story(m: Control) -> void:
 	var s: Control = cls("story_screen").new()
-	s.setup(db.chapters[0]["intro"].slice(6))
+	s.setup(db.chapters[0]["outro"])
 	await go(m, s)
 	for i in 7:
 		s.advance()

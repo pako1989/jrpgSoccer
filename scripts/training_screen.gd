@@ -113,7 +113,8 @@ func _start() -> void:
 	_playing = true
 	_round = 0
 	_pts = 0
-	_spr = UI.pic(DB.action(_who, "ready"), Vector2(264, 252))
+	_spr = UI.pic(null, Vector2(264, 252))
+	_pose("ready")
 	_spr.position = Vector2(size.x / 2 - 132, size.y - 330)
 	_body.add_child(_spr)
 	_msg = UI.label("Tocca quando il cursore è al centro!", 28, Color.WHITE, 8)
@@ -130,12 +131,21 @@ func _start() -> void:
 	_new_round()
 
 
+func _pose(p: String) -> void:
+	if AnimeBody.has(_who):
+		AnimeBody.pose(_spr, _who, p, _spr.size / 2 / 1.5)
+		_spr.get_node("Anime").scale = Vector2(1.5, 1.5)
+		_spr.get_node("Anime").position = _spr.size / 2
+	else:
+		_spr.texture = DB.action(_who, p)
+
+
 func _new_round() -> void:
 	_pos = 0.0
 	_vel = 0.75 + _round * 0.28
 	_w = 0.24 - _round * 0.045
 	_zone = randf_range(0.3, 0.85)
-	_spr.texture = DB.action(_who, "ready")
+	_pose("ready")
 	_run = true
 
 
@@ -174,16 +184,16 @@ func tap() -> void:
 		_pts += 2
 		_msg.text = "PERFETTO!"
 		Snd.play("perfect")
-		_spr.texture = DB.action(_who, poses[0])
+		_pose(poses[0])
 	elif off <= _w / 2:
 		_pts += 1
 		_msg.text = "Bene!"
 		Snd.play("good")
-		_spr.texture = DB.action(_who, poses[0])
+		_pose(poses[0])
 	else:
 		_msg.text = "Mancato..."
 		Snd.play("fail")
-		_spr.texture = DB.action(_who, poses[1])
+		_pose(poses[1])
 	_round += 1
 	await get_tree().create_timer(0.8).timeout
 	if not is_inside_tree():
@@ -215,7 +225,7 @@ func _result() -> void:
 	Game.save_game()
 	Snd.play("levelup")
 	_bar.hide()
-	_spr.texture = DB.action(_who, "win")
+	_pose("win")
 	var line := "%s   Esperienza +%d" % ["   ".join(tx), xp]
 	if r["levels"] > 0:
 		line += "   Livello %d!" % Game.roster[_who]["lv"]
