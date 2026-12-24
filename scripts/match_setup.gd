@@ -11,7 +11,7 @@ const DIFF_DESC: Array[String] = [
 const DIFF := [
 	{"stats": 0.85, "hint": 0.9, "tech": 0.6},
 	{"stats": 0.98, "hint": 0.8, "tech": 0.9},
-	{"stats": 1.08, "hint": 0.68, "tech": 1.2},
+	{"stats": 1.04, "hint": 0.68, "tech": 1.2},
 ]
 
 
@@ -21,7 +21,8 @@ static func difficulty() -> Dictionary:
 
 static func enemy(team: String, level: int) -> Dictionary:
 	var t: Dictionary = DB.teams[team]
-	var k: float = difficulty()["stats"]
+	var style: Dictionary = DB.styles.get(team, {})
+	var k: float = difficulty()["stats"] * style.get("k", 1.0)
 	var ps: Array = []
 	for p: Dictionary in t["players"]:
 		var st := DB.stats_at(p["id"], level)
@@ -29,7 +30,7 @@ static func enemy(team: String, level: int) -> Dictionary:
 			if s != "gri":
 				st[s] = maxi(1, roundi(st[s] * k))
 		ps.append({"id": p["id"], "stats": st, "techs": DB.techs_at(p["id"], level)})
-	return {"short": t["short"], "formation": t["formation"], "players": ps}
+	return {"short": t["short"], "formation": t["formation"], "players": ps, "style": style}
 
 
 static func ours() -> Dictionary:

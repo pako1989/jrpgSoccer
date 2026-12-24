@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -275,6 +275,30 @@ func mk(m: Control, team := "falco", tut := false) -> Control:
 	v.setup(setup.ours(), setup.enemy(team, 12), {"night": team == "falco", "tutorial": tut, "seed": 5})
 	await go(m, v)
 	return v
+
+
+func s_scout(m: Control) -> void:
+	game.new_game()
+	game.chapter = 7
+	game.stage = "match"
+	m._from_menu = true
+	await go(m, cls("hub_screen").new())
+	await snap("scout_hub")
+	game.tutorial_done = true
+	m.play_match("draghi", 21, false)
+	await secs(4.5)
+	await snap("scout_tip")
+	m._screen._quit = true
+	var x := await scene(m, "falco")
+	var s: Object = x[1]
+	s.style[1] = db.styles["falco"]
+	for i in 6:
+		s._note_move("dribble")
+	s._begin_duel(s.teams[0][7], s.teams[1][2])
+	x[0]._decide()
+	await secs(0.4)
+	await snap("scout_expected")
+	game.new_game()
 
 
 func s_match(m: Control) -> void:

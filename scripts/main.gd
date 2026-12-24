@@ -112,7 +112,7 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 	var v := MatchView.new()
 	var ch: Dictionary = {} if friendly else DB.chapters[Game.chapter]
 	var night: bool = ch.get("stadium", "day") == "night"
-	v.setup(MatchSetup.ours(), MatchSetup.enemy(team, level), {"knockout": ch.get("knockout", false), "night": night, "tutorial": not Game.tutorial_done})
+	v.setup(MatchSetup.ours(), MatchSetup.enemy(team, level), {"knockout": ch.get("knockout", false), "night": night, "tutorial": not Game.tutorial_done, "scout": team})
 	if not friendly:
 		v.story_halftime = func(sim: MatchSim) -> void: await _halftime(v, sim, ch)
 	v.finished.connect(func(sim: MatchSim) -> void:

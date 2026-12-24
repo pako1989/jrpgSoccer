@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -466,6 +466,36 @@ func t_shop() -> bool:
 	return true
 
 
+func t_styles() -> bool:
+	var f: Font = load("res://assets/fonts/CometaSans.ttf")
+	for ch: Dictionary in db.chapters:
+		var s: Dictionary = db.styles.get(ch["opponent"], {})
+		check(s.has("tip") and s.has("name"), "stile di " + ch["opponent"])
+		check(f.get_multiline_string_size(s["tip"], HORIZONTAL_ALIGNMENT_LEFT, 440, 22).y <= f.get_height(22) * 4 + 1, "consiglio lungo " + ch["opponent"])
+	# chi studia le mosse risponde con quella giusta, ma solo a chi si ripete
+	game.new_game()
+	var m := new_sim("falco", 3, [true, false])
+	var a: Object = m.teams[0][9]
+	var d: Object = m.teams[1][2]
+	var share := func() -> float:
+		var n := 0
+		for i in 400:
+			n += int(m._ai_defend(a, d)["type"] == "tackle")
+		return n / 400.0
+	a.pos = Vector2(700, 480)
+	var before: float = share.call()
+	check(m.expected() == "", "all'inizio non sa niente")
+	for i in 8:
+		m._note_move("dribble")
+	check(share.call() > before + 0.08 and m.expected() == "dribble", "impara il dribbling %.2f > %.2f" % [share.call(), before])
+	for i in 4:
+		m._note_move("pass")
+		m._note_move("shot")
+	check(m.expected() == "", "chi cambia mossa torna imprevedibile")
+	game.new_game()
+	return true
+
+
 func new_sim(team: String, seed_: int, human: Array) -> Object:
 	var setup: GDScript = load("res://scripts/match_setup.gd")
 	var m: Object = load("res://scripts/match_sim.gd").new()
@@ -607,6 +637,7 @@ func t_touch() -> bool:
 	root.add_child(main)
 	await create_timer(0.6).timeout
 	game.tutorial_done = true
+	game.flags["stile_molo"] = 1
 	main.play_match("molo", 2, true)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -814,6 +845,7 @@ func t_halftime() -> bool:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.6).timeout
+	game.flags["stile_falco"] = 1
 	main.play_match("falco", 12, false)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
