@@ -114,7 +114,3 @@ if __name__ == '__main__':
         jobs = [j for j in jobs if j[0]['id'] in sys.argv[1:]]
     with ProcessPoolExecutor(4) as ex:
         list(ex.map(job, jobs))
-    if len(sys.argv) > 1:
-        jobs = [j for j in jobs if j[0]['id'] in sys.argv[1:]]
-    with ProcessPoolExecutor(4) as ex:
-        list(ex.map(job, jobs))

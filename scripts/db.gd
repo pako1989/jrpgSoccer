@@ -22,6 +22,8 @@ var teams: Dictionary = {}
 var techs: Dictionary = {}
 var chapters: Array = []
 var people: Dictionary = {}
+var map: Dictionary = {}      # geometria delle zone
+var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
 var _tex: Dictionary = {}
 var action_order: Array = []
 
@@ -32,6 +34,8 @@ func _init() -> void:
 	techs.erase("_comment")
 	teams.erase("_comment")
 	chapters = _json("res://data/story.json")["chapters"]
+	map = _json("res://data/map.json")
+	world = _json("res://data/world.json")
 	action_order = _json("res://data/action_atlas.json")["order"]
 	for k: String in teams:
 		for p: Dictionary in teams[k]["players"] + teams[k].get("bench", []):
