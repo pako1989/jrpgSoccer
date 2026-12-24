@@ -11,6 +11,8 @@ TM={'day':'day, blue sky, fluffy cumulonimbus clouds, sunlight','sunset':'sunset
 NEG="1girl, 1boy, close-up, pixel art, text, watermark, signature, logo, lowres, jpeg artifacts, worst quality, low quality, low score, bad score, blurry, bad perspective, flat color"
 ST={'stadium':.85}
 def job(k):
+    if k[:4]=='map_':
+        import importlib,mappa;importlib.reload(mappa);return mappa.job(k[4:])
     s,_,t=k.partition('_');n='comet, '+TM['night'] if k=='island_night' else 'crescent moon, '+TM['night'] if k=='town_night' else TM.get(t,'')
     im=Image.open(R+k+'.png').convert('RGB').resize((1344,608),Image.LANCZOS).filter(ImageFilter.GaussianBlur(1))
     return im,f"no humans, scenery, {SC[s]}, {n}, wide shot, anime background, detailed, painterly, {Q}",ST.get(s,.8)

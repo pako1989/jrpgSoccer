@@ -158,7 +158,10 @@ func load_area(area: String, at: Vector2, dir: String) -> void:
 	_map = DB.map[area]
 	Game.area = area
 	var ground := Sprite2D.new()
-	ground.texture = DB.tex("map/g_" + area)
+	var fine := DB.art("map_hd/g_" + area)
+	ground.texture = fine if fine else DB.tex("map/g_" + area)
+	ground.scale = Vector2(_map["w"], _map["h"]) / ground.texture.get_size()
+	ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ground.centered = false
 	world.add_child(ground)
 	_water = Node2D.new()
@@ -191,9 +194,13 @@ func load_area(area: String, at: Vector2, dir: String) -> void:
 
 func _prop(n: String, at: Vector2) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = DB.tex("map/" + n)
+	var low := DB.tex("map/" + n)
+	var fine := DB.art("map_hd/" + n)
+	s.texture = fine if fine else low
 	s.centered = false
-	s.offset = Vector2(-s.texture.get_width() / 2, -s.texture.get_height())
+	s.offset = Vector2(-s.texture.get_width() / 2.0, -s.texture.get_height())
+	s.scale = low.get_size() / s.texture.get_size()
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	s.position = at
 	_sorted.add_child(s)
 	return s
