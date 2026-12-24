@@ -34,7 +34,7 @@ func _init() -> void:
 	chapters = _json("res://data/story.json")["chapters"]
 	action_order = _json("res://data/action_atlas.json")["order"]
 	for k: String in teams:
-		for p: Dictionary in teams[k]["players"]:
+		for p: Dictionary in teams[k]["players"] + teams[k].get("bench", []):
 			p["team"] = k
 			people[p["id"]] = p
 

@@ -18,12 +18,17 @@ func setup(sim: MatchSim, level: int, friendly: bool) -> void:
 	if not sim.pens.is_empty():
 		_sub += "  (%d - %d rig.)" % [sim.pens["s"][0], sim.pens["s"][1]]
 	var base := Game.match_xp(level, _won, friendly)
-	for p: MatchSim.Player in sim.teams[0]:
+	for p: MatchSim.Player in sim.played(0):
 		var xp := base + p.goals * 25 + p.duels * 5 + p.saves * 10
 		Game.goals[p.id] = int(Game.goals.get(p.id, 0)) + p.goals
 		var before: int = Game.roster[p.id]["lv"]
 		var r := Game.add_xp(p.id, xp)
 		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "v": p.goals * 3 + p.duels + p.saves * 1.5})
+	for p: MatchSim.Player in sim.bench[0]:       # chi resta in panchina impara guardando
+		var before: int = Game.roster[p.id]["lv"]
+		var xp := int(base * 0.7)
+		var r := Game.add_xp(p.id, xp)
+		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "v": -1})
 
 
 func _ready() -> void:

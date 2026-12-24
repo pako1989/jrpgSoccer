@@ -4,7 +4,10 @@ extends Node
 const VERSION := 1
 var save_path := "user://save.json"
 
-var chapter := 0            # capitolo da giocare (5 = storia finita)
+var chapter := 0:           # capitolo da giocare (quanti sono i capitoli = storia finita)
+	set(v):
+		chapter = v
+		recruit()
 var stage := "intro"        # intro | match : cosa fare nel capitolo
 var sessions := 0           # allenamenti disponibili
 var formation := "4-3-3"
@@ -14,7 +17,7 @@ var wins := 0
 var losses := 0
 var goals: Dictionary = {}
 var tutorial_done := false
-var options := {"music": 0.7, "sfx": 0.9, "half": 1, "fast": false, "vibrate": true, "flash": true, "shake": true}
+var options := {"music": 0.7, "sfx": 0.9, "half": 1, "difficulty": 1, "fast": false, "vibrate": true, "flash": true, "shake": true}
 
 
 func _ready() -> void:
@@ -23,19 +26,37 @@ func _ready() -> void:
 
 
 func new_game() -> void:
+	roster = {}
 	chapter = 0
 	stage = "intro"
 	sessions = 0
 	formation = "4-3-3"
 	order = []
-	roster = {}
 	wins = 0
 	losses = 0
 	goals = {}
 	tutorial_done = false
 	for p: Dictionary in DB.teams["cometa"]["players"]:
 		order.append(p["id"])
-		roster[p["id"]] = {"lv": 1, "xp": 0, "bonus": {}, "techs": DB.techs_at(p["id"], 1)}
+		roster[p["id"]] = _fresh(p["id"], 1)
+
+
+func _fresh(id: String, lv: int) -> Dictionary:
+	return {"lv": lv, "xp": 0, "bonus": {}, "techs": DB.techs_at(id, lv)}
+
+
+## Le riserve entrano in squadra al capitolo "join", con un livello vicino a quello dei titolari.
+func recruit() -> void:
+	if roster.is_empty():
+		return
+	for p: Dictionary in DB.teams["cometa"]["bench"]:
+		if chapter >= int(p["join"]) and not roster.has(p["id"]):
+			roster[p["id"]] = _fresh(p["id"], maxi(1, int(avg_level())))
+
+
+## Chi e' in squadra ma non tra i titolari.
+func bench() -> Array:
+	return roster.keys().filter(func(id: String) -> bool: return not id in order)
 
 
 func finished() -> bool:
@@ -79,9 +100,9 @@ func add_bonus(id: String, stat: String, v: int) -> void:
 
 func avg_level() -> float:
 	var s := 0.0
-	for id: String in roster:
+	for id: String in order:
 		s += roster[id]["lv"]
-	return s / roster.size()
+	return s / order.size()
 
 
 ## Esperienza per una partita: di base circa tre livelli contro un avversario pari grado.
@@ -103,7 +124,6 @@ func from_dict(d: Dictionary) -> bool:
 	if int(d.get("version", 0)) != VERSION or not d.get("roster") is Dictionary or not d.get("order") is Array:
 		return false
 	new_game()
-	chapter = clampi(int(d.get("chapter", 0)), 0, DB.chapters.size())
 	stage = str(d.get("stage", "intro"))
 	sessions = int(d.get("sessions", 0))
 	formation = d["formation"] if DB.FORMATIONS.has(d.get("formation")) else "4-3-3"
@@ -111,6 +131,9 @@ func from_dict(d: Dictionary) -> bool:
 	losses = int(d.get("losses", 0))
 	goals = d.get("goals", {})
 	tutorial_done = bool(d.get("tutorial_done", false))
+	for p: Dictionary in DB.teams["cometa"]["bench"]:
+		if d["roster"].has(p["id"]):
+			roster[p["id"]] = _fresh(p["id"], 1)
 	for id: String in roster:
 		var r: Variant = d["roster"].get(id)
 		if r is Dictionary:
@@ -121,8 +144,12 @@ func from_dict(d: Dictionary) -> bool:
 			for t: String in r.get("techs", []):
 				if DB.techs.has(t) and not t in roster[id]["techs"]:
 					roster[id]["techs"].append(t)
+			for t: String in DB.techs_at(id, roster[id]["lv"]):     # tecniche aggiunte da una versione piu' nuova
+				if not t in roster[id]["techs"]:
+					roster[id]["techs"].append(t)
+	chapter = clampi(int(d.get("chapter", 0)), 0, DB.chapters.size())      # arruola le riserve mancanti
 	var o: Array = d["order"]
-	if o.size() == 11 and o.all(func(i: Variant) -> bool: return roster.has(i)) and o[0] == "dario":
+	if o.size() == 11 and o.all(func(i: Variant) -> bool: return roster.has(i)) and DB.people[o[0]]["role"] == "GK":
 		order = o
 	return true
 

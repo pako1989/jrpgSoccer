@@ -8,7 +8,7 @@ const DRILLS := [
 	{"name": "Passaggi", "stats": ["pas", "int"], "col": "35a86a", "desc": "Passaggio e intercetto"},
 	{"name": "Muro", "stats": ["con", "blo"], "col": "b07a3a", "desc": "Contrasto e blocco"},
 	{"name": "Corsa sul mare", "stats": ["gri"], "col": "d0a020", "desc": "Grinta massima"},
-	{"name": "Parate", "stats": ["par"], "col": "2f9aa8", "desc": "Solo per Dario", "only": "dario"},
+	{"name": "Parate", "stats": ["par"], "col": "2f9aa8", "desc": "Solo per i portieri", "keeper": true},
 ]
 
 var _drill := 0
@@ -61,9 +61,10 @@ func _menu() -> void:
 		var d: Dictionary = DRILLS[i]
 		var b := UI.button("%s: %s" % [d["name"], d["desc"]], func() -> void:
 			_drill = i
-			if d.has("only"):
-				_who = d["only"]
-			elif _who == "dario" and "tir" in d["stats"]:
+			var gk: bool = DB.people[_who]["role"] == "GK"
+			if d.has("keeper") and not gk:
+				_who = Game.order[0]
+			elif gk and "tir" in d["stats"]:
 				_who = "leo"
 			_menu(), Vector2(306, 43), Color(d["col"]) if i == _drill else Color("3a4468"))
 		a.add_child(b)
@@ -72,14 +73,18 @@ func _menu() -> void:
 	h.add_child(r)
 	var g := GridContainer.new()
 	g.columns = 4
-	r.add_child(g)
-	var only: String = DRILLS[_drill].get("only", "")
-	for id: String in Game.order:
+	var sc := UI.scroll()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	sc.add_child(g)
+	r.add_child(sc)
+	var only: bool = DRILLS[_drill].has("keeper")
+	for id: String in Game.order + Game.bench():
 		var b := Button.new()
 		b.focus_mode = Control.FOCUS_NONE
 		b.custom_minimum_size = Vector2(66, 58)
 		UI.tint(b, UI.ORANGE if id == _who else Color("3a4468"))
-		b.disabled = only != "" and id != only
+		b.disabled = only and DB.people[id]["role"] != "GK"
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		b.clip_contents = true
 		var p := UI.pic(DB.portrait(id), Vector2(56, 56))
 		p.position = Vector2(5, 1)

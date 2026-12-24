@@ -64,10 +64,16 @@ func _new() -> void:
 	if Game.has_save():
 		var c := ConfirmPanel.new()
 		c.text = "Vuoi ricominciare da capo? La partita salvata verrà cancellata."
-		c.yes.connect(_start)
+		c.yes.connect(_ask_difficulty)
 		add_child(c)
 	else:
-		_start()
+		_ask_difficulty()
+
+
+func _ask_difficulty() -> void:
+	var p := DifficultyPanel.new()
+	p.chosen.connect(_start)
+	add_child(p)
 
 
 func _start() -> void:

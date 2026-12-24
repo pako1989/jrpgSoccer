@@ -20,6 +20,10 @@ const MATCHUP := {
 const HINT_ATT := {"dribble": "Punta dritto l'avversario!", "pass": "Alza la testa: cerca un compagno.", "onetwo": "Scambia uno sguardo con un compagno...", "shot": "Carica la gamba per tirare!"}
 const HINT_DEF := {"tackle": "Si lancia in avanti!", "intercept": "Copre le linee di passaggio.", "block": "Si piazza davanti alla porta."}
 
+const MAX_SUBS := 3
+const DUO_RANGE := 480.0      # distanza massima del compagno in una tecnica combinata
+const DUO_COST := 16.0        # grinta che ci mette il compagno
+
 enum Phase { RUN, FLIGHT, DECIDE, DONE }
 
 
@@ -34,6 +38,8 @@ class Player:
 	var face := Vector2.RIGHT
 	var moving := false
 	var stun := 0.0
+	var fresh := 1.0          # energia: cala correndo, 0-1
+	var tire := 1.0           # quanto in fretta si stanca
 	var gp := 100.0
 	var gp_max := 100.0
 	var st: Dictionary = {}
@@ -63,6 +69,11 @@ var shots: Array = [0, 0]
 var possession: Array = [0.0, 0.0]
 var pens: Dictionary = {}
 
+var bench: Array = [[], []]       # riserve che possono ancora entrare
+var off: Array = [[], []]         # giocatori usciti
+var hint_truth := 0.78            # quanto spesso l'indizio e' vero
+var ai_tech := 1.0                # quanto l'avversario usa le tecniche
+
 var _duel: Dictionary = {}
 var _shot: Dictionary = {}
 var _flight: Dictionary = {}
@@ -82,22 +93,74 @@ func setup(t0: Dictionary, t1: Dictionary, seed_ := 0) -> void:
 		teams[t] = []
 		var f: Array = DB.FORMATIONS[d["formation"]]
 		for i in 11:
-			var src: Dictionary = d["players"][i]
-			var p := Player.new()
-			p.team = t
+			var p := _make(t, d["players"][i])
 			p.idx = i
-			p.id = src["id"]
-			p.short = DB.people[p.id]["short"]
 			p.role = "GK" if i == 0 else ("DF" if f[i][0] < 0.25 else ("MF" if f[i][0] < 0.44 else "FW"))
-			p.st = src["stats"]
-			p.techs = src["techs"]
-			p.gp_max = p.st["gri"]
-			p.gp = p.gp_max
 			p.home = Vector2(f[i][0] * W, f[i][1] * H)
 			if t == 1:
 				p.home = Vector2(W - p.home.x, H - p.home.y)
 			teams[t].append(p)
+		bench[t] = d.get("bench", []).map(func(src: Dictionary) -> Player: return _make(t, src))
+		off[t] = []
 	_kickoff(0)
+
+
+func _make(t: int, src: Dictionary) -> Player:
+	var p := Player.new()
+	p.team = t
+	p.id = src["id"]
+	p.short = DB.people[p.id]["short"]
+	p.role = DB.people[p.id]["role"]
+	p.st = src["stats"]
+	p.techs = src["techs"]
+	p.gp_max = p.st["gri"]
+	p.gp = p.gp_max
+	p.tire = 115.0 / DB.people[p.id]["s"][8]
+	return p
+
+
+# ---------------------------------------------------------------- sostituzioni
+
+func subs_left(t: int) -> int:
+	return mini(MAX_SUBS - off[t].size(), bench[t].size())
+
+
+func can_sub(out: Player, inn: Player) -> bool:
+	return (phase == Phase.RUN or phase == Phase.FLIGHT) and subs_left(out.team) > 0 and out in teams[out.team] \
+		and inn in bench[out.team] and (out.role == "GK") == (DB.people[inn.id]["role"] == "GK")
+
+
+## Chi entra prende posto, ruolo e pallone di chi esce. Chi esce non puo' rientrare.
+func substitute(out: Player, inn: Player) -> bool:
+	if not can_sub(out, inn):
+		return false
+	var t := out.team
+	inn.idx = out.idx
+	inn.role = out.role
+	inn.pos = out.pos
+	inn.home = out.home
+	inn.face = out.face
+	inn.stun = out.stun
+	teams[t][out.idx] = inn
+	bench[t].erase(inn)
+	off[t].append(out)
+	if carrier == out:
+		carrier = inn
+	if active_def == out:
+		active_def = inn
+	if _flight.get("to") == out:
+		_flight["to"] = inn
+	return true
+
+
+## Tutti quelli che hanno giocato, anche se sostituiti.
+func played(t: int) -> Array:
+	return teams[t] + off[t]
+
+
+## Valore di una statistica adesso: chi e' stanco rende meno. Il portiere non si stanca correndo.
+func val(p: Player, stat: String) -> float:
+	return p.st[stat] * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
 
 
 func goal_of(t: int) -> Vector2:      # porta che la squadra t attacca
@@ -152,18 +215,20 @@ func speed(p: Player) -> float:
 	var v := 74.0 + 46.0 * (1.0 - exp(-p.st["vel"] / 26.0))
 	if p == carrier:
 		v *= 0.93
-	return v * (0.88 + 0.12 * p.gp / p.gp_max)
+	return v * (0.88 + 0.12 * p.gp / p.gp_max) * (0.92 + 0.08 * p.fresh)
 
 
 ## Avanza la simulazione. dir = comando del giocatore (zero = automatico).
 func tick(dt: float, dir := Vector2.ZERO) -> void:
 	if phase == Phase.DECIDE or phase == Phase.DONE:
 		return
-	clock += dt * 45.0 / half_seconds
+	var minutes := dt * 45.0 / half_seconds
+	clock += minutes
 	_duel_cd -= dt
 	for tm in 2:
 		for p: Player in teams[tm]:
 			p.stun = maxf(0.0, p.stun - dt)
+			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * (0.0085 if p.moving else 0.004))
 			p.gp = minf(p.gp_max, p.gp + dt * 0.9)
 			p.moving = false
 	if phase == Phase.FLIGHT:
@@ -330,7 +395,27 @@ func opt(p: Player, type: String, tech := "") -> Dictionary:
 	if tech == "":
 		return {"type": type, "tech": "", "label": BASE_LABEL.get(type, type), "cost": BASE_COST.get(type, 0), "mult": 1.0, "enabled": true}
 	var t: Dictionary = DB.techs[tech]
-	return {"type": type, "tech": tech, "label": t["name"], "cost": int(t["cost"]), "mult": float(t["mult"]), "enabled": p.gp >= t["cost"]}
+	var o := {"type": type, "tech": tech, "label": t["name"], "cost": int(t["cost"]), "mult": float(t["mult"]), "enabled": p.gp >= t["cost"]}
+	if t.has("duo"):
+		var mate := by_id(p.team, t["duo"])
+		o["mate"] = mate
+		if mate:
+			o["note"] = duo_problem(p, mate)
+			o["enabled"] = o["enabled"] and o["note"] == ""
+			if o["note"] == "":
+				o["note"] = "+ " + mate.short
+	return o
+
+
+## Perche' il compagno non puo' partecipare alla tecnica combinata ("" = puo').
+func duo_problem(p: Player, mate: Player) -> String:
+	if mate.stun > 0.0:
+		return mate.short + " a terra"
+	if mate.pos.distance_to(p.pos) > DUO_RANGE:
+		return mate.short + " lontano"
+	if mate.gp < DUO_COST:
+		return mate.short + " stanco"
+	return ""
 
 
 func _tech_opts(p: Player, type: String, air := false) -> Array:
@@ -339,10 +424,8 @@ func _tech_opts(p: Player, type: String, air := false) -> Array:
 		var d: Dictionary = DB.techs[t]
 		if d["type"] != type or (d.get("air", false) and not air):
 			continue
-		if d.has("duo"):
-			var mate := by_id(p.team, d["duo"])
-			if mate == null or mate.stun > 0.0:
-				continue
+		if d.has("duo") and by_id(p.team, d["duo"]) == null:      # il compagno non e' in campo
+			continue
 		out.append(opt(p, type, t))
 	return out
 
@@ -414,6 +497,9 @@ func pay(p: Player, o: Dictionary) -> float:
 	var c: float = o["cost"]
 	var tired := p.gp < c
 	p.gp = maxf(0.0, p.gp - c)
+	var mate: Player = o.get("mate")
+	if mate:
+		mate.gp = maxf(0.0, mate.gp - DUO_COST)
 	return 0.75 if tired else 1.0
 
 
@@ -426,10 +512,10 @@ func _odds(a: float, b: float, k := 3.0) -> float:
 func duel_chance(a: Player, ao: Dictionary, d: Player, dop: Dictionary) -> float:
 	if ao["type"] == "shot":
 		return 1.0
-	var va: float = a.st[STAT_OF[ao["type"]]] * ao["mult"]
+	var va: float = val(a, STAT_OF[ao["type"]]) * ao["mult"]
 	if ao["type"] == "onetwo":
 		va *= 1.18
-	var vd: float = d.st[STAT_OF[dop["type"]]] * dop["mult"] * MATCHUP[ao["type"]][dop["type"]]
+	var vd: float = val(d, STAT_OF[dop["type"]]) * dop["mult"] * MATCHUP[ao["type"]][dop["type"]]
 	return clampf(_odds(va, vd), 0.05, 0.96)
 
 
@@ -444,7 +530,7 @@ func _save_value(k: Player, mult: float) -> float:
 ## Stima della probabilita' di segnare, mostrata nel menu.
 func shot_chance(p: Player, mult: float, aerial: bool) -> float:
 	var d := p.pos.distance_to(goal_of(p.team))
-	var pw: float = p.st["tir"] * mult * _dist_factor(d) * (1.12 if aerial else 1.0)
+	var pw: float = val(p, "tir") * mult * _dist_factor(d) * (1.12 if aerial else 1.0)
 	for b in _blockers(p, null):
 		pw *= 0.93
 	return clampf(1.0 - _odds(_save_value(keeper(1 - p.team), 1.1), pw, 4.0), 0.02, 0.97)
@@ -462,7 +548,7 @@ func _begin_duel(a: Player, d: Player) -> void:
 		_duel["def_opt"] = _ai_defend(a, d)
 	if human[a.team]:
 		var truth: String = _duel["def_opt"]["type"]
-		var seen := truth if rng.randf() < 0.78 else ["tackle", "intercept", "block"][rng.randi() % 3] as String
+		var seen := truth if rng.randf() < hint_truth else ["tackle", "intercept", "block"][rng.randi() % 3] as String
 		var ops := _att_options(a, d, false)
 		for o: Dictionary in ops:
 			if o["type"] != "shot":
@@ -470,7 +556,7 @@ func _begin_duel(a: Player, d: Player) -> void:
 		_ask(a.team, "duel_att", a, d, ops, "%s: %s" % [d.short, HINT_DEF[seen]])
 	elif human[d.team]:
 		var truth: String = _duel["att_opt"]["type"]
-		var seen := truth if rng.randf() < 0.78 else ["dribble", "pass", "shot"][rng.randi() % 3] as String
+		var seen := truth if rng.randf() < hint_truth else ["dribble", "pass", "shot"][rng.randi() % 3] as String
 		var ops: Array = []
 		for ty: String in ["tackle", "intercept", "block"]:
 			ops.append(opt(d, ty))
@@ -487,7 +573,7 @@ func _begin_duel(a: Player, d: Player) -> void:
 
 
 func _block_chance(a: Player, d: Player, o: Dictionary) -> float:
-	return _odds(d.st["blo"] * 0.95 * o["mult"], a.st["tir"] * 1.1)
+	return _odds(val(d, "blo") * 0.95 * o["mult"], val(a, "tir") * 1.1)
 
 
 func _ai_attack(a: Player, d: Player) -> Dictionary:
@@ -521,16 +607,20 @@ func _pick(w: Dictionary) -> String:
 	return w.keys()[0]
 
 
+func _tech_rate(p: Player) -> float:
+	return ai_tech if p.team == 1 else 1.0
+
+
 func _ai_tech(p: Player, ty: String, prob: float) -> Dictionary:
 	var t := _tech_opts(p, ty).filter(func(o: Dictionary) -> bool: return o["enabled"])
-	if not t.is_empty() and rng.randf() < prob:
+	if not t.is_empty() and rng.randf() < prob * _tech_rate(p):
 		return t[rng.randi() % t.size()]
 	return opt(p, ty)
 
 
 func _ai_shot(p: Player, air: bool) -> Dictionary:
 	var t := _tech_opts(p, "shot", air).filter(func(o: Dictionary) -> bool: return o["enabled"])
-	if not t.is_empty() and rng.randf() < 0.7:
+	if not t.is_empty() and rng.randf() < 0.7 * _tech_rate(p):
 		return t[rng.randi() % t.size()]
 	var o := opt(p, "shot")
 	if air:
@@ -646,7 +736,7 @@ func _cut(p: Player, to: Player, o: Player, mult: float) -> float:
 	var reach := 24.0 + 26.0 * t * minf(1.0, l / 500.0)
 	if off > reach:
 		return 0.0
-	return 0.62 * _odds(o.st["int"], p.st["pas"] * mult, 2.0) * (1.0 - off / reach * 0.6)
+	return 0.62 * _odds(val(o, "int"), val(p, "pas") * mult, 2.0) * (1.0 - off / reach * 0.6)
 
 
 func _best_target(p: Player) -> Player:
@@ -716,20 +806,16 @@ func _blockers(p: Player, skip: Player) -> Array:
 
 func _begin_shot(p: Player, o: Dictionary, aerial: bool, active: Player, active_mult := 1.0, paid := -1.0) -> void:
 	var k := paid if paid > 0.0 else pay(p, o)
-	if o["tech"] != "" and DB.techs[o["tech"]].has("duo"):
-		var mate := by_id(p.team, DB.techs[o["tech"]]["duo"])
-		if mate:
-			mate.gp = maxf(0.0, mate.gp - 16.0)
 	shots[p.team] += 1
 	var dist := p.pos.distance_to(goal_of(p.team))
-	var pw: float = p.st["tir"] * o["mult"] * k * _dist_factor(dist) * (1.12 if aerial else 1.0) * rng.randf_range(0.94, 1.06)
+	var pw: float = val(p, "tir") * o["mult"] * k * _dist_factor(dist) * (1.12 if aerial else 1.0) * rng.randf_range(0.94, 1.06)
 	var bl: Array = []
 	var list := _blockers(p, active)
 	if active:
 		list.push_front(active)
 	var stopped: Player
 	for b: Player in list:
-		var bv: float = b.st["blo"] * (0.95 * active_mult if b == active else 0.55)
+		var bv: float = val(b, "blo") * (0.95 * active_mult if b == active else 0.55)
 		var hit := rng.randf() < _odds(bv, pw)
 		bl.append({"p": b, "stop": hit})
 		b.stun = 1.4
@@ -763,7 +849,7 @@ func _begin_shot(p: Player, o: Dictionary, aerial: bool, active: Player, active_
 	else:
 		var t := _tech_opts(gk, "save").filter(func(q: Dictionary) -> bool: return q["enabled"])
 		var c := opt(gk, "save")
-		if not t.is_empty() and pw > gk.st["par"] * 0.8 and rng.randf() < 0.75:
+		if not t.is_empty() and pw > gk.st["par"] * 0.8 and rng.randf() < 0.75 * _tech_rate(gk):
 			c = t[rng.randi() % t.size()]
 		elif rng.randf() < 0.5:
 			c["punch"] = true
@@ -816,6 +902,7 @@ func _end_half() -> void:
 		for tm in 2:
 			for p: Player in teams[tm]:
 				p.gp = minf(p.gp_max, p.gp + p.gp_max * 0.4)
+				p.fresh = minf(1.0, p.fresh + 0.1)
 		_emit("halftime")
 		_kickoff(1)
 		return

@@ -1,5 +1,13 @@
 extends SceneTree
-## Simula molte partite IA contro IA e stampa le medie: godot --headless --path . --script res://tests/balance.gd
+## Simula le partite della storia con un giocatore medio e stampa le medie per difficolta'.
+## godot --headless --path . --script res://tests/balance.gd -- [squadra...] [n=24] [caso=0.25]
+## Il giocatore medio segue le percentuali mostrate, tranne una quota di scelte a caso.
+
+const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7, 7, ["tiro_cometa", "cometa_gemella"]],
+	["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]]]
+var luck := RandomNumberGenerator.new()
+var sloppy := 0.25            # quota di scelte a caso
+
 
 func _initialize() -> void:
 	await process_frame
@@ -8,35 +16,83 @@ func _initialize() -> void:
 	var setup: GDScript = load("res://scripts/match_setup.gd")
 	var sim_s: GDScript = load("res://scripts/match_sim.gd")
 	var n := 24
-	var t0 := Time.get_ticks_msec()
-	var only := OS.get_cmdline_user_args()
-	for row: Array in [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7, 7, ["tiro_cometa", "cometa_gemella"]], ["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]], ["falco", 12, 11, ["tiro_cometa", "cometa_gemella"]]]:
+	var only: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("n="):
+			n = int(a.substr(2))
+		elif a.begins_with("caso="):
+			sloppy = float(a.substr(5))
+		else:
+			only.append(a)
+	for r in ROWS.size():
+		var row: Array = ROWS[r]
 		if not only.is_empty() and not row[0] in only:
 			continue
 		game.new_game()
+		game.chapter = r
 		for id: String in game.roster:
 			game.roster[id]["lv"] = row[2]
 			game.roster[id]["techs"] = db.techs_at(id, row[2])
 		for t: String in row[3]:
 			game.learn(t)
-		var g := [0, 0]
-		var s := [0, 0]
-		var w := [0, 0, 0]
-		var duels := 0
-		for i in n:
-			var m: Object = sim_s.new()
-			m.human = [false, false]
-			m.setup(setup.ours(), setup.enemy(row[0], row[1]), i + 1)
-			while m.phase != 3:
-				m.tick(1.0 / 20.0)
-				for e: Dictionary in m.events:
-					if e["type"] == "duel":
-						duels += 1
-				m.events.clear()
-			for k in 2:
-				g[k] += m.score[k]
-				s[k] += m.shots[k]
-			w[m.winner() if m.winner() >= 0 else 2] += 1
-		print("%-6s lv%d vs noi lv%d: gol %.1f-%.1f tiri %.1f-%.1f duelli %.1f  V/S/P %s" % [row[0], row[1], row[2], g[0] / float(n), g[1] / float(n), s[0] / float(n), s[1] / float(n), duels / float(n), w])
-	print("ms ", Time.get_ticks_msec() - t0)
+		for diff in 3:
+			game.options["difficulty"] = diff
+			var g := [0, 0]
+			var s := [0, 0]
+			var w := [0, 0, 0]
+			for i in n:
+				luck.seed = i + 1
+				var m: Object = sim_s.new()
+				m.hint_truth = setup.difficulty()["hint"]
+				m.ai_tech = setup.difficulty()["tech"]
+				m.knockout = r > 0
+				m.setup(setup.ours(), setup.enemy(row[0], row[1]), i + 1)
+				play(m)
+				for k in 2:
+					g[k] += m.score[k]
+					s[k] += m.shots[k]
+				w[m.winner() if m.winner() >= 0 else 2] += 1
+			print("%-6s %-9s gol %.1f-%.1f tiri %.1f-%.1f  vinte %d%%  V/S/P %s" % [row[0], setup.DIFF_NAMES[diff], g[0] / float(n), g[1] / float(n), s[0] / float(n), s[1] / float(n), 100 * w[0] / n, w])
 	quit()
+
+
+func play(m: Object) -> void:
+	var half := 1
+	while m.phase != 3:
+		if m.phase == 2:
+			m.choose(pick(m.decision))
+			continue
+		m.tick(1.0 / 20.0)
+		if m.can_command() and m.carrier.pos.distance_to(m.goal_of(0)) < 260.0 and luck.randf() < 0.05:
+			m.open_command()
+		if m.half > half and m.phase == 0:
+			half = 2
+			rest(m)
+		m.events.clear()
+
+
+func pick(d: Dictionary) -> Dictionary:
+	var en: Array = d["options"].filter(func(o: Dictionary) -> bool: return o["enabled"] and o["type"] != "cancel")
+	if d["kind"] in ["pen_shoot", "pen_save"] or luck.randf() < sloppy:
+		return en[luck.randi() % en.size()]
+	var best: Dictionary = en[0]
+	var bs := -1.0
+	for o: Dictionary in en:
+		var c: float = o.get("chance", 0.3)
+		if o["type"] == "shot":
+			c *= 1.6                # un gol vale piu' di un duello vinto
+		if c > bs:
+			bs = c
+			best = o
+	return best
+
+
+## All'intervallo escono i piu' stanchi, se c'e' una riserva dello stesso ruolo.
+func rest(m: Object) -> void:
+	for b: Object in m.bench[0].duplicate():
+		var tired: Object = null
+		for p: Object in m.teams[0]:
+			if p.role == b.role and p.role != "GK" and p.id != "leo" and (tired == null or p.fresh < tired.fresh):
+				tired = p
+		if tired:
+			m.substitute(tired, b)

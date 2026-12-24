@@ -270,7 +270,7 @@
   "leo|happy|E tu ci vai quando vuoi che qualcuno te la chieda.",
   "fal10|sad|All'Accademia hanno già dato la mia maglia a un altro. Dicono che un capitano che piange dopo una finale non serve.",
   {"ask":"fal10|normal|Perché dovrei giocare con voi?","opts":[{"t":"Perché ce lo siamo promesso.","then":["fal10|shock|...Avevamo sette anni, Leo.","leo|happy|E allora? Le comete tornano anche dopo settant'anni.","!bond:riccardo:1"]},{"t":"Perché da soli non ti diverti più.","then":["fal10|sad|Colpito. Tiri ancora dove fa male.","leo|happy|Sempre all'incrocio.","!stat:riccardo:pas:2"]},{"t":"Perché ci serve uno alto per i cross.","then":["fal10|shock|Tu sei... Aspetta, stai scherzando.","fal10|happy|Era una vita che nessuno scherzava con me.","!bond:riccardo:1"]}]},
-  "fal10|determined|Va bene. Ma il 10 resta tuo. Io prendo il 13. Lo portava mio nonno.",
+  "fal10|determined|Va bene. Ma il 10 resta tuo. Io prendo il 17. Dicono che porti sfortuna. Vediamo a chi.",
   "|normal|Riccardo Corvi si unisce alle Comete! Puoi metterlo in campo dalla schermata Squadra.",
   "!flag:riccardo"]},
  {"who":"marea","area":"porto","x":640,"y":560,"goal":"Parla con Capitan Marea al molo per partire","go":["isola",640,760,"up"],"lines":[
