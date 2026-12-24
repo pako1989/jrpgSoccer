@@ -14,6 +14,8 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Grinta (G):** serve per le tecniche speciali. Anche i portieri si stancano a forza di parare.
 - **Tecniche combinate:** servono due giocatori vicini, e tutti e due spendono grinta.
 - **Cambi:** correndo ci si stanca e si rende meno. Dal capitolo 2 ci sono quattro riserve e tre cambi a partita (Pausa o intervallo).
+- **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
+- **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi). Mancano cartellini e rimesse laterali.
 - **Difficoltà:** Facile, Normale o Difficile, modificabile nelle Opzioni.
 - **Tra le partite:** allenamenti, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico.
 

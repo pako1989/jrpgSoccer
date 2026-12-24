@@ -22,6 +22,7 @@ const HINT_DEF := {"tackle": "Si lancia in avanti!", "intercept": "Copre le line
 
 const MAX_SUBS := 3
 const DUO_RANGE := 480.0      # distanza massima del compagno in una tecnica combinata
+const AREA := Vector2(250, 270)   # profondita' e mezza larghezza dell'area di rigore
 const DUO_COST := 16.0        # grinta che ci mette il compagno
 
 enum Phase { RUN, FLIGHT, DECIDE, DONE }
@@ -39,6 +40,7 @@ class Player:
 	var moving := false
 	var stun := 0.0
 	var fresh := 1.0          # energia: cala correndo, 0-1
+	var drift := 0.0          # quanto anticipa o ritarda sulla linea del fuorigioco
 	var tire := 1.0           # quanto in fretta si stanca
 	var gp := 100.0
 	var gp_max := 100.0
@@ -68,6 +70,7 @@ var rng := RandomNumberGenerator.new()
 var shots: Array = [0, 0]
 var possession: Array = [0.0, 0.0]
 var pens: Dictionary = {}
+var stats := {"fouls": [0, 0], "corners": [0, 0], "offsides": [0, 0]}
 
 var bench: Array = [[], []]       # riserve che possono ancora entrare
 var off: Array = [[], []]         # giocatori usciti
@@ -76,6 +79,7 @@ var ai_tech := 1.0                # quanto l'avversario usa le tecniche
 
 var _duel: Dictionary = {}
 var _shot: Dictionary = {}
+var _pk: Dictionary = {}          # rigore in corso: t = chi tira, p = tiratore, ai_dir, game = in partita (non finale)
 var _flight: Dictionary = {}
 var _duel_cd := 0.0
 var _ai_think := 0.0
@@ -208,6 +212,8 @@ func _give(p: Player) -> void:
 	ball = p.pos
 	ball_h = 0.0
 	_ai_think = rng.randf_range(0.5, 1.2)
+	for q: Player in teams[p.team]:
+		q.drift = rng.randf_range(-34.0, 30.0)
 	_protect = 0.0
 
 
@@ -265,6 +271,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 		var d := dir_of(tm)
 		var prog := (ball.x if tm == 0 else W - ball.x) / W      # 0 = propria porta
 		var chasers: Array = []
+		var line := maxf(offside_line(tm), prog * W)
 		if not att and carrier and carrier.role != "GK":
 			var c: Array = teams[tm].slice(1).filter(func(p: Player) -> bool: return p.stun <= 0.0)
 			c.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(ball) < b.pos.distance_squared_to(ball))
@@ -293,6 +300,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 				if p.role == "DF":
 					tx = minf(tx, 0.56)
 				tx = minf(tx, 0.93)
+				tx = minf(tx, (line + p.drift) / W)       # gli attaccanti restano sulla linea dei difensori
 			else:
 				tx = hx * 0.72 + prog * 0.42 - (0.03 if p.role == "DF" else 0.0)
 				if p.role == "DF":
@@ -567,6 +575,8 @@ func _begin_duel(a: Player, d: Player) -> void:
 				o["chance"] = _block_chance(a, d, o) if o["type"] == "block" else 0.0
 			else:
 				o["chance"] = 1.0 - duel_chance(a, opt(a, seen), d, o)
+			if o["type"] == "tackle":
+				o["warn"] = "%s %d%%" % ["rigore" if in_area(a.pos, d.team) else "fallo", roundi(foul_risk(d, o) * 100)]
 		_ask(d.team, "duel_def", d, a, ops, "%s: %s" % [a.short, HINT_ATT[seen]])
 	else:
 		_resolve_duel()
@@ -644,18 +654,174 @@ func choose(o: Dictionary, target: Player = null) -> void:
 		"duel_def":
 			_duel["def_opt"] = o
 			_resolve_duel()
-		"free", "aerial", "gk_ball":
+		"free", "aerial", "gk_ball", "freekick", "corner":
 			if o["type"] == "shot":
 				_begin_shot(p, o, d["kind"] == "aerial", null)
 			elif o["type"] == "pass":
 				var k := pay(p, o)
-				_launch_pass(p, target if target else _best_target(p), o["mult"] * k, null, o)
+				var corner: bool = d["kind"] == "corner"
+				_launch_pass(p, target if target else _best_target(p, corner), o["mult"] * k, null, o, corner)
 			else:
 				_duel_cd = 0.3
 		"keeper":
 			_finish_shot(o)
 		"pen_shoot", "pen_save":
 			_pen_resolve(int(o["dir"]))
+
+
+# ---------------------------------------------------------------- falli, punizioni, rigori, angoli, fuorigioco
+
+## Rischio di fallo di un contrasto: cresce con la stanchezza e con le tecniche piu' dure.
+func foul_risk(d: Player, o: Dictionary) -> float:
+	if o["type"] != "tackle":
+		return 0.0
+	return 0.09 + 0.09 * (1.0 - d.fresh) + (0.05 if o["tech"] != "" else 0.0)
+
+
+## Il punto e' nell'area difesa dalla squadra t?
+func in_area(at: Vector2, t: int) -> bool:
+	return absf(at.x - goal_of(1 - t).x) < AREA.x and absf(at.y - H / 2) < AREA.y
+
+
+func _foul(a: Player, d: Player) -> void:
+	stats["fouls"][d.team] += 1
+	var pen := in_area(a.pos, d.team)
+	_emit("foul", {"att": a, "def": d, "pen": pen})
+	for tm in 2:
+		for p: Player in teams[tm]:
+			p.stun = 0.0
+	if pen:
+		_penalty(a.team)
+	else:
+		_free_kick(a.team, a.pos)
+
+
+func _best_at(t: int, stat: String) -> Player:
+	var best: Player = teams[t][1]
+	for p: Player in teams[t].slice(1):
+		if p.st[stat] > best.st[stat]:
+			best = p
+	return best
+
+
+## Chi ha il tiro da terra piu' forte, contando le tecniche che puo' usare adesso.
+func _best_shooter(t: int) -> Player:
+	var best: Player
+	var bv := -1.0
+	for p: Player in teams[t].slice(1):
+		var k := 1.0
+		for o: Dictionary in _tech_opts(p, "shot"):
+			if o["enabled"]:
+				k = maxf(k, o["mult"])
+		if val(p, "tir") * k > bv:
+			bv = val(p, "tir") * k
+			best = p
+	return best
+
+
+func _free_kick(t: int, at: Vector2) -> void:
+	var g := goal_of(t)
+	at = at.clamp(Vector2(20, 20), Vector2(W - 20, H - 20))
+	var near := at.distance_to(g) < 430.0
+	var p := _best_shooter(t) if near else _best_at(t, "pas")
+	p.pos = at
+	p.face = (g - at).normalized()
+	var foes: Array = teams[1 - t].slice(1)
+	for o: Player in foes:                     # distanza regolamentare
+		var v := o.pos - at
+		if v.length() < 100.0:
+			o.pos = at + (v.normalized() if v.length() > 1.0 else p.face) * 100.0
+	if near:                                   # barriera
+		foes.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(at) < b.pos.distance_squared_to(at))
+		for i in 2:
+			foes[i].pos = at + p.face * 100.0 + p.face.orthogonal() * (13.0 if i == 0 else -13.0)
+	_place_inside()
+	_give(p)
+	phase = Phase.RUN
+	_duel_cd = 1.8
+	if human[t]:
+		_ask(t, "freekick", p, keeper(1 - t), _att_options(p, null, false, true), "Calcio di punizione! Che fai?")
+	elif near and rng.randf() < 0.65:
+		_begin_shot(p, _ai_shot(p, false), false, null)
+	else:
+		_ai_pass(p, true)
+
+
+func _place_inside() -> void:
+	for tm in 2:
+		for q: Player in teams[tm]:
+			q.pos = q.pos.clamp(Vector2(4, 4), Vector2(W - 4, H - 4))
+
+
+## Angolo per la squadra t: i piu' pericolosi vanno in area, i difensori li marcano.
+func _corner(t: int, y: float) -> void:
+	stats["corners"][t] += 1
+	_emit("corner", {"team": t})
+	var g := goal_of(t)
+	var back := -dir_of(t)
+	var side := -1.0 if y < H / 2 else 1.0
+	var p := _best_at(t, "pas")
+	p.pos = Vector2(g.x + back * 6.0, H / 2 + side * (H / 2 - 6.0))
+	var inside: Array = teams[t].slice(1).filter(func(q: Player) -> bool: return q != p)
+	inside.sort_custom(func(a: Player, b: Player) -> bool: return a.st["tir"] > b.st["tir"])
+	var marks: Array = teams[1 - t].slice(1)
+	marks.sort_custom(func(a: Player, b: Player) -> bool: return a.st["blo"] + a.st["int"] > b.st["blo"] + b.st["int"])
+	var spots := [Vector2(95, 75), Vector2(120, -15), Vector2(105, -100), Vector2(215, 25)]
+	for i in 4:
+		var at := Vector2(g.x + back * spots[i].x, H / 2 + side * spots[i].y) + Vector2(rng.randf_range(-14, 14), rng.randf_range(-14, 14))
+		inside[i].pos = at
+		marks[i].pos = at + Vector2(-back * 24.0, rng.randf_range(-22, 22))
+	keeper(1 - t).pos = Vector2(g.x + back * 22.0, H / 2)
+	for tm in 2:
+		for q: Player in teams[tm]:
+			q.stun = 0.0
+	_place_inside()
+	_give(p)
+	p.face = (g - p.pos).normalized()
+	phase = Phase.RUN
+	if human[t]:
+		var o := opt(p, "pass")
+		o["label"] = "Cross"
+		_ask(t, "corner", p, null, [o] + _tech_opts(p, "pass"), "Calcio d'angolo: scegli chi cercare in area.")
+	else:
+		var o := _ai_tech(p, "pass", 0.4)
+		_launch_pass(p, _best_target(p, true), o["mult"] * pay(p, o), null, o, true)
+
+
+## Linea del fuorigioco per chi attacca con la squadra t, in distanza dalla propria porta:
+## il penultimo avversario, mai prima della meta' campo.
+func offside_line(t: int) -> float:
+	var first := 0.0
+	var second := 0.0
+	for o: Player in teams[1 - t]:
+		var x := o.pos.x if t == 0 else W - o.pos.x
+		if x > first:
+			second = first
+			first = x
+		elif x > second:
+			second = x
+	return maxf(second, W / 2)
+
+
+func is_offside(from: Player, to: Player) -> bool:
+	var x := to.pos.x if to.team == 0 else W - to.pos.x
+	var b := from.pos.x if to.team == 0 else W - from.pos.x
+	return x > maxf(offside_line(to.team), b) + 1.0
+
+
+func _offside(from: Player, to: Player) -> void:
+	stats["offsides"][to.team] += 1
+	_emit("offside", {"p": to, "from": from})
+	var best: Player
+	for o: Player in teams[1 - to.team].slice(1):
+		o.stun = 0.0
+		if best == null or o.pos.distance_to(to.pos) < best.pos.distance_to(to.pos):
+			best = o
+	best.pos = to.pos
+	to.pos.x = clampf(to.pos.x - dir_of(to.team) * 110.0, 4, W - 4)
+	_give(best)
+	phase = Phase.RUN
+	_duel_cd = 1.8
 
 
 func _resolve_duel() -> void:
@@ -681,6 +847,9 @@ func _resolve_duel() -> void:
 	elif ao["type"] == "pass" and target == null:
 		target = _best_target(a)
 	_emit("duel", {"att": a, "def": d, "ao": ao, "dop": dop, "win": win, "shot": false, "target": target})
+	if rng.randf() < foul_risk(d, dop):
+		_foul(a, d)
+		return
 	if win:
 		a.duels += 1
 		d.stun = 1.7
@@ -739,7 +908,7 @@ func _cut(p: Player, to: Player, o: Player, mult: float) -> float:
 	return 0.62 * _odds(val(o, "int"), val(p, "pas") * mult, 2.0) * (1.0 - off / reach * 0.6)
 
 
-func _best_target(p: Player) -> Player:
+func _best_target(p: Player, corner := false) -> Player:
 	var best: Player
 	var bs := -1e9
 	for q: Player in teams[p.team]:
@@ -750,6 +919,10 @@ func _best_target(p: Player) -> Player:
 		var s := gain * 0.45 - pass_risk(p, q) * 420.0 - absf(l - 220.0) * 0.45 + rng.randf() * 90.0
 		if q.pos.distance_to(goal_of(p.team)) < BOX:
 			s += 90.0
+		if corner:
+			s = rng.randf() * 60.0 - pass_risk(p, q) * 200.0 - (0.0 if q.pos.distance_to(goal_of(p.team)) < BOX else 500.0)
+		elif is_offside(p, q) and (human[p.team] or rng.randf() < 0.6):       # l'avversario a volte sbaglia i tempi
+			s -= 900.0
 		if s > bs:
 			bs = s
 			best = q
@@ -764,7 +937,10 @@ func _ai_pass(p: Player, force: bool) -> void:
 	_launch_pass(p, t, pay(p, o), null, o)
 
 
-func _launch_pass(p: Player, to: Player, mult: float, skip: Player, o: Dictionary) -> void:
+func _launch_pass(p: Player, to: Player, mult: float, skip: Player, o: Dictionary, corner := false) -> void:
+	if not corner and is_offside(p, to):
+		_offside(p, to)
+		return
 	if p.role == "GK":
 		mult *= 1.5
 	var cut: Player
@@ -830,7 +1006,10 @@ func _begin_shot(p: Player, o: Dictionary, aerial: bool, active: Player, active_
 	_emit("shot", {"p": p, "o": o, "aerial": aerial, "blockers": bl, "stopped": stopped, "dist": dist})
 	if stopped:
 		_shot = {}
-		_loose(stopped.pos, 60.0)
+		if dist < 330.0 and rng.randf() < 0.35:
+			_corner(p.team, stopped.pos.y)
+		else:
+			_loose(stopped.pos, 60.0)
 		return
 	var gk := keeper(1 - p.team)
 	if human[gk.team]:
@@ -880,6 +1059,8 @@ func _finish_shot(ko: Dictionary) -> void:
 	elif res == "catch":
 		_give(gk)
 		phase = Phase.RUN
+	elif rng.randf() < 0.5:
+		_corner(p.team, p.pos.y)
 	else:
 		_loose(gk.pos + Vector2(dir_of(gk.team) * rng.randf_range(90, 190), rng.randf_range(-190, 190)), 20.0)
 
@@ -923,12 +1104,27 @@ func _pen_taker(t: int) -> Player:
 
 
 func _pen_ask() -> void:
-	var t: int = pens["turn"]
-	var p := _pen_taker(t)
+	_pen_prompt(pens["turn"], _pen_taker(pens["turn"]), false)
+
+
+## Rigore durante la partita: tira il migliore in campo.
+func _penalty(t: int) -> void:
+	var p := _best_at(t, "tir")
+	p.pos = goal_of(t) - Vector2(dir_of(t) * 170.0, 0)
+	keeper(1 - t).pos = goal_of(t) - Vector2(dir_of(t) * 10.0, 0)
+	for tm in 2:                               # gli altri fuori dall'area
+		for q: Player in teams[tm].slice(1):
+			if q != p and in_area(q.pos, 1 - t):
+				q.pos.x = goal_of(t).x - dir_of(t) * (AREA.x + rng.randf_range(12, 60))
+	_give(p)
+	shots[t] += 1
+	_pen_prompt(t, p, true)
+
+
+func _pen_prompt(t: int, p: Player, game: bool) -> void:
 	var gk := keeper(1 - t)
-	pens["p"] = p
-	pens["ai_dir"] = rng.randi() % 3
-	var seen: int = pens["ai_dir"] if rng.randf() < 0.6 else rng.randi() % 3
+	_pk = {"t": t, "p": p, "game": game, "ai_dir": rng.randi() % 3}
+	var seen: int = _pk["ai_dir"] if rng.randf() < 0.6 else rng.randi() % 3
 	var w: String = ["a sinistra", "al centro", "a destra"][seen]
 	var ops: Array = []
 	for i in 3:
@@ -942,19 +1138,34 @@ func _pen_ask() -> void:
 
 
 func _pen_resolve(dir: int) -> void:
-	var t: int = pens["turn"]
-	var p: Player = pens["p"]
+	var t: int = _pk["t"]
+	var p: Player = _pk["p"]
 	var gk := keeper(1 - t)
-	var same: bool = dir == pens["ai_dir"]
+	var same: bool = dir == _pk["ai_dir"]
 	var pr := 0.95 if not same else 0.55 * _odds(p.st["tir"], gk.st["par"], 2.0)
 	var ok := rng.randf() < pr
+	var shot_dir: int = dir if human[t] else _pk["ai_dir"]
+	var gk_dir: int = _pk["ai_dir"] if human[t] else dir
+	_emit("pen", {"p": p, "gk": gk, "ok": ok, "team": t, "shot_dir": shot_dir, "gk_dir": gk_dir})
+	if _pk["game"]:
+		phase = Phase.RUN
+		if ok:
+			score[t] += 1
+			p.goals += 1
+			_emit("goal", {"p": p, "team": t, "minute": int(clock) + 1})
+			_kickoff(1 - t)
+			return
+		if same:
+			gk.saves += 1
+			if rng.randf() < 0.4:
+				_corner(t, H if shot_dir == 2 else 0.0)
+				return
+		_give(gk)
+		return
 	pens["n"][t] += 1
 	if ok:
 		pens["s"][t] += 1
 	(pens["log"][t] as Array).append(ok)
-	var shot_dir: int = dir if human[t] else pens["ai_dir"]
-	var gk_dir: int = pens["ai_dir"] if human[t] else dir
-	_emit("pen", {"p": p, "gk": gk, "ok": ok, "team": t, "shot_dir": shot_dir, "gk_dir": gk_dir})
 	pens["turn"] = 1 - t
 	var n: Array = pens["n"]
 	var s: Array = pens["s"]

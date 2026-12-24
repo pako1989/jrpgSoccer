@@ -43,6 +43,7 @@ func _initialize() -> void:
 			var g := [0, 0]
 			var s := [0, 0]
 			var w := [0, 0, 0]
+			var ev := {}
 			for i in n:
 				luck.seed = i + 1
 				var m: Object = sim_s.new()
@@ -50,20 +51,22 @@ func _initialize() -> void:
 				m.ai_tech = setup.difficulty()["tech"]
 				m.knockout = r > 0
 				m.setup(setup.ours(), setup.enemy(row[0], row[1]), i + 1)
-				play(m)
+				play(m, ev)
 				for k in 2:
 					g[k] += m.score[k]
 					s[k] += m.shots[k]
 				w[m.winner() if m.winner() >= 0 else 2] += 1
 			print("%-6s %-9s gol %.1f-%.1f tiri %.1f-%.1f  vinte %d%%  V/S/P %s" % [row[0], setup.DIFF_NAMES[diff], g[0] / float(n), g[1] / float(n), s[0] / float(n), s[1] / float(n), 100 * w[0] / n, w])
+			print("       a partita: duelli %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f" % ["duel", "pass", "foul", "rigore", "corner", "offside"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
 	quit()
 
 
-func play(m: Object) -> void:
+func play(m: Object, ev: Dictionary) -> void:
 	var half := 1
 	while m.phase != 3:
 		if m.phase == 2:
 			m.choose(pick(m.decision))
+			count(m, ev)
 			continue
 		m.tick(1.0 / 20.0)
 		if m.can_command() and m.carrier.pos.distance_to(m.goal_of(0)) < 260.0 and luck.randf() < 0.05:
@@ -71,7 +74,16 @@ func play(m: Object) -> void:
 		if m.half > half and m.phase == 0:
 			half = 2
 			rest(m)
-		m.events.clear()
+		count(m, ev)
+
+
+func count(m: Object, ev: Dictionary) -> void:
+	for e: Dictionary in m.events:
+		var k: String = e["type"]
+		if k == "foul" and e["pen"]:
+			k = "rigore"
+		ev[k] = int(ev.get(k, 0)) + 1
+	m.events.clear()
 
 
 func pick(d: Dictionary) -> Dictionary:

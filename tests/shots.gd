@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "rules", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -108,6 +108,55 @@ func s_duo(m: Control) -> void:
 	x[0]._decide()
 	await secs(0.4)
 	await snap("duo_near")
+
+
+func s_rules(m: Control) -> void:
+	game.new_game()
+	game.chapter = 2
+	var x := await scene(m, "tigri")
+	var v: Control = x[0]
+	var s: Object = x[1]
+	v._quit = false
+	var leo: Object = s.by_id(0, "leo")
+	var def: Object = s.by_id(1, "tig3")
+	leo.pos = Vector2(1230, 400)
+	s._foul(leo, def)
+	v._play(s.events.pop_back())
+	await secs(0.6)
+	await snap("rules_foul")
+	await secs(1.6)
+	for c in v.get_children():
+		if c is Button:
+			c.pressed.emit()
+	v._decide()
+	v._sync(0.0)
+	await secs(0.6)
+	await snap("rules_freekick")
+	v._panel.queue_free()
+	s._corner(0, 0.0)
+	v._snap()
+	v._sync(0.0)
+	v._decide()
+	await secs(0.6)
+	await snap("rules_corner")
+	v._panel.find_children("*", "Button", true, false)[0].pressed.emit()
+	await secs(0.5)
+	await snap("rules_cross")
+	v._panel.queue_free()
+	leo.pos = Vector2(900, 480)
+	s.by_id(0, "nico").pos = Vector2(1500, 500)
+	v._pick_target(leo, s.opt(leo, "pass"), null, true)
+	await secs(0.4)
+	await snap("rules_offside")
+	v._panel.queue_free()
+	var z: Object = s.by_id(1, "tig10")
+	z.pos = Vector2(120, 480)
+	s.carrier = z
+	s._begin_duel(z, s.by_id(0, "bruno"))
+	v._decide()
+	await secs(0.5)
+	await snap("rules_defend")
+	v._quit = true
 
 
 func s_story(m: Control) -> void:
