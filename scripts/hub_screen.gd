@@ -99,7 +99,10 @@ func _ready() -> void:
 	fr.disabled = Game.chapter == 0
 	g.add_child(fr)
 	g.add_child(UI.button("Opzioni", func() -> void: add_child(OptionsPanel.new()), Vector2(154, 46), Color("5a648c")))
-	v.add_child(UI.button("Torna al titolo", _title, Vector2(154, 34), Color("5a648c")))
+	var shop := UI.button("Negozio (%d)" % Game.coins, func() -> void: main.show_screen(ShopScreen.new()), Vector2(154, 40), Color("c0603a"))
+	shop.disabled = Game.chapter == 0
+	g.add_child(shop)
+	g.add_child(UI.button("Torna al titolo", _title, Vector2(154, 40), Color("5a648c")))
 
 
 func _go() -> void:

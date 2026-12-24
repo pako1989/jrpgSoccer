@@ -150,6 +150,7 @@
  {"id":"ecl11","name":"Magnus Cratere","short":"Cratere","num":9,"role":"FW","s":[22,20,29,20,16,18,21,6,140],"look":[1,"mohawk","#8a2a3a","#8a2a3a","brows"]}
 ]},
 "_npc": {"players": [
+ {"id": "gino", "name": "Gino Bassi", "short": "Gino", "look": [0, "coach", "#a8a8b0", "#4a3020", "brows"], "coat": "#4a7a4a"},
  {"id":"mister", "name":"Mister Gallo", "short":"Mister Gallo", "look":[1,"coach","#8a8f9c","#4a3020","brows"], "coat":"#2d5a8a"},
  {"id":"nonna",  "name":"Nonna Ada",    "short":"Nonna Ada",    "look":[0,"bun","#d8d8e0","#4a6a8a","glasses"], "coat":"#8a4a7a"},
  {"id":"preside","name":"Preside Valli","short":"Preside Valli","look":[0,"bald","#8a8f9c","#36507a","glasses"], "coat":"#4a4a5a"},

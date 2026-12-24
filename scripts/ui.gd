@@ -32,7 +32,7 @@ static func theme() -> Theme:
 	if _theme:
 		return _theme
 	var t := Theme.new()
-	t.default_font = load("res://assets/fonts/Jersey10-Regular.ttf")
+	t.default_font = load("res://assets/fonts/CometaSans.ttf")
 	t.default_font_size = 20
 	var n := box(ORANGE, Color("ffd9a0"), 2)
 	n.shadow_color = Color("00000066")
@@ -109,6 +109,7 @@ static func full(c: Control) -> Control:
 static func bg(tex: String, dim := 0.0) -> TextureRect:
 	var t := TextureRect.new()
 	t.texture = DB.tex(tex)
+	t.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	t.modulate = Color.WHITE.lerp(Color("101840"), dim)
@@ -125,6 +126,12 @@ static func pic(tex: Texture2D, size: Vector2) -> TextureRect:
 	t.custom_minimum_size = size
 	t.size = size
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Le illustrazioni vanno sfumate quando cambiano misura, la pixel art no.
+	t.draw.connect(func() -> void:
+		var hd := t.texture is AtlasTexture and (t.texture as AtlasTexture).region.size.x > 180.0
+		var f := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if hd else CanvasItem.TEXTURE_FILTER_PARENT_NODE
+		if t.texture_filter != f:
+			t.texture_filter = f)
 	return t
 
 

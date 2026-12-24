@@ -112,6 +112,16 @@
    {"if":"ch>=1&!gatto1","lines":["oreste|sad|Leo, hai visto il mio gatto? Si chiama Rigore. Da ieri non lo trovo più.",{"ask":"oreste|sad|Mi aiuti a cercarlo?","opts":[{"t":"Lo trovo io!","then":["oreste|happy|Grazie! Gli piacciono i posti alti e l'odore del mare.","!flag:gatto1"]},{"t":"Adesso non posso.","then":["oreste|sad|Capisco. Se lo vedi, digli che il pistacchio è finito nel suo piatto."]}]}]},
    {"if":"fine","lines":["oreste|happy|Nuovo gusto: Supernova! Arancia, zenzero e un segreto. Il segreto è altra arancia."]},
    {"if":"","lines":["oreste|happy|Gelato! Gelato fresco! Chi segna mangia gratis. Chi para, doppia panna!"]}]},
+ {"id":"gino",
+  "at":[{"area":"isola","x":520,"y":655,"dir":"down","if":"viaggio&!fine"},{"area":"paese","x":870,"y":772,"dir":"down","if":"ch>=1"}],
+  "say":[
+   {"if":"!gino1","lines":["gino|happy|Leo Astori! Il nipote del capitano! Ho finito l'inventario proprio per voi.","gino|normal|Scarpini, parastinchi, portafortuna. Ogni oggetto migliora chi lo indossa.","gino|happy|Tieni, un piccolo anticipo. Tuo nonno mi avrebbe tolto il saluto, altrimenti.","!coins:200","!flag:gino1"]},
+   {"if":"fine","lines":["gino|happy|Ho messo in vetrina la foto della squadra. Vendo il triplo e non abbasso i prezzi!"]},
+   {"if":"viaggio","lines":["gino|happy|Un banco sull'isola! Quarant'anni che ne parlo e mi mancava solo una squadra da seguire."]},
+   {"if":"ch>=5","lines":["gino|normal|Dopo la Coppa mi scrivono i fornitori buoni. Guarda la roba nuova!"]},
+   {"if":"ch>=3","lines":["gino|normal|Un portiere con i guanti giusti vale due portieri. E costa meno."]},
+   {"if":"","lines":["gino|normal|Le monete si vincono in campo. Anche le amichevoli rendono qualcosa."]}
+  ]},
  {"id":"zoe",
   "at":[{"area":"paese","x":470,"y":560,"dir":"right","if":"ch<9|fine","to":[560,560]},{"area":"isola","x":760,"y":740,"dir":"up","if":"ch=9&step>1"}],
   "say":[
@@ -201,7 +211,9 @@
  {"area":"scuola","x":712,"y":466,"label":"LEGGI","lines":["|normal|«Spogliatoio delle Comete, a destra.» Sotto, a penna: «Bruno, chiudi la porta»."]},
  {"area":"porto","x":712,"y":136,"label":"LEGGI","lines":["|normal|A sinistra: spiaggia. A destra: faro. Dritto: molo dei traghetti."]},
  {"area":"isola","x":712,"y":746,"label":"LEGGI","lines":["|normal|«Isola delle Stelle. Stadio a nord, spiaggia a est, albergo a ovest. Vietato raccogliere le stelle cadenti.»"]},
- {"area":"paese","x":930,"y":756,"label":"BUSSA","lines":["|normal|«Sport da Gino. Chiuso per inventario.» Dalla vetrina si vedono scarpini lucidissimi."]},
+ {"area":"paese","x":930,"y":756,"label":"NEGOZIO","if":"ch>=1","open":"shop"},
+ {"area":"isola","x":460,"y":652,"label":"NEGOZIO","if":"viaggio","open":"shop"},
+ {"area":"paese","x":930,"y":756,"label":"BUSSA","if":"ch<1","lines":["|normal|«Sport da Gino. Chiuso per inventario.» Dalla vetrina si vedono scarpini lucidissimi."]},
  {"area":"paese","x":800,"y":348,"label":"BUSSA","lines":["|normal|Profumo di pane caldo. Un biglietto: «Torno subito. Se avete fame, nonna Ada fa i panini»."]},
  {"area":"casa","x":240,"y":120,"label":"GUARDA","if":"!foto","lines":["|normal|Una vecchia foto: il nonno e un amico, abbracciati. Un bordo della foto è stato tagliato via."]},
  {"area":"casa","x":240,"y":120,"label":"GUARDA","if":"foto","lines":["|normal|È la stessa foto del guardiano, ma qui il terzo ragazzo è stato tagliato via.","leo|sad|Nonno... chi volevi dimenticare?"]},

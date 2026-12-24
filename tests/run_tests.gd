@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -31,6 +31,10 @@ func _initialize() -> void:
 
 
 func t_data() -> bool:
+	for d in ["field_hd", "portraits_hd", "heads", "bodies", "map_hd", "bg_hd", "ui_hd", "specials"]:      # un'importazione interrotta lascia immagini che non si aprono
+		for n in DirAccess.get_files_at("res://assets/" + d):
+			if n.ends_with(".webp"):
+				check(load("res://assets/%s/%s" % [d, n]) is Texture2D, "immagine %s/%s" % [d, n])
 	for k: String in db.teams:
 		var ps: Array = db.teams[k]["players"]
 		for p: Dictionary in ps + db.teams[k].get("bench", []):
@@ -102,7 +106,7 @@ func check_lines(lines: Array) -> void:
 			var good := false
 			match a[0]:
 				"flag": good = a.size() == 2
-				"sessions", "xp": good = int(a[1]) > 0
+				"sessions", "xp", "coins": good = int(a[1]) > 0
 				"learn": good = db.techs.has(a[1])
 				"stat": good = db.people.has(a[1]) and a[2] in db.STATS and int(a[3]) > 0
 				"bond": good = db.people.has(a[1]) and int(a[2]) > 0
@@ -110,15 +114,15 @@ func check_lines(lines: Array) -> void:
 		else:
 			var s: PackedStringArray = l.split("|", true, 2)
 			check(s.size() == 3 and (s[0] == "" or db.people.has(s[0])) and s[1] in db.EXPR, "riga: " + l)
-			var f: Font = load("res://assets/fonts/Jersey10-Regular.ttf")
+			var f: Font = load("res://assets/fonts/CometaSans.ttf")
 			var h: float = f.get_multiline_string_size(s[-1], HORIZONTAL_ALIGNMENT_LEFT, 578, 25).y      # riquadro a 640x360
 			check(h <= f.get_height(25) * 3 + 1, "battuta troppo lunga: " + l)
 
 
 func t_text() -> bool:
-	var f: Font = load("res://assets/fonts/Jersey10-Regular.ttf")
+	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -327,26 +331,137 @@ func t_rules() -> bool:
 
 
 ## Un tocco vero ferma il cursore dell'allenamento.
+## Ogni esercizio, giocato con tocchi veri: chi gioca bene fa punti, chi non tocca nulla no.
 func t_training() -> bool:
-	game.new_game()
-	game.sessions = 1
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.6).timeout
-	main.show_screen(load("res://scripts/training_screen.gd").new())
-	await create_timer(0.8).timeout
-	var s: Control = main._screen
-	check(await press(s, "INIZIA"), "inizia l'allenamento")
-	for i in 3:
-		await create_timer(0.3).timeout
-		check(s._run and s._round == i, "cursore in moto, prova %d" % (i + 1))
-		var at: Vector2 = [Vector2(320, 180), Vector2(60, 60), s._bar.get_global_rect().get_center()][i]
-		await touch(at, true)
-		check(not s._run and s._round == i + 1, "il tocco ferma il cursore, prova %d" % (i + 1))
-		await touch(at, false)
-		await create_timer(0.9).timeout
-	check(await press(s, "Avanti"), "allenamento finito")
+	var cls: GDScript = load("res://scripts/training_screen.gd")
+	for i in cls.DRILLS.size():
+		for good in [true, false]:
+			game.new_game()
+			game.sessions = 1
+			while main._busy:
+				await process_frame
+			main.show_screen(cls.new())
+			await create_timer(0.7).timeout
+			var s: Control = main._screen
+			var n: String = cls.DRILLS[i]["name"]
+			s._drill = i
+			s._who = "dario" if cls.DRILLS[i].has("keeper") else "leo"
+			s._menu()
+			await process_frame
+			check(await press(s, "INIZIA"), n + ": inizia")
+			await create_timer(0.1).timeout
+			var g: Control = s._game
+			g.rng.seed = 7
+			check(await press(s, "VIA!"), n + ": via")
+			if not good and g.rules().begins_with("Tocca la porta"):      # qui si aspetta il tiro senza fretta
+				g.tap(Vector2(5, 5))
+				g.turn = 2
+			Engine.time_scale = 2.0 if good else 8.0
+			var got := [-1]
+			g.done.connect(func(p: int) -> void: got[0] = p)
+			var t0 := Time.get_ticks_msec()
+			while got[0] < 0 and Time.get_ticks_msec() - t0 < 40000:
+				if good and g.running:
+					await drill_bot(g)
+				await process_frame
+			Engine.time_scale = 1.0
+			check(got[0] >= 4 if good else got[0] in [0, 1], "%s: %s fa %d punti" % [n, "chi gioca bene" if good else "chi non tocca", got[0]])
+			await create_timer(0.9).timeout
+			check(await press(s, "Avanti"), n + ": finito")
+			await create_timer(0.5).timeout
 	main.queue_free()
+	await process_frame
+	return true
+
+
+## Giocatore attento: decide come farebbe una persona, guardando solo cio' che si vede.
+func drill_bot(g: Control) -> void:
+	var c: Vector2 = Vector2.INF
+	match g.who + "/" + g.rules().substr(0, 14):
+		"leo/Tocca la porta":
+			if g.aim == Vector2.INF and absf(g.kx - g.size.x / 2) > 75.0:
+				c = Vector2(g.goal.position.x + 32 if g.kx > g.size.x / 2 else g.goal.end.x - 32, g.goal.position.y + 30)
+		"leo/Tocca in alto ":
+			for r: Dictionary in g.rows:
+				if not r["done"]:
+					if g.lane in r["lanes"] and r["x"] < 420.0:
+						var free: Array = [0, 1, 2].filter(func(l: int) -> bool: return not l in r["lanes"])
+						free.sort_custom(func(a: int, b: int) -> bool: return absi(a - g.lane) < absi(b - g.lane))
+						c = Vector2(500, 60 if free[0] < g.lane else 340)
+					break
+		"leo/Tocca il compa":
+			if g.target < 0 and g.left < 0.6:
+				c = g.mates[g.free].position - Vector2(0, 30)
+		"leo/Tocca la corsi":
+			if g.pick < 0 and g.way > 0.72:
+				c = Vector2(g.lane_x(g.lane), 250)
+		"leo/Tieni premuto ":
+			var want: bool = g.v + g.speed * 0.22 < g.band()
+			if want != g.hold:
+				await touch(Vector2(200, 200), want)
+		_:
+			if g.dive == Vector2.INF and g.k > 0.55:
+				c = g.to
+	if c != Vector2.INF:
+		await touch(c, true)
+		await touch(c, false)
+
+
+func t_shop() -> bool:
+	for i: String in db.items:
+		var it: Dictionary = db.items[i]
+		check(db.SLOTS.has(it["slot"]) and int(it["price"]) > 0 and int(it["ch"]) >= 1 and int(it["ch"]) <= db.chapters.size(), "oggetto " + i)
+		check(it["bonus"].keys().all(func(s: String) -> bool: return s in db.STATS), "bonus di " + i)
+	game.new_game()
+	game.chapter = 5
+	game.coins = 1000
+	var base: int = game.stats("leo")["tir"]
+	check(game.buy("cannone") and game.coins == 700 and game.wear("leo", "cannone"), "compra e indossa")
+	check(game.stats("leo")["tir"] == base + 4 and game.bag.is_empty(), "il bonus vale")
+	check(game.buy("vulcano") and not game.buy("vulcano") and game.coins == 20, "senza monete non si compra")
+	check(game.wear("leo", "vulcano") and game.stats("leo")["tir"] == base + 7 and game.bag == {"cannone": 1}, "il vecchio torna nella borsa")
+	check(not game.wear("leo", "vulcano") and not game.can_wear("leo", "polpo") and game.can_wear("dario", "polpo"), "guanti solo ai portieri")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.worn("leo", "scarpe") == "vulcano" and game.bag == {"cannone": 1} and game.coins == 20, "salvataggio con oggetti")
+	check(load("res://scripts/match_setup.gd").ours()["players"].filter(func(p: Dictionary) -> bool: return p["id"] == "leo")[0]["stats"]["tir"] == base + 7, "vale in partita")
+	check(game.sell("cannone") and game.coins == 170 and not game.sell("cannone"), "vendita a meta' prezzo")
+	d.erase("coins")
+	d.erase("gear")
+	d.erase("bag")
+	d["wins"] = 4
+	check(game.from_dict(d) and game.coins == 1000 and game.gear.is_empty(), "arretrati ai salvataggi vecchi")
+	# con i tocchi: dal menu al negozio, compra per Nico, poi lo toglie dalla scheda squadra
+	game.new_game()
+	game.chapter = 2
+	game.coins = 500
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await create_timer(0.6).timeout
+	main.menu()
+	await create_timer(0.8).timeout
+	check(await press(main._screen, "Negozio (500)"), "apre il negozio")
+	await create_timer(0.8).timeout
+	check(is_a(main._screen, "ShopScreen") and await press(main._screen, "Scarpini Cannone"), "sceglie gli scarpini")
+	main._screen._who = "nico"
+	main._screen._refresh()
+	await process_frame
+	check(await press(main._screen, "COMPRA E INDOSSA") and game.worn("nico", "scarpe") == "cannone" and game.coins == 200, "comprato per Nico")
+	await process_frame
+	check(await press(main._screen, "Indietro"), "torna al menu")
+	await create_timer(0.8).timeout
+	check(await press(main._screen, "Squadra"), "apre la squadra")
+	await create_timer(0.8).timeout
+	main._screen._sel = "nico"
+	check(await press(main._screen, "Equipaggia"), "scheda equipaggiamento")
+	await process_frame
+	await process_frame
+	check(await press(main._screen, "Togli") and game.worn("nico", "scarpe") == "" and game.bag.has("cannone"), "toglie gli scarpini")
+	main.queue_free()
+	game.new_game()
 	await process_frame
 	return true
 
@@ -424,7 +539,7 @@ func t_layout() -> bool:
 	game.stage = "match"
 	game.sessions = 2
 	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360), Vector2i(640, 480)]:
-		for n in ["title", "hub", "squad", "training", "map"]:
+		for n in ["title", "hub", "squad", "training", "shop", "map"]:
 			var vp := SubViewport.new()
 			vp.size = sz
 			root.add_child(vp)

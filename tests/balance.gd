@@ -1,6 +1,6 @@
 extends SceneTree
 ## Simula le partite della storia con un giocatore medio e stampa le medie per difficolta'.
-## godot --headless --path . --script res://tests/balance.gd -- [squadra...] [n=24] [caso=0.25]
+## godot --headless --path . --script res://tests/balance.gd -- [squadra...] [n=24] [caso=0.25] [negozio]
 ## Il giocatore medio segue le percentuali mostrate, tranne una quota di scelte a caso.
 
 const ALL := ["tiro_cometa", "cometa_gemella", "supernova"]
@@ -8,6 +8,7 @@ const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7,
 	["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]],
 	["tori", 16, 16, ALL], ["lupi", 19, 19, ALL], ["draghi", 21, 22, ALL], ["giaguari", 24, 25, ALL], ["eclissi", 25, 27, ALL + ["cometa_due_mari"]]]
 var luck := RandomNumberGenerator.new()
+var gear := false             # con "negozio" spende le monete delle vittorie precedenti
 var sloppy := 0.25            # quota di scelte a caso
 
 
@@ -24,6 +25,8 @@ func _initialize() -> void:
 			n = int(a.substr(2))
 		elif a.begins_with("caso="):
 			sloppy = float(a.substr(5))
+		elif a == "negozio":
+			gear = true
 		else:
 			only.append(a)
 	for r in ROWS.size():
@@ -38,6 +41,8 @@ func _initialize() -> void:
 			game.roster[id]["techs"] = db.techs_at(id, row[2])
 		for t: String in row[3]:
 			game.learn(t)
+		if gear:
+			shop(game, db, r)
 		for diff in 3:
 			game.options["difficulty"] = diff
 			var g := [0, 0]
@@ -59,6 +64,31 @@ func _initialize() -> void:
 			print("%-6s %-9s gol %.1f-%.1f tiri %.1f-%.1f  vinte %d%%  V/S/P %s" % [row[0], setup.DIFF_NAMES[diff], g[0] / float(n), g[1] / float(n), s[0] / float(n), s[1] / float(n), 100 * w[0] / n, w])
 			print("       a partita: duelli %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f" % ["duel", "pass", "foul", "rigore", "corner", "offside"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
 	quit()
+
+
+## Compra come un giocatore sensato: per ogni titolare l'oggetto migliore che si puo' permettere.
+func shop(game: Node, db: Node, r: int) -> void:
+	game.coins = 200
+	for i in r:
+		game.coins += game.match_coins(ROWS[i][1], true, false, 3)
+	var best := {"GK": ["par", "gri"], "DF": ["con", "int", "blo"], "MF": ["pas", "dri", "con"], "FW": ["tir", "dri", "vel"]}
+	for slot: String in ["scarpe", "difesa", "fortuna"]:
+		for id: String in ["leo", "nico", "dario", "mira", "bruno", "gemma", "elia", "pietro", "omar", "tino", "sandro"]:
+			var pick_ := ""
+			var bv := 0.0
+			for it: String in db.items:
+				var d: Dictionary = db.items[it]
+				if d["slot"] != slot or r < int(d["ch"]) or int(d["price"]) > game.coins or not game.can_wear(id, it):
+					continue
+				var v := 0.0
+				for s: String in d["bonus"]:
+					v += d["bonus"][s] * (1.0 if s in best[db.people[id]["role"]] else 0.2) * (0.3 if s == "gri" else 1.0)
+				if v > bv:
+					bv = v
+					pick_ = it
+			if pick_ != "" and game.buy(pick_):
+				game.wear(id, pick_)
+	print("  oggetti indossati %d, monete rimaste %d" % [game.gear.values().map(func(g: Dictionary) -> int: return g.size()).reduce(func(a: int, b: int) -> int: return a + b, 0), game.coins])
 
 
 func play(m: Object, ev: Dictionary) -> void:

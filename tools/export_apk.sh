@@ -6,5 +6,6 @@ cd "$(dirname "$0")/.."
 export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$1"
 export GODOT_ANDROID_KEYSTORE_RELEASE_USER="${KEY_USER:-androiddebugkey}"
 export GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD="${KEY_PASS:-android}"
+python3 tools/alleggerisci.py
 mkdir -p build
 godot --headless --path . --export-release Android build/TiroCometa.apk

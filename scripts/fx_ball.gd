@@ -8,23 +8,42 @@ var power := 0.0          # lunghezza della scia 0..1
 var spin := 14.0
 var _t := 0.0
 var _spr: Sprite2D
+var _trail: ColorRect
+var _mat := ShaderMaterial.new()
+## Lunghezza e larghezza della scia per ogni effetto.
+const TRAIL := {"bolt": [230, 74], "ice": [240, 84], "fang": [230, 90], "nova": [300, 118], "wave": [190, 70], "ghost": [170, 64],
+	"rock": [200, 84], "wind": [240, 76], "dark": [300, 120], "comet": [330, 112], "": [120, 46], "none": [120, 46]}
 
 
 func _ready() -> void:
+	_trail = ColorRect.new()
+	_trail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mat.shader = load("res://assets/trail.gdshader")
+	_trail.material = _mat
+	_trail.show_behind_parent = true
+	add_child(_trail)
 	_spr = Sprite2D.new()
-	_spr.texture = DB.tex("ui/ball40")
-	_spr.hframes = 4
+	_spr.texture = DB.art("ui_hd/ball40")
+	_spr.hframes = 8
+	_spr.scale = Vector2.ONE * 40.0 / _spr.texture.get_height()
+	_spr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	add_child(_spr)
 
 
 func _process(d: float) -> void:
 	_t += d
-	_spr.frame = int(_t * spin) % 4
+	_spr.frame = int(_t * spin * 1.6) % 8
 	queue_redraw()
-
-
-func _tri(l: float, w: float, c: Color, off := 0.0) -> void:
-	draw_colored_polygon(PackedVector2Array([Vector2(8, -w), Vector2(18, 0), Vector2(8, w), Vector2(-l, off)]), c)
+	_trail.visible = power > 0.01
+	if _trail.visible:
+		var dim: Array = TRAIL.get(fx, TRAIL["comet"])
+		var l: float = dim[0] * power + 40.0
+		var w: float = dim[1]
+		_trail.size = Vector2(l, w)
+		_trail.position = Vector2(26 - l, -w / 2)
+		_mat.set_shader_parameter("clock", _t)
+		_mat.set_shader_parameter("col", Color.WHITE if fx in ["", "none"] else col)
+		_mat.set_shader_parameter("edge", Color("d8e4ff") if fx in ["", "none"] else (Color("e8402e") if fx in ["comet", "nova"] else col.darkened(0.45)))
 
 
 func _draw() -> void:
@@ -36,9 +55,8 @@ func _draw() -> void:
 	var hot := col.lightened(0.55)
 	match fx:
 		"", "none":
-			_tri(90 * p, 12, Color(1, 1, 1, 0.35))
+			pass
 		"bolt":
-			_tri(170 * p, 20, Color(col, 0.35))
 			for k in 3:
 				var pts := PackedVector2Array()
 				for i in 9:
@@ -46,7 +64,6 @@ func _draw() -> void:
 				draw_polyline(pts, col if k else hot, 4 if k else 5)
 			draw_circle(Vector2.ZERO, 27 + absf(j) * 0.4, Color(hot, 0.5))
 		"ice":
-			_tri(180 * p, 24, Color(col, 0.35), j)
 			for i in 9:
 				var c := Vector2(-20 - i * 20 * p, sin(i * 2.4 + st * 0.4) * (14 + i * 2))
 				var s := 12.0 - i * 0.8
@@ -56,13 +73,11 @@ func _draw() -> void:
 			for s in [-1.0, 1.0]:
 				draw_colored_polygon(PackedVector2Array([Vector2(46, 4 * s), Vector2(6, 40 * s), Vector2(-150 * p, (52 + j) * s), Vector2(-10, 20 * s)]), Color(col, 0.85))
 				draw_colored_polygon(PackedVector2Array([Vector2(36, 5 * s), Vector2(6, 30 * s), Vector2(-90 * p, 36 * s), Vector2(-6, 18 * s)]), hot)
-			_tri(150 * p, 18, Color(col, 0.6), j)
 		"nova":
 			for i in 14:
 				var a := i * TAU / 14 + _t * 2.5
 				var l := (120.0 if i % 2 else 78.0) * p + j
 				draw_colored_polygon(PackedVector2Array([Vector2.from_angle(a - 0.13) * 20, Vector2.from_angle(a) * maxf(24.0, l), Vector2.from_angle(a + 0.13) * 20]), Color(col, 0.8) if i % 2 else hot)
-			_tri(230 * p, 30, Color("ff7a2a88"), j)
 			draw_circle(Vector2.ZERO, 34, Color(1, 1, 0.9, 0.65))
 		"wave":
 			for k in 4:
@@ -81,16 +96,11 @@ func _draw() -> void:
 		"wind":
 			for k in 3:
 				draw_arc(Vector2(-30 - k * 40 * p, 0), 24 + k * 8, -1.3 + _t * 9, 1.8 + _t * 9, 12, hot if k % 2 else col, 5)
-			_tri(170 * p, 16, Color(col, 0.6), j)
 		"dark":
 			for i in 7:
-				_tri((210 - i * 22) * p, 34 - i * 4, Color(col.darkened(0.15 * (6 - i)), 0.5), j * (1 if i % 2 else -1))
-			draw_circle(Vector2.ZERO, 28, Color(0.08, 0, 0.12, 0.8))
+				draw_circle(Vector2.ZERO, 28, Color(0.08, 0, 0.12, 0.8))
 			draw_arc(Vector2.ZERO, 30 + absf(j) * 0.5, 0, TAU, 20, col, 4)
 		_:   # comet
-			_tri(250 * p, 34, Color("e8402e99"), j)
-			_tri(200 * p, 25, Color(col, 0.9), -j)
-			_tri(130 * p, 15, hot, j * 0.5)
 			for i in 6:
 				var c := Vector2(-60 - fmod(st * 23 + i * 47, 200) * p, sin(i * 2.2 + st) * 26)
-				draw_rect(Rect2(c, Vector2(5, 5)), hot)
+				draw_circle(c, 3.2, hot)

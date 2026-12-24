@@ -16,6 +16,9 @@ var wins := 0
 var losses := 0
 var goals: Dictionary = {}
 var tutorial_done := false
+var coins := 0
+var bag: Dictionary = {}    # oggetti che nessuno indossa: id -> quanti
+var gear: Dictionary = {}   # giocatore -> {scarpe, difesa, fortuna}
 var step := 0               # tappa del capitolo; dopo l'ultima si gioca la partita
 var stage: String:          # intro = ci sono ancora tappe, match = si gioca
 	get:
@@ -42,6 +45,9 @@ func new_game() -> void:
 	wins = 0
 	losses = 0
 	goals = {}
+	coins = 0
+	bag = {}
+	gear = {}
 	tutorial_done = false
 	flags = {}
 	step = 0
@@ -75,7 +81,82 @@ func finished() -> bool:
 
 
 func stats(id: String) -> Dictionary:
-	return DB.stats_at(id, roster[id]["lv"], roster[id]["bonus"])
+	var b: Dictionary = roster[id]["bonus"].duplicate()
+	for slot: String in gear.get(id, {}):
+		var add: Dictionary = DB.items[gear[id][slot]]["bonus"]
+		for s: String in add:
+			b[s] = int(b.get(s, 0)) + int(add[s])
+	return DB.stats_at(id, roster[id]["lv"], b)
+
+
+# --- monete ed equipaggiamento -----------------------------------------------
+
+func worn(id: String, slot: String) -> String:
+	return gear.get(id, {}).get(slot, "")
+
+
+func can_wear(id: String, item: String) -> bool:
+	return roster.has(id) and DB.items[item].get("role", DB.people[id]["role"]) == DB.people[id]["role"]
+
+
+func buy(item: String) -> bool:
+	if coins < int(DB.items[item]["price"]):
+		return false
+	coins -= int(DB.items[item]["price"])
+	bag[item] = int(bag.get(item, 0)) + 1
+	return true
+
+
+func sell_price(item: String) -> int:
+	return int(DB.items[item]["price"]) / 2
+
+
+func _take(item: String) -> bool:
+	if int(bag.get(item, 0)) <= 0:
+		return false
+	bag[item] -= 1
+	if bag[item] == 0:
+		bag.erase(item)
+	return true
+
+
+func sell(item: String) -> bool:
+	if not _take(item):
+		return false
+	coins += sell_price(item)
+	return true
+
+
+## Indossa un oggetto della borsa; quello che c'era prima torna nella borsa.
+func wear(id: String, item: String) -> bool:
+	if not can_wear(id, item) or not _take(item):
+		return false
+	unwear(id, DB.items[item]["slot"])
+	if not gear.has(id):
+		gear[id] = {}
+	gear[id][DB.items[item]["slot"]] = item
+	return true
+
+
+func unwear(id: String, slot: String) -> void:
+	var old := worn(id, slot)
+	if old != "":
+		bag[old] = int(bag.get(old, 0)) + 1
+		gear[id].erase(slot)
+
+
+func bonus_text(item: String) -> String:
+	var b: Dictionary = DB.items[item]["bonus"]
+	return "  ".join(b.keys().map(func(s: String) -> String: return "%s +%d" % [DB.STAT_NAMES[s], b[s]]))
+
+
+func match_coins(enemy_level: int, won: bool, friendly: bool, scored: int) -> int:
+	var c := 200.0 + 30.0 * enemy_level
+	if not won:
+		c *= 0.4
+	if friendly:
+		c *= 0.4
+	return int(c) + 15 * mini(scored, 6)
 
 
 func learn(t: String) -> bool:
@@ -129,7 +210,7 @@ func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "order": order,
 		"roster": roster, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done,
-		"step": step, "flags": flags, "area": area, "pos": [pos.x, pos.y]}
+		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "area": area, "pos": [pos.x, pos.y]}
 
 
 func from_dict(d: Dictionary) -> bool:
@@ -158,6 +239,18 @@ func from_dict(d: Dictionary) -> bool:
 			for t: String in DB.techs_at(id, roster[id]["lv"]):     # tecniche aggiunte da una versione piu' nuova
 				if not t in roster[id]["techs"]:
 					roster[id]["techs"].append(t)
+	coins = maxi(0, int(d.get("coins", wins * 250)))      # i salvataggi senza negozio ricevono gli arretrati
+	if d.get("bag") is Dictionary:
+		for i: String in d["bag"]:
+			if DB.items.has(i) and int(d["bag"][i]) > 0:
+				bag[i] = int(d["bag"][i])
+	if d.get("gear") is Dictionary:
+		for id: String in d["gear"]:
+			for slot: String in d["gear"][id]:
+				var i: String = str(d["gear"][id][slot])
+				if DB.items.has(i) and DB.items[i]["slot"] == slot and can_wear(id, i):
+					bag[i] = int(bag.get(i, 0)) + 1
+					wear(id, i)
 	if d.get("flags") is Dictionary:
 		for k: String in d["flags"]:
 			flags[k] = int(d["flags"][k])
@@ -283,6 +376,7 @@ func fx_text(e: String) -> String:
 		"sessions": return "Allenamenti +%s" % a[1]
 		"stat": return "%s: %s +%s" % [DB.people[a[1]]["short"], DB.STAT_NAMES[a[2]], a[3]]
 		"xp": return "Esperienza +%s per tutti" % a[1]
+		"coins": return "Monete +%s" % a[1]
 		"bond": return "Intesa con %s +%s" % [DB.people[a[1]]["short"], a[2]]
 	return ""
 
@@ -297,6 +391,7 @@ func fx_apply(list: Array) -> void:
 		var a := e.substr(1).split(":")
 		match a[0]:
 			"sessions": sessions += int(a[1])
+			"coins": coins += int(a[1])
 			"learn": learn(a[1])
 			"xp":
 				for id: String in roster:

@@ -25,10 +25,7 @@ class Walker extends Node2D:
 		position = at
 		home = at
 		spr = Sprite2D.new()
-		spr.texture = DB.tex("field/" + who)
-		spr.hframes = 8
-		spr.vframes = 3
-		spr.offset = Vector2(0, -CELL.y / 2 + 3)
+		DB.dress(spr, who, Vector2(0, -CELL.y / 2 + 3))
 		add_child(spr)
 		face(facing)
 
@@ -161,7 +158,10 @@ func load_area(area: String, at: Vector2, dir: String) -> void:
 	_map = DB.map[area]
 	Game.area = area
 	var ground := Sprite2D.new()
-	ground.texture = DB.tex("map/g_" + area)
+	var fine := DB.art("map_hd/g_" + area)
+	ground.texture = fine if fine else DB.tex("map/g_" + area)
+	ground.scale = Vector2(_map["w"], _map["h"]) / ground.texture.get_size()
+	ground.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	ground.centered = false
 	world.add_child(ground)
 	_water = Node2D.new()
@@ -194,9 +194,14 @@ func load_area(area: String, at: Vector2, dir: String) -> void:
 
 func _prop(n: String, at: Vector2) -> Sprite2D:
 	var s := Sprite2D.new()
-	s.texture = DB.tex("map/" + n)
+	var low := DB.tex("map/" + n)
+	var fine := DB.art("map_hd/" + n)
+	s.texture = fine if fine else low
 	s.centered = false
-	s.offset = Vector2(-s.texture.get_width() / 2, -s.texture.get_height())
+	s.offset = Vector2(-s.texture.get_width() / 2.0, -s.texture.get_height())
+	if fine:  # i disegni nuovi hanno 12 pixel di margine a sinistra, a destra e sopra
+		s.scale = (low.get_size() + Vector2(24, 12)) / fine.get_size()
+	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	s.position = at
 	_sorted.add_child(s)
 	return s
@@ -447,6 +452,7 @@ func act() -> void:
 		match _near.get("open", ""):
 			"training": get_parent().show_screen(TrainingScreen.new())
 			"squad": get_parent().show_screen(SquadScreen.new())
+			"shop": get_parent().show_screen(ShopScreen.new())
 			_: talk(_near["lines"])
 		return
 	var w: Walker = _near
@@ -531,6 +537,7 @@ func _diary() -> void:
 		x.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_child(x)
 	row.call(_goal.text, UI.CREAM)
+	row.call("Monete: %d" % Game.coins, UI.GOLD)
 	row.call("Figurine: %d di %d" % [Game.num("figurine"), DB.world["figurine"].size()], Color("7ac0ff"))
 	for q: Dictionary in DB.world["quests"]:
 		if Game.cond(q["done"]):

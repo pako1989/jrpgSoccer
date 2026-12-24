@@ -7,6 +7,7 @@ const SC := 1.5
 
 var night := false
 var _bg: TextureRect
+var _dot_tex: GradientTexture2D
 var _mat: ShaderMaterial
 var _stage: Node2D
 var _text: Control
@@ -36,6 +37,7 @@ func _ready() -> void:
 	_mat = ShaderMaterial.new()
 	_mat.shader = load("res://assets/speed.gdshader")
 	_bg.material = _mat
+	_bg.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	add_child(UI.full(_bg))
 	_stage = Node2D.new()
 	add_child(_stage)
@@ -71,7 +73,11 @@ func _process(d: float) -> void:
 
 
 func _pose(s: Sprite2D, pose: String) -> void:
-	s.texture = DB.action(s.get_meta("id"), pose)
+	var id: String = s.get_meta("id")
+	if AnimeBody.has(id):
+		AnimeBody.pose(s, id, pose, s.offset)
+	else:
+		s.texture = DB.action(id, pose)
 
 
 func _spr(id: String, pose: String, x: float, flip := false, y := GROUND) -> Sprite2D:
@@ -199,21 +205,39 @@ func cutin(pid: String, tech: String, right := false) -> void:
 	m.set_shader_parameter("glow", col.lightened(0.3))
 	m.set_shader_parameter("px", size / 2)
 	back.material = m
+	back.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	root.add_child(back)
-	var ids: Array = [pid]
-	if t.has("duo"):
-		ids.append(t["duo"])
-	for i in ids.size():
-		var f := UI.pic(DB.portrait(ids[i], "shout" if i == 0 else "determined"), Vector2(448, 448))
-		f.flip_h = right
-		var side := right if i == 0 else not right
-		if i == 1:
-			f.flip_h = not right
-		var x1 := (size.x - 400.0) if side else -48.0
-		f.position = Vector2(size.x if side else -448.0, -62)
-		root.add_child(f)
-		tw().tween_property(f, "position:x", x1, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw().tween_property(f, "position:y", -76.0, 1.1)
+	var scene := DB.art("specials/" + tech)
+	if scene:
+		# Tecnica con illustrazione propria: riempie lo schermo e avanza verso chi guarda.
+		var pic := TextureRect.new()
+		pic.texture = scene
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.flip_h = right
+		pic.size = size
+		pic.pivot_offset = size * Vector2(0.4 if right else 0.6, 0.45)
+		pic.scale = Vector2(1.35, 1.35)
+		root.add_child(pic)
+		var z := tw()
+		z.tween_property(pic, "scale", Vector2(1.08, 1.08), 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		z.tween_property(pic, "scale", Vector2.ONE, 1.0)
+	else:
+		var ids: Array = [pid]
+		if t.has("duo"):
+			ids.append(t["duo"])
+		for i in ids.size():
+			var f := UI.pic(DB.portrait(ids[i], "shout" if i == 0 else "determined"), Vector2(448, 448))
+			f.flip_h = right
+			var side := right if i == 0 else not right
+			if i == 1:
+				f.flip_h = not right
+			var x1 := (size.x - 400.0) if side else -48.0
+			f.position = Vector2(size.x if side else -448.0, -62)
+			root.add_child(f)
+			tw().tween_property(f, "position:x", x1, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw().tween_property(f, "position:y", -76.0, 1.1)
 	var strip := ColorRect.new()
 	strip.color = Color(0.05, 0.05, 0.12, 0.85)
 	strip.size = Vector2(size.x + 40, 74)
@@ -240,6 +264,8 @@ func cutin(pid: String, tech: String, right := false) -> void:
 
 func _ghosts(s: Sprite2D, col: Color, n := 5) -> void:
 	for i in n:
+		if not is_instance_valid(s):
+			return
 		var g: Sprite2D = s.duplicate()
 		g.modulate = Color(col, 0.5)
 		_stage.add_child(g)
@@ -248,6 +274,22 @@ func _ghosts(s: Sprite2D, col: Color, n := 5) -> void:
 		t.tween_property(g, "modulate:a", 0.0, 0.35)
 		t.tween_callback(g.queue_free)
 		await wait(0.05)
+
+
+## Tondo morbido per le particelle.
+func _dot() -> Texture2D:
+	if not _dot_tex:
+		var g := Gradient.new()
+		g.colors = [Color.WHITE, Color.WHITE, Color(1, 1, 1, 0)]
+		g.offsets = [0.0, 0.7, 1.0]
+		_dot_tex = GradientTexture2D.new()
+		_dot_tex.gradient = g
+		_dot_tex.width = 24
+		_dot_tex.height = 24
+		_dot_tex.fill = GradientTexture2D.FILL_RADIAL
+		_dot_tex.fill_from = Vector2(0.5, 0.5)
+		_dot_tex.fill_to = Vector2(1.0, 0.5)
+	return _dot_tex
 
 
 func _dust(at: Vector2, col := Color("e8e0c8"), n := 14, v := 130.0) -> void:
@@ -262,8 +304,9 @@ func _dust(at: Vector2, col := Color("e8e0c8"), n := 14, v := 130.0) -> void:
 	p.gravity = Vector2(0, 300)
 	p.initial_velocity_min = v * 0.4
 	p.initial_velocity_max = v
-	p.scale_amount_min = 3
-	p.scale_amount_max = 7
+	p.texture = _dot()
+	p.scale_amount_min = 0.2
+	p.scale_amount_max = 0.5
 	p.color = col
 	_stage.add_child(p)
 	p.emitting = true
@@ -430,8 +473,9 @@ func shot(e: Dictionary) -> void:
 			au.gravity = Vector2(0, -260)
 			au.initial_velocity_min = 90
 			au.initial_velocity_max = 200
-			au.scale_amount_min = 3
-			au.scale_amount_max = 6
+			au.texture = _dot()
+			au.scale_amount_min = 0.2
+			au.scale_amount_max = 0.4
 			au.color = col.lightened(0.3)
 			_stage.add_child(au)
 			await wait(0.55)
@@ -505,7 +549,9 @@ func save(e: Dictionary) -> void:
 	_spd_target = 0.0
 	var gx := minf(size.x * 0.5 - 70, 270.0)
 	var net := Sprite2D.new()
-	net.texture = DB.tex("ui/goal")
+	net.texture = DB.art("ui_hd/goal")
+	net.scale = Vector2.ONE * 230.0 / net.texture.get_height()
+	net.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	net.position = Vector2(gx + 40, GROUND - 96)
 	_stage.add_child(net)
 	_stage.move_child(net, 0)
@@ -536,8 +582,8 @@ func save(e: Dictionary) -> void:
 		hit(1.0)
 		Snd.play("goal")
 		t = tw()
-		t.tween_property(net, "scale:x", 1.25, 0.08)
-		t.tween_property(net, "scale:x", 1.0, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+		t.tween_property(net, "scale:x", net.scale.y * 1.25, 0.08)
+		t.tween_property(net, "scale:x", net.scale.y, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 		tw().tween_property(b, "position:y", GROUND + 4, 0.5).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 		var ours: bool = e["p"].team == 0
 		shout("GOOOL!", UI.GOLD if ours else UI.RED, 84, -70)
@@ -602,7 +648,9 @@ func penalty(e: Dictionary) -> void:
 	_spd_target = 0.0
 	var gx := minf(size.x * 0.5 - 70, 270.0)
 	var net := Sprite2D.new()
-	net.texture = DB.tex("ui/goal")
+	net.texture = DB.art("ui_hd/goal")
+	net.scale = Vector2.ONE * 230.0 / net.texture.get_height()
+	net.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	net.position = Vector2(gx + 40, GROUND - 96)
 	_stage.add_child(net)
 	var k := _spr(gk.id, "ready", gx - 40, true)

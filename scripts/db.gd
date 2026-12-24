@@ -5,6 +5,7 @@ const STATS: Array[String] = ["dri", "pas", "tir", "con", "int", "blo", "vel", "
 const STAT_NAMES := {"dri": "Dribbling", "pas": "Passaggio", "tir": "Tiro", "con": "Contrasto", "int": "Intercetto",
 	"blo": "Blocco", "vel": "Velocità", "par": "Parata", "gri": "Grinta"}
 const ROLE_NAMES := {"GK": "Portiere", "DF": "Difensore", "MF": "Centrocampista", "FW": "Attaccante"}
+const SLOTS := {"scarpe": "Scarpini", "difesa": "Protezioni", "fortuna": "Portafortuna"}
 const EXPR: Array[String] = ["normal", "happy", "determined", "shout", "shock", "sad"]
 const MAX_LEVEL := 30
 ## Crescita: ogni livello aggiunge una quota fissa del valore base.
@@ -21,11 +22,14 @@ const FORMATIONS := {
 var teams: Dictionary = {}
 var techs: Dictionary = {}
 var chapters: Array = []
+var items: Dictionary = {}    # negozio di Gino
 var people: Dictionary = {}
 var map: Dictionary = {}      # geometria delle zone
 var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
 var _tex: Dictionary = {}
 var action_order: Array = []
+## Pose anime: posizione e rotazione della testa (vuoto finche' i corpi non ci sono tutti).
+var bodies: Dictionary = {}
 
 
 func _init() -> void:
@@ -33,10 +37,14 @@ func _init() -> void:
 	techs = _json("res://data/techniques.json")
 	techs.erase("_comment")
 	teams.erase("_comment")
+	items = _json("res://data/items.json")
+	items.erase("_comment")
 	chapters = _json("res://data/story.json")["chapters"]
 	map = _json("res://data/map.json")
 	world = _json("res://data/world.json")
 	action_order = _json("res://data/action_atlas.json")["order"]
+	if FileAccess.file_exists("res://data/bodies.json"):
+		bodies = _json("res://data/bodies.json")
 	for k: String in teams:
 		for p: Dictionary in teams[k]["players"] + teams[k].get("bench", []):
 			p["team"] = k
@@ -50,8 +58,20 @@ func _json(path: String) -> Dictionary:
 
 
 func tex(path: String) -> Texture2D:
+	if path.begins_with("bg/"):
+		var hd := art("bg_hd/" + path.trim_prefix("bg/"))
+		if hd:
+			return hd
 	if not _tex.has(path):
 		_tex[path] = load("res://assets/" + path + ".png")
+	return _tex[path]
+
+
+## Illustrazione in alta risoluzione, o null se non esiste.
+func art(path: String) -> Texture2D:
+	if not _tex.has(path):
+		var f := "res://assets/" + path + ".webp"
+		_tex[path] = load(f) if ResourceLoader.exists(f) else null
 	return _tex[path]
 
 
@@ -59,11 +79,35 @@ func free_textures() -> void:
 	_tex.clear()
 
 
+## Ritratto illustrato (assets/portraits_hd/<id>_<espressione>.webp, un file per espressione);
+## se manca l'espressione usa quella normale, se manca il personaggio il ritratto in pixel art.
 func portrait(id: String, expr := "normal") -> AtlasTexture:
 	var a := AtlasTexture.new()
+	for e: String in [expr, "normal"]:
+		var hd := art("portraits_hd/%s_%s" % [id, e])
+		if hd:
+			a.atlas = hd
+			a.region = Rect2(Vector2.ZERO, hd.get_size())
+			return a
 	a.atlas = tex("portraits/" + id)
 	a.region = Rect2(maxi(0, EXPR.find(expr)) * 112, 0, 112, 112)
 	return a
+
+
+## Veste uno sprite piccolo (8 colonne, 3 righe). L'offset e' in unita' di gioco, riferito alla cella 40x44.
+func dress(s: Sprite2D, id: String, off: Vector2) -> void:
+	var hd := art("field_hd/" + id)
+	s.texture = hd if hd else tex("field/" + id)
+	s.hframes = 8
+	s.vframes = 3
+	if hd:
+		# cella HD: 48x52 unita', con 8 unita' in piu' sopra la testa
+		var k := hd.get_width() / 8.0 / 48.0
+		s.scale = Vector2.ONE / k
+		s.offset = (off + Vector2(0, -4)) * k
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	else:
+		s.offset = off
 
 
 func action(id: String, pose: String) -> AtlasTexture:

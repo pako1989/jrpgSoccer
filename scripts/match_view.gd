@@ -62,6 +62,8 @@ func _ready() -> void:
 	pitch.texture = DB.tex("bg/pitch")
 	pitch.centered = false
 	pitch.position = Vector2(-M, -M)
+	pitch.scale = Vector2.ONE * 1840.0 / pitch.texture.get_width()
+	pitch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if night:
 		pitch.modulate = Color(0.72, 0.76, 0.98)
 	_world.add_child(pitch)
@@ -75,8 +77,10 @@ func _ready() -> void:
 		for p: MatchSim.Player in sim.teams[t]:
 			_add_sprite(p)
 	_ball = Sprite2D.new()
-	_ball.texture = DB.tex("ui/ball12")
-	_ball.hframes = 4
+	_ball.texture = DB.art("ui_hd/ball12")
+	_ball.hframes = 8
+	_ball.scale = Vector2.ONE * 12.0 / _ball.texture.get_height()
+	_ball.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_actors.add_child(_ball)
 	_build_hud()
 	_cut = Cutscene.new()
@@ -92,10 +96,7 @@ func _ready() -> void:
 
 func _add_sprite(p: MatchSim.Player) -> void:
 	var s := Sprite2D.new()
-	s.texture = DB.tex("field/" + p.id)
-	s.hframes = 8
-	s.vframes = 3
-	s.offset = Vector2(0, -18)
+	DB.dress(s, p.id, Vector2(0, -18))
 	_actors.add_child(s)
 	_spr[p] = s
 	_anim[p] = randf() * 4
@@ -382,13 +383,13 @@ func _sync(d: float) -> void:
 			f = 1 + int(_anim[p]) % 4
 		s.frame_coords.x = f
 	_ball.position = sim.ball + Vector2(0, 0.5)
-	_ball.offset = Vector2(0, -5 - sim.ball_h)
+	_ball.offset = Vector2(0, -5 - sim.ball_h) / _ball.scale
 	if not _busy:
-		_ball.frame = int(_t * 12) % 4
+		_ball.frame = int(_t * 20) % 8
 	_cam = _cam.lerp(sim.ball + (sim.carrier.face * 50 if sim.carrier else Vector2.ZERO), minf(1.0, d * 5) if d > 0 else 1.0)
 	var hs := size / 2
 	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - M, MatchSim.H + M - hs.y))
-	_world.position = (hs - c).round()
+	_world.position = hs - c
 	_marks.queue_redraw()
 	_radar.queue_redraw()
 	_clock.text = "%d° T  %d'" % [sim.half, int(sim.clock)]
@@ -462,10 +463,10 @@ func _play(e: Dictionary) -> void:
 			Snd.play("whistle")
 			var line := "%s su %s" % [e["def"].short, e["att"].short]
 			if e["pen"]:
-				await _cut.banner("Rigore!", "Fallo in area di " + line, 1.6)
+				await _scene("specials/arbitro", "Rigore!", "Fallo in area di " + line, 1.8)
 				await _tip_once("rigore", "Rigore! Scegli l'angolo. L'indizio sull'avversario è giusto più spesso di quanto sbagli.")
 			else:
-				await _cut.banner("Fallo!", line)
+				await _scene("specials/arbitro", "Fallo!", line)
 				if e["att"].team == 0:
 					await _tip_once("punizione", "Punizione per noi! Vicino alla porta puoi tirare sopra la barriera, da lontano conviene passare.")
 				else:
@@ -473,7 +474,7 @@ func _play(e: Dictionary) -> void:
 			_snap()
 		"corner":
 			Snd.play("whistle")
-			await _cut.banner("Calcio d'angolo", sim.names[e["team"]])
+			await _scene("ui_hd/bandierina", "Calcio d'angolo", sim.names[e["team"]])
 			if e["team"] == 0:
 				await _tip_once("angolo", "Angolo! Scegli un compagno in area: se la palla arriva, può tirare al volo o di testa.")
 			_snap()
@@ -500,6 +501,28 @@ func _play(e: Dictionary) -> void:
 func _refresh_techs() -> void:
 	for p: MatchSim.Player in sim.teams[0] + sim.bench[0]:
 		p.techs = Game.roster[p.id]["techs"].duplicate()
+
+
+## Annuncio con un'immagine: a tutto schermo se e' orizzontale, appoggiata a sinistra se e' una figura.
+func _scene(art: String, text: String, sub: String, t := 1.4) -> void:
+	var pic := TextureRect.new()
+	pic.texture = DB.art(art)
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if pic.texture and pic.texture.get_width() > pic.texture.get_height():
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		UI.full(pic)
+		_cut._text.position.y = size.y * 0.24            # le scritte lasciano libero il volto
+	else:
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size = Vector2(size.y * 0.45, size.y * 0.9)
+		pic.position = Vector2(size.x * 0.02, size.y * 0.08)
+	_cut.add_child(pic)
+	_cut.move_child(pic, _cut._text.get_index())      # sotto le scritte
+	await _cut.banner(text, sub, t)
+	_cut._text.position.y = 0.0
+	pic.queue_free()
 
 
 ## Spiega una regola la prima volta che capita, anche in partite diverse.
@@ -630,7 +653,7 @@ func _choose_panel(d: Dictionary) -> Dictionary:
 		l.clip_text = true
 		bv.add_child(l)
 		var parts: Array = []
-		if o.has("chance"):
+		if o.has("chance") and (o["enabled"] or o.get("note", "") == ""):      # se manca il compagno conta solo il motivo
 			parts.append("%d%%" % int(o["chance"] * 100))
 		if o["cost"] > 0:
 			parts.append("G %d" % o["cost"])
