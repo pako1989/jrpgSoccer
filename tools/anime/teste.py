@@ -14,7 +14,7 @@ def head(src,base=None):
     keep=(yy<y+h*.62)|jaw
     d=np.linalg.norm((hsv-hair)*np.array([.6,1.6,1.6]),axis=-1);hairpx=(d<38)&(yy<chin+h*.12)&(abs(xx-cx)>w*.2)
     m=(keep|hairpx).astype('uint8');m=cv2.morphologyEx(m,cv2.MORPH_OPEN,np.ones((5,5)))
-    n,l,st,_=cv2.connectedComponentsWithStats(m);m=(l==l[int(cy),int(cx)]).astype('float32')
+    n,l,st,_=cv2.connectedComponentsWithStats(m*(c[...,3]>40).astype('uint8'));m=(l==l[int(cy),int(cx)]).astype('float32')
     c[...,3]=(c[...,3]*cv2.GaussianBlur(m,(0,0),1.2)).astype('uint8')
     s=w/(S*.5);x0=cx-S*s/2;y0=y+h*.5-S*s*.58
     M=np.float32([[1/s,0,-x0/s],[0,1/s,-y0/s]]);p=c.astype('float32');p[...,:3]*=p[...,3:]/255

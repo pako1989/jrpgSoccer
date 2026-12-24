@@ -28,6 +28,11 @@ T={
 "ala_nera":("fal10","smirk, running, dribbling one soccer ball, black wings, black feathers, purple energy, night, stadium"),
 "zanna_tigre":("tig10",KICK+", giant tiger spirit, roaring tiger, golden energy, stadium"),
 }
+LUOGHI={ # sfondi senza un disegno di partenza
+"shop":"interior of a small cozy sports shop, wooden shelves, soccer cleats on shelves, soccer balls, hanging colorful plain shirts, wooden counter, large window, seaside town outside, warm afternoon sunlight, wooden floor",
+}
+def neg(k): return "1girl, 1boy, person, mannequin, text, sign, logo, brand logo, watermark, signature, lowres, worst quality, low quality, low score, blurry, bad perspective, pixel art, flat color" if k in LUOGHI else NEG
 def prompt(k):
+    if k in LUOGHI: return f"no humans, scenery, {LUOGHI[k]}, wide shot, anime background, detailed, painterly, {Q}"
     who,act=T[k]
     return f"{LOOK[who]}, {act}, original, safe, anime coloring, game cg, {Q}"

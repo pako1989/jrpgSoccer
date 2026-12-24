@@ -6,6 +6,7 @@ D=json.load(open(R+'data/teams.json'));D.pop('_comment',None);TE=json.load(open(
 P={};TEAM_OF={}
 for k,t in D.items():
     for p in t['players']+t.get('bench',[]): P[p['id']]=p;TEAM_OF[p['id']]=k
+if 'gino' not in P: P['gino']={'id':'gino','name':'Gino Bassi','short':'Gino','look':[1,'swept','#8a8f9c','#4a3020','brows'],'coat':'#3f8a4f'};TEAM_OF['gino']='_npc'
 GIRLS=set('gemma sveva delia molo7 tig7 lag2 lag5 lag8 lag10 vol1 vol4 vol7 fal4 fal7 tor2 tor6 tor9 tor10 lup3 lup6 lup8 lup11 dra3 dra5 dra8 dra11 gia2 gia5 gia7 ecl2 ecl4 ecl7 ecl9 ecl10'.split())
 def cname(h,hair=False):
     r,g,b=(int(h[i:i+2],16)/255 for i in(1,3,5));H,s,v=colorsys.rgb_to_hsv(r,g,b);H*=360
@@ -41,6 +42,7 @@ NPC={
 "faro":(M+"old man, wrinkled skin","wild grey hair, grey beard, thick eyebrows, blue eyes, calm","dark red knit sweater"),
 "stella":("1girl, adult woman, elegant","dark purple hair, hair bun, violet eyes, smile","purple blazer, white blouse"),
 "vesper":(M+"old man, wrinkled skin, elegant","fair skin, long white hair, sharp amber eyes, thick eyebrows, stern","dark purple coat, high collar"),
+"gino":(M+"old man, 60 years old, plump, stout","short grey hair, receding hairline, bushy grey mustache, thick eyebrows, brown eyes, sly smile","green plaid shirt, collared shirt, brown apron, shopkeeper"),
 "pia":("1girl, cheerful girl","dark-skinned, black hair, curly hair, brown eyes, big smile","light blue t-shirt"),
 }
 def desc(k):
@@ -57,7 +59,7 @@ def prompt(k):
 def neg(k):
     n=NEG
     if k in('zoe','pia'): n=n.replace('chibi, child, ','chibi, ')
-    if k in('preside','ines','stella'): n=n.replace('collared shirt, necktie, school uniform, ','')
+    if k in('preside','ines','stella','gino'): n=n.replace('collared shirt, necktie, school uniform, ','')
     return n
 def exprs():
     """Espressioni usate davvero nei dialoghi, piu' il grido per chi ha una tecnica."""
@@ -69,6 +71,7 @@ def exprs():
     for t in TE.values():
         for w in t['who']: e[w].add('shout')
         if t.get('duo'): e[t['duo']].add('determined')
+    e['gino']|={'happy'}
     return e
 if __name__=='__main__':
     for k in P: print(k,'|',prompt(k).replace(S,'~'))

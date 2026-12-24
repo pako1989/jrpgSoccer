@@ -1,0 +1,13 @@
+{
+"_comment": "Come gioca ogni squadra guidata dal computer. att e def moltiplicano le scelte nei duelli; press = quanti inseguono il pallone; reach = da quanto lontano parte il pressing; line = difesa piu' alta (+) o piu' bassa (-); pass = voglia di passare in corsa; far = distanza da cui tira; rough = falli in piu'; adapt = quanto impara le tue mosse; k = forza della squadra.",
+"molo": {"name": "Palla lunga", "tip": "I Gabbiani passano quasi sempre. Contro di loro l'Intercetto è la risposta giusta.", "att": {"pass": 2.2, "dribble": 0.6}, "def": {}, "pass": 0.34, "k": 1.0},
+"tigri": {"name": "Pressing", "tip": "Le Tigri ti corrono addosso in tre e cercano il Contrasto. Un Passaggio o un Triangolo le lascia sul posto.", "att": {"dribble": 1.3}, "def": {"tackle": 2.4, "intercept": 0.6}, "press": 3, "reach": 270, "rough": 0.04, "k": 1.1},
+"lago": {"name": "Difesa chiusa", "tip": "I Cristalli aspettano bassi e coprono i passaggi. Punta l'uomo con il Dribbling e tira solo da vicino.", "att": {"pass": 1.3}, "def": {"intercept": 2.0, "block": 1.6, "tackle": 0.6}, "press": 1, "line": -0.05, "k": 1.14},
+"volpi": {"name": "Contropiede", "tip": "Le Volpi rubano palla e scappano in Dribbling. Rispondi con il Contrasto, prima che prendano velocità.", "att": {"dribble": 2.4, "pass": 0.6}, "def": {"intercept": 1.3}, "press": 2, "line": -0.02, "pass": 0.1, "k": 1.16},
+"falco": {"name": "Studia le tue mosse", "tip": "Il Falco Nero ti studia. Se ripeti sempre la stessa mossa la conoscerà a memoria: cambia spesso!", "att": {}, "def": {}, "adapt": 2.5, "k": 1.05},
+"tori": {"name": "Possesso palla", "tip": "I Tori si scambiano il pallone fino allo sfinimento. Intercetto, e attenzione ai Triangoli.", "att": {"pass": 2.0, "onetwo": 3.0, "dribble": 0.5}, "def": {}, "pass": 0.42, "k": 1.03},
+"lupi": {"name": "Gioco fisico", "tip": "I Lupi entrano duro e tirano da lontano. Fatti fare fallo vicino all'area: le punizioni sono oro.", "att": {"shot": 1.6}, "def": {"tackle": 2.0, "block": 1.4}, "far": 370, "rough": 0.09, "k": 1.1},
+"draghi": {"name": "Fuorigioco e velocità", "tip": "I Draghi tengono la difesa altissima per mandarti in fuorigioco. Se li salti in Dribbling, davanti c'è solo prato.", "att": {"onetwo": 2.2, "pass": 1.4}, "def": {"intercept": 1.8}, "line": 0.08, "pass": 0.3, "k": 1.03},
+"giaguari": {"name": "Fantasia", "tip": "I Giaguari dribblano per divertirsi, anche quando non serve. Il Contrasto è la mossa giusta, quasi sempre.", "att": {"dribble": 2.6, "pass": 0.5}, "def": {"tackle": 1.3}, "pass": 0.1, "k": 1.08},
+"eclissi": {"name": "Specchio", "tip": "L'Eclissi impara ancora più in fretta del Falco. Mescola le mosse e tieni la grinta per il finale.", "att": {}, "def": {}, "adapt": 3.5, "reach": 220, "k": 1.04}
+}

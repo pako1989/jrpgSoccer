@@ -32,4 +32,4 @@ while True:
     elif todo[0]=='expr': expr.run(X,k,src(k),'expr',[e for e in expr.EX if e in NEED[k]])
     else:
         import importlib,special;importlib.reload(special)
-        gen(q,special.prompt(k),int(todo[2]),w=1216,h=704,steps=24,cfg=5.5,neg=special.NEG).save(f'spec/{k}_{todo[2]}.png')
+        gen(q,special.prompt(k),int(todo[2]),w=1216,h=704,steps=24,cfg=5.5,neg=special.neg(k)).save(f'spec/{k}_{todo[2]}.png')
