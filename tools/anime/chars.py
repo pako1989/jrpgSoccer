@@ -12,7 +12,7 @@ C={
 "nonna":("1girl, old woman, wrinkled skin","grey hair, hair bun, round eyewear, brown eyes, gentle smile","purple cardigan, shawl"),
 "mister":("1boy, male focus, old man, wrinkled skin","grey hair, grey mustache, red baseball cap, brown eyes, laughing, open mouth","blue track jacket, whistle around neck"),
 }
-NEG="backlighting, glowing eyes, dark, chibi, child, emblem, brand logo, jersey number, collared shirt, necktie, school uniform, sweater, multiple views, hands, horns, text, lowres, bad anatomy, error, cropped head, worst quality, low quality, low score, signature, watermark, blurry"
+NEG="adidas, nike, brand logo, three stripes, backlighting, glowing eyes, dark, chibi, child, emblem, jersey number, collared shirt, necktie, school uniform, sweater, multiple views, hands, horns, text, lowres, bad anatomy, error, cropped head, worst quality, low quality, low score, signature, watermark, blurry"
 def prompt(k,expr=None):
     a,b,c=C[k]
     return f"{a}, {S}, {expr+', ' if expr else ''}{b}, {c}, {B}, {Q}"

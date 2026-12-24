@@ -5,6 +5,12 @@ uniform vec4 shorts : source_color = vec4(1.0);
 uniform vec4 socks : source_color = vec4(1.0);
 uniform vec4 skin : source_color = vec4(1.0);
 
+varying vec4 tint;
+
+void vertex() {
+	tint = COLOR; // comprende il modulate del nodo e dei genitori
+}
+
 void fragment() {
 	vec4 b = texture(TEXTURE, UV);
 	vec3 m = texture(TEXTURE, UV + vec2(0.5, 0.0)).rgb;
@@ -15,5 +21,5 @@ void fragment() {
 	c *= mix(vec3(1.0), shorts.rgb * 1.12, w.g);
 	c *= mix(vec3(1.0), socks.rgb * 1.12, w.b);
 	c *= mix(vec3(1.0), skin.rgb, s);
-	COLOR = vec4(c, b.a);
+	COLOR = vec4(c, b.a) * tint;
 }

@@ -51,7 +51,7 @@ def desc(k):
     hair=cname(hc,True)+' '+HAIR[st];k2=KIT[t]
     if p['role']=='GK': k2=cname(D[t]['gk'])+' sportswear, long sleeves'
     b=', '.join(x for x in (SK[sk],hair,ey+' eyes',EX[ex],{'gia10':'big smile','ecl10':'calm','dra7':'gentle smile','tor10':'confident smile','elia':'smile'}.get(k,MOOD[i%6])) if x)
-    return ("1girl, teenage girl" if k in GIRLS else M+"teenage boy"),b,"soccer uniform, "+k2
+    return ("1girl, teenage girl" if k in GIRLS else M+"teenage boy"),b,"plain soccer jersey, "+k2
 def prompt(k):
     a,b,c=desc(k);return f"{a}, {S}, {b}, {c}, light grey background, {Q}"
 def neg(k):

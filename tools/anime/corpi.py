@@ -21,6 +21,7 @@ def work(n):
     k=n[3:] if n[:3]=='gk_' else n
     im=Image.open(f'pose/{n}.png').convert('RGB').resize((W,H),Image.LANCZOS);B=bones(k)
     al=np.clip((matte(im)-.3)/.5,0,1);a=np.asarray(im).astype('float32');hsv=cv2.cvtColor(np.asarray(im),cv2.COLOR_RGB2HSV).astype(int);h,s,v=hsv[...,0],hsv[...,1],hsv[...,2]
+    nc,lb,sts,_=cv2.connectedComponentsWithStats((al>.4).astype('uint8'));big=1+int(np.argmax(sts[1:,4]));al*=cv2.dilate((lb==big).astype('uint8'),np.ones((5,5)))
     yy,xx=np.mgrid[:H,:W];P=np.stack([xx,yy],-1).astype('float32')
     shoe=np.minimum(*[seg(P,*q) for q in B['shoe']])<7.5*K
     red=((h<6)|(h>168))&(s>105);skin=(h<=22)&(s>22)&(s<=135)&(v>70)&~red;green=(h>=33)&(h<=93)&(s>50);blue=(h>93)&(h<=135)&(s>60)

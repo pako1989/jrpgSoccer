@@ -28,7 +28,7 @@ def job(n):
     pr=f"1boy, male focus, bald, solo, slim, tall, full body, from side, profile, {DESC[k]}, dynamic pose, soccer uniform, green shirt, short sleeves, blue shorts, red socks, black shoes, original, safe, anime coloring, game cg, simple background, light grey background, {Q}"
     if gk: pr=pr.replace('short sleeves','long sleeves, white gloves')
     return ref(k,gk).filter(ImageFilter.GaussianBlur(1)),pr,.74
-NEG="hair, hat, ball, emblem, text, logo, jersey number, chibi, extra arms, extra legs, missing limb, bad anatomy, bad hands, bad feet, multiple views, lowres, worst quality, low quality, low score, signature, watermark, blurry, shadow"
+NEG="hair, pixel art, motion lines, motion blur, debris, hat, ball, emblem, text, logo, jersey number, chibi, extra arms, extra legs, missing limb, bad anatomy, bad hands, bad feet, multiple views, lowres, worst quality, low quality, low score, signature, watermark, blurry, shadow"
 if __name__=='__main__':
     A=Image.new('RGB',(1056*2,1008*2))
     for i,n in enumerate(['run0','kick3','slide','dive1']): A.paste(ref(n),(i%2*1056,i//2*1008))
