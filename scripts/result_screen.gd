@@ -10,13 +10,13 @@ var _won := false
 var _friendly := false
 var _coins := 0
 var _goals: Array = []       # righe degli obiettivi
-var _stats: Array = []       # noi e loro: tiri, falli, angoli, fuorigioco
+var _stats: Array = []       # noi e loro: tiri, falli, cartellini, angoli, fuorigioco
 
 
 func setup(sim: MatchSim, level: int, friendly: bool, goals: Array = []) -> void:
 	_won = sim.winner() == 0
 	_friendly = friendly
-	_stats = [sim.shots, sim.stats["fouls"], sim.stats["yellow"], sim.stats["red"], sim.stats["corners"], sim.stats["offsides"]]
+	_stats = [sim.shots, sim.stats["fouls"], [sim.stats["yellow"][0] + sim.stats["red"][0], sim.stats["yellow"][1] + sim.stats["red"][1]], sim.stats["corners"], sim.stats["offsides"]]
 	_title = "VITTORIA!" if _won else ("PAREGGIO" if sim.winner() < 0 else "SCONFITTA")
 	_sub = "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]]
 	if not sim.pens.is_empty():
@@ -67,10 +67,10 @@ func _ready() -> void:
 	var pv := UI.vbox(0)
 	pc.add_child(pv)
 	pv.add_child(UI.label("Migliore in campo", 18, UI.GOLD))
-	pv.add_child(UI.pic(DB.portrait(best["p"].id, "happy" if _won else "determined"), Vector2(112, 112)))
+	pv.add_child(UI.pic(DB.portrait(best["p"].id, "happy" if _won else "determined"), Vector2(92, 92)))
 	pv.add_child(UI.label(best["p"].short, 22))
 	pv.add_child(UI.label("Gol %d  Duelli %d%s" % [best["p"].goals, best["p"].duels, "  Parate %d" % best["p"].saves if best["p"].role == "GK" else ""], 16))
-	for k: Array in [["Tiri", _stats[0]], ["Falli", _stats[1]], ["Gialli", _stats[2]], ["Rossi", _stats[3]], ["Angoli", _stats[4]], ["Fuorigioco", _stats[5]]]:
+	for k: Array in [["Tiri", _stats[0]], ["Falli", _stats[1]], ["Cartellini", _stats[2]], ["Angoli", _stats[3]], ["Fuorigioco", _stats[4]]]:
 		pv.add_child(UI.label("%s %d - %d" % [k[0], k[1][0], k[1][1]], 15, UI.GREY.lightened(0.3)))
 	var sc := UI.scroll()
 	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL

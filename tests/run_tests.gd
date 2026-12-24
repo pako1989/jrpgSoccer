@@ -356,6 +356,15 @@ func t_rules() -> bool:
 	check(to.pos.distance_to(m.carrier.pos) <= m.THROW, "rimessa a portata di mano")
 	m.choose(m.decision["options"][0])
 	check(m.phase == 1 and m._flight["team"] == 0, "rimessa battuta")
+	var rs: Control = load("res://scripts/result_screen.gd").new()
+	rs.setup(m, 5, false, [{"k": "tech", "coins": 80}, {"k": "fair", "coins": 60}, {"k": "margin", "coins": 90}])
+	rs.theme = load("res://scripts/ui.gd").theme()
+	rs.size = Vector2(640, 360)
+	root.add_child(rs)
+	await process_frame
+	await process_frame
+	check(rs.get_child(1).get_combined_minimum_size().y <= 360, "risultato dentro lo schermo %d" % rs.get_child(1).get_combined_minimum_size().y)
+	rs.queue_free()
 	# molte partite intere con un arbitro severo: si arriva sempre in fondo
 	for i in 12:
 		m = new_sim("lupi", 19, [false, false])
