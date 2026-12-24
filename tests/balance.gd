@@ -75,7 +75,7 @@ func _initialize() -> void:
 					s[k] += m.shots[k]
 				w[m.winner() if m.winner() >= 0 else 2] += 1
 			print("%-6s %-9s gol %.1f-%.1f tiri %.1f-%.1f  vinte %d%%  V/S/P %s" % [row[0], setup.DIFF_NAMES[diff], g[0] / float(n), g[1] / float(n), s[0] / float(n), s[1] / float(n), 100 * w[0] / n, w])
-			print("       a partita: duelli %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f" % ["duel", "pass", "foul", "rigore", "corner", "offside"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
+			print("       a partita: duelli %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f gialli %.2f rossi %.2f rimesse %.1f" % ["duel", "pass", "foul", "rigore", "corner", "offside", "giallo", "rosso", "throwin"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
 	quit()
 
 
@@ -125,6 +125,9 @@ func count(m: Object, ev: Dictionary) -> void:
 		var k: String = e["type"]
 		if k == "foul" and e["pen"]:
 			k = "rigore"
+		if e["type"] == "foul" and e["card"] > 0:
+			var c: String = "giallo" if e["card"] == 1 else "rosso"
+			ev[c] = int(ev.get(c, 0)) + 1
 		ev[k] = int(ev.get(k, 0)) + 1
 	m.events.clear()
 

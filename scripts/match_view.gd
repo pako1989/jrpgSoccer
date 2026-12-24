@@ -116,10 +116,7 @@ func _subs(title := "Sostituzioni") -> void:
 	await p.closed
 	_panel = null
 	for o: MatchSim.Player in sim.off[0]:
-		if _spr.has(o):
-			_spr[o].queue_free()
-			_spr.erase(o)
-			_anim.erase(o)
+		_drop(o)
 	for q: MatchSim.Player in sim.teams[0]:
 		if not _spr.has(q):
 			_add_sprite(q)
@@ -511,15 +508,26 @@ func _play(e: Dictionary) -> void:
 		"foul":
 			Snd.play("whistle")
 			var line := "%s su %s" % [e["def"].short, e["att"].short]
+			var card: int = e["card"]
+			if card > 0:
+				line += ": " + ("secondo giallo, è fuori!" if e["second"] else ["ammonito", "espulso!"][card - 1])
 			if e["pen"]:
-				await _scene("specials/arbitro", "Rigore!", "Fallo in area di " + line, 1.8)
+				await _scene("specials/arbitro", "Rigore!", "Fallo in area di " + line, 1.8, card)
 				await _tip_once("rigore", "Rigore! Scegli l'angolo. L'indizio sull'avversario è giusto più spesso di quanto sbagli.")
 			else:
-				await _scene("specials/arbitro", "Fallo!", line)
+				await _scene("specials/arbitro", ["Fallo!", "Cartellino giallo!", "Cartellino rosso!"][card], line, 1.4 if card == 0 else 1.9, card)
 				if e["att"].team == 0:
 					await _tip_once("punizione", "Punizione per noi! Vicino alla porta puoi tirare sopra la barriera, da lontano conviene passare.")
 				else:
 					await _tip_once("fallo", "Il contrasto può diventare fallo, soprattutto se chi lo fa è stanco. In area costa un rigore: lì meglio Blocco o Intercetto.")
+			if card == 2:
+				_drop(e["def"])
+			if card > 0:
+				await _tip_once("cartellino", "Cartellini: due gialli fanno un rosso, e chi viene espulso non si può sostituire. Se un tuo giocatore è ammonito, cambialo o evita il Contrasto.")
+			_snap()
+		"throwin":
+			Snd.play("whistle")
+			await _cut.banner("Rimessa laterale", sim.names[e["team"]], 0.8)
 			_snap()
 		"corner":
 			Snd.play("whistle")
@@ -553,7 +561,7 @@ func _refresh_techs() -> void:
 
 
 ## Annuncio con un'immagine: a tutto schermo se e' orizzontale, appoggiata a sinistra se e' una figura.
-func _scene(art: String, text: String, sub: String, t := 1.4) -> void:
+func _scene(art: String, text: String, sub: String, t := 1.4, card := 0) -> void:
 	var pic := TextureRect.new()
 	pic.texture = DB.art(art)
 	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
@@ -569,9 +577,31 @@ func _scene(art: String, text: String, sub: String, t := 1.4) -> void:
 		pic.position = Vector2(size.x * 0.02, size.y * 0.08)
 	_cut.add_child(pic)
 	_cut.move_child(pic, _cut._text.get_index())      # sotto le scritte
+	var sign := Panel.new()                          # il cartellino, alzato accanto al volto
+	sign.add_theme_stylebox_override("panel", UI.box(card_color(card), Color.WHITE, 2, 5, 0))
+	sign.visible = card > 0
+	sign.size = Vector2(size.y * 0.2, size.y * 0.28)
+	sign.pivot_offset = sign.size / 2
+	sign.rotation_degrees = 9
+	sign.position = Vector2(size.x * 0.74, size.y * 0.7)
+	pic.add_child(sign)
+	var up := sign.create_tween()
+	up.tween_property(sign, "position:y", size.y * 0.12, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await _cut.banner(text, sub, t)
 	_cut._text.position.y = 0.0
 	pic.queue_free()
+
+
+static func card_color(card: int) -> Color:
+	return Color("f2d21f") if card == 1 else Color("d8262c")
+
+
+## Toglie dal campo la figura di chi e' uscito.
+func _drop(p: MatchSim.Player) -> void:
+	if _spr.has(p):
+		_spr[p].queue_free()
+		_spr.erase(p)
+		_anim.erase(p)
 
 
 ## Spiega una regola la prima volta che capita, anche in partite diverse.
@@ -616,9 +646,9 @@ func _decide() -> void:
 				await tip("mister", "Palla in area! Un tiro al volo è più potente. Certe tecniche si possono usare solo così.")
 	var picked := {}
 	while picked.is_empty():
-		picked = await _choose_panel(d)
+		picked = await _choose_panel(d) if d["kind"] != "throwin" else d["options"][0]      # con le mani si puo' solo passare
 		if picked["type"] == "pass":
-			var target := await _pick_target(d["actor"], picked, d["foe"], d["kind"] != "gk_ball", d["kind"] == "corner")
+			var target := await _pick_target(d["actor"], picked, d["foe"], not d["kind"] in ["gk_ball", "throwin"], d["kind"] == "corner", d["kind"] == "throwin")
 			if target == null:
 				picked = {}
 				continue
@@ -634,6 +664,12 @@ func _side_card(p: MatchSim.Player, expr: String, flip: bool) -> Control:
 	var f := UI.pic(DB.portrait(p.id, expr), Vector2(100, 100))
 	f.flip_h = flip
 	v.add_child(f)
+	if p.yellow > 0:
+		var c := Panel.new()
+		c.add_theme_stylebox_override("panel", UI.box(card_color(1), Color("16224f"), 1, 2, 0))
+		c.size = Vector2(13, 18)
+		c.position = Vector2(4, 4) if flip else Vector2(83, 4)
+		f.add_child(c)
 	var l := UI.label(p.short, 20, Color.WHITE, 5)
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(l)
@@ -732,7 +768,7 @@ func _choose_panel(d: Dictionary) -> Dictionary:
 
 
 ## Mappa tattica: tocca un compagno per scegliere, tocca di nuovo per passare.
-func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, can_cancel: bool, corner := false) -> MatchSim.Player:
+func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, can_cancel: bool, corner := false, hands := false) -> MatchSim.Player:
 	var root := ColorRect.new()
 	root.color = Color(0.03, 0.05, 0.15, 0.9)
 	add_child(UI.full(root))
@@ -751,9 +787,10 @@ func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, ca
 	var sel: Array = [null]
 	var risk := {}
 	for p: MatchSim.Player in sim.teams[0]:
-		if p != from and p.role != "GK":
+		if p != from and p.role != "GK" and (not hands or p.pos.distance_to(from.pos) <= MatchSim.THROW):
 			risk[p] = sim.pass_risk(from, p, o["mult"] * (1.5 if from.role == "GK" else 1.0), foe)
-	sel[0] = sim._best_target(from, corner)
+	sel[0] = sim._throw_target(from) if hands else sim._best_target(from, corner)
+	corner = corner or hands            # in tutti e due i casi non c'e' fuorigioco
 	var off := {}
 	if not corner:
 		for p: MatchSim.Player in risk:

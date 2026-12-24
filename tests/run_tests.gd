@@ -330,6 +330,43 @@ func t_rules() -> bool:
 	m.events.clear()
 	m.choose(m.decision["options"][0], inside[0])
 	check(m.events[0]["type"] == "pass", "dall'angolo non c'e' fuorigioco")
+	# cartellini: due gialli fanno un rosso, chi esce non si sostituisce e la squadra resta in dieci
+	m = new_sim("tigri", 3, [true, false])
+	var bad_: Object = m.teams[0][3]
+	check(m._book(bad_, 1) == 1 and bad_.yellow == 1 and m.teams[0].size() == 11, "ammonito")
+	check(m._book(bad_, 1) == 2 and m.teams[0].size() == 10 and not bad_ in m.teams[0], "secondo giallo")
+	check(bad_ in m.played(0) and m.subs_left(0) == mini(3, m.bench[0].size()), "espulso, ma i cambi restano")
+	for i in 10:
+		check(m.teams[0][i].idx == i, "posti in ordine dopo l'espulsione")
+	check(m._book(m.keeper(0), 2) == 1 and m.keeper(0).role == "GK", "il portiere resta")
+	check(m._book(m.teams[0][5], 2) == 2 and m._book(m.teams[0][5], 2) == 1 and m.teams[0].size() == 9, "mai sotto i nove")
+	if not m.bench[0].is_empty():
+		var inn: Object = m.bench[0].filter(func(p: Object) -> bool: return p.role != "GK")[0]
+		m.phase = 0
+		check(m.substitute(m.teams[0][8], inn) and m.teams[0][8] == inn and m.teams[0].size() == 9, "cambio in dieci")
+	m._kickoff(0)
+	m._corner(0, 100.0)
+	m._free_kick(1, Vector2(300, 480))
+	# rimessa laterale
+	m.phase = 0
+	m.events.clear()
+	m._throw_in(0, Vector2(800, 30))
+	check(m.decision["kind"] == "throwin" and m.carrier.pos.y < 6 and m.events[0]["type"] == "throwin", "rimessa sulla linea")
+	var to: Object = m._throw_target(m.carrier)
+	check(to.pos.distance_to(m.carrier.pos) <= m.THROW, "rimessa a portata di mano")
+	m.choose(m.decision["options"][0])
+	check(m.phase == 1 and m._flight["team"] == 0, "rimessa battuta")
+	# molte partite intere con un arbitro severo: si arriva sempre in fondo
+	for i in 12:
+		m = new_sim("lupi", 19, [false, false])
+		m.rng.seed = i + 1
+		m.style[0] = {"rough": 0.5}
+		m.style[1] = {"rough": 0.5}
+		var guard := 0
+		while m.phase != 3 and guard < 60000:
+			m.tick(0.05)
+			guard += 1
+		check(m.phase == 3 and m.teams[0].size() >= 9 and m.teams[1].size() >= 9, "partita dura finita %d-%d" % [m.teams[0].size(), m.teams[1].size()])
 	return true
 
 
