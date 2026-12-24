@@ -56,6 +56,7 @@ func _notification(what: int) -> void:
 
 
 func title() -> void:
+	_from_menu = false
 	show_screen(TitleScreen.new())
 
 

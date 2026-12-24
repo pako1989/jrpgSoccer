@@ -99,6 +99,9 @@ func _ready() -> void:
 	_build_hud()
 	load_area(Game.area, Game.pos, "down")
 	resized.connect(_layout)
+	if not Game.flags.has("sa_camminare"):
+		Game.flags["sa_camminare"] = 1
+		_say_toast("Trascina il dito a sinistra per camminare", 4.5)
 
 
 func _build_hud() -> void:
@@ -305,7 +308,7 @@ func _blocked(p: Vector2, from: Vector2) -> bool:
 func _free_spot(p: Vector2) -> Vector2:
 	for r in [0, 20, 36, 54, 76, 100]:
 		for a in 8:
-			var q := p + Vector2.from_angle(PI / 2 + a * TAU / 8) * r
+			var q: Vector2 = p + Vector2.from_angle(PI / 2 + a * TAU / 8) * r
 			var f := _feet(q)
 			if q.x > 20 and q.y > 20 and q.x < _map["w"] - 20 and q.y < _map["h"] - 5 \
 					and not _solids.any(func(s: Rect2) -> bool: return s.intersects(f)) \
@@ -485,7 +488,7 @@ func talk(lines: Array) -> void:
 	Game.save_game()
 
 
-func _say_toast(t: String) -> void:
+func _say_toast(t: String, secs := 1.8) -> void:
 	if is_instance_valid(_toast):
 		_toast.queue_free()
 	_toast = PanelContainer.new()
@@ -495,7 +498,7 @@ func _say_toast(t: String) -> void:
 	_toast.reset_size()
 	_toast.position = Vector2((size.x - _toast.size.x) / 2, 58)
 	var w := _toast.create_tween()
-	w.tween_interval(1.8)
+	w.tween_interval(secs)
 	w.tween_property(_toast, "modulate:a", 0.0, 0.4)
 	w.tween_callback(_toast.queue_free)
 
@@ -581,15 +584,21 @@ func _draw_marks() -> void:
 		var s := 2.0 + 3.0 * absf(sin(_time * 4.0))
 		_marks.draw_line(p - Vector2(s, 0), p + Vector2(s, 0), Color.WHITE, 1.2)
 		_marks.draw_line(p - Vector2(0, s), p + Vector2(0, s), Color.WHITE, 1.2)
+	if light() == "night":
+		for q: Array in _map["props"]:
+			if q[0] == "lampione":
+				for r in [34.0, 24.0, 14.0]:
+					_marks.draw_circle(Vector2(q[1], q[2] - 60), r, Color(1.9, 1.6, 0.8, 0.13))
 	if _target.is_empty():
 		return
-	_arrow(_marks, _target["pos"] + Vector2(0, sin(_time * 5.0) * 3.0), Vector2.DOWN, 8.0)
+	_arrow(_marks, _target["pos"] + Vector2(0, sin(_time * 5.0) * 3.0), Vector2.DOWN, 9.0)
 
 
 func _arrow(c: CanvasItem, p: Vector2, d: Vector2, s: float) -> void:
 	var n := d.orthogonal()
-	for k: Array in [[s + 2.5, Color("1e1628")], [s, UI.GOLD]]:
-		c.draw_colored_polygon(PackedVector2Array([p + d * k[0], p - d * k[0] * 0.7 + n * k[0], p - d * k[0] * 0.7 - n * k[0]]), k[1])
+	for k: Array in [[1.28, Color("1e1628")], [1.0, UI.GOLD]]:       # contorno e punta di freccia
+		var z: float = s * k[0]
+		c.draw_colored_polygon(PackedVector2Array([p + d * z * 1.3, p - d * z + n * z * 0.8, p - d * z * 0.5, p - d * z - n * z * 0.8]), k[1])
 
 
 ## Ora del giorno, presa dalla scena che sta per cominciare.

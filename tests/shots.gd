@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "duel", "shot", "save", "aerial", "pen", "result"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -295,3 +295,74 @@ func s_result(m: Control) -> void:
 	r.setup(x[1], 5, false)
 	await go(m, r)
 	await snap("result")
+
+
+func at(m: Control, ch: int, st: int, area: String, x: float, y: float) -> Control:
+	if m._screen.has_method("walk"):
+		m._screen._busy = true
+	game.chapter = ch
+	game.step = st
+	game.place(area, x, y)
+	return await go(m, cls("map_screen").new())
+
+
+func s_map(m: Control) -> void:
+	game.new_game()
+	var s := await at(m, 0, 1, "paese", 350, 460)
+	await snap("map_paese")
+	await at(m, 0, 1, "scuola", 600, 580)
+	await snap("map_scuola")
+	s = await at(m, 1, 0, "casa", 165, 195)
+	await snap("map_casa")
+	s.act()
+	await secs(1.2)
+	s.get_children().back().advance()
+	await secs(0.5)
+	s.get_children().back().advance()
+	await secs(1.5)
+	await snap("map_dialogo")
+
+
+func s_choice(m: Control) -> void:
+	game.new_game()
+	game.chapter = 6
+	var s: Control = cls("story_screen").new()
+	s.setup(db.chapters[6]["steps"][1]["lines"].slice(4))
+	await go(m, s)
+	s.skip()
+	await secs(0.5)
+	await snap("choice")
+	s.choose(0)
+	await secs(0.2)
+	for i in 3:
+		s.advance()
+		await process_frame
+	await secs(0.3)
+	await snap("choice_fx")
+
+
+func s_world(m: Control) -> void:
+	game.new_game()
+	game.flags["riccardo"] = 1
+	game.flags["zoe1"] = 1
+	game.flags["pan1"] = 1
+	game.flags["i_nico"] = 2
+	var s := await at(m, 6, 0, "isola", 600, 520)
+	await snap("map_isola")
+	s._diary()
+	await secs(0.2)
+	await snap("map_diario")
+	await at(m, 7, 0, "isola", 1000, 330)
+	await snap("map_notte")
+	await at(m, 4, 0, "porto", 1000, 350)
+	await snap("map_faro")
+	await at(m, 2, 2, "paese", 800, 480)
+	await snap("map_pullman")
+	await at(m, 2, 1, "spogliatoio", 240, 200)
+	await snap("map_spogliatoio")
+	await at(m, 10, 0, "scuola", 300, 560)
+	await snap("map_fine")
+	game.chapter = 7
+	game.step = 9
+	await go(m, cls("hub_screen").new())
+	await snap("hub_new")

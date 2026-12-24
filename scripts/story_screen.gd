@@ -177,9 +177,11 @@ func _show_choice() -> void:
 	_choice.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_choice)
 	for k in _opts.size():
-		_choice.add_child(UI.button(_opts[k]["t"], choose.bind(k), Vector2(400, 46), Color("2f5fb0")))
+		_choice.add_child(UI.button(_opts[k]["t"], choose.bind(k), Vector2(372, 46), Color("2f5fb0")))
 	_choice.reset_size()
-	_choice.position = Vector2((size.x - _choice.size.x) / 2, maxf(46, size.y - 136 - _choice.size.y))
+	var sf := UI.safe(self)         # dalla parte opposta a chi parla, per non coprirgli il viso
+	var on_left := _r.texture != null and _r.modulate == Color.WHITE
+	_choice.position = Vector2(14 + sf.x if on_left else size.x - 14 - sf.y - _choice.size.x, maxf(46, size.y - 136 - _choice.size.y))
 	_choice.modulate.a = 0.0
 	create_tween().tween_property(_choice, "modulate:a", 1.0, 0.15)
 

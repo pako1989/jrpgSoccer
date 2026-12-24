@@ -84,7 +84,7 @@
  {"id":"fal10","name":"Riccardo Corvi",  "short":"Corvi",   "num":10, "role":"FW", "s":[28,23,30,19,19,15,25,6,155], "look":[0,"rival","#16161f","#c0203a",""]},
  {"id":"fal11","name":"Emil Artigli",    "short":"Artigli", "num":9,  "role":"FW", "s":[22,18,26,17,15,15,22,6,125], "look":[2,"wild","#5a2a30","#8a2a3a","scar"]}
 ]},
-"tori": {"star": "tor10", "name": "Tori di Solana", "short": "TORI", "shirt": "#b81e5e", "trim": "#ffd24a", "shorts": "#3a1430", "socks": "#b81e5e", "gk": "#4a4ab0", "level": 14, "formation": "4-3-3", "players": [
+"tori": {"star": "tor10", "name": "Tori di Solana", "short": "TORI", "shirt": "#b81e5e", "trim": "#ffd24a", "shorts": "#3a1430", "socks": "#b81e5e", "gk": "#4a4ab0", "level": 16, "formation": "4-3-3", "players": [
  {"id":"tor1","name":"Ignacio Puerta","short":"Puerta","num":1,"role":"GK","s":[9,19,9,12,15,16,16,28,130],"look":[2,"swept","#23232f","#4a3020","brows"]},
  {"id":"tor2","name":"Paloma Arena","short":"Arena","num":2,"role":"DF","s":[17,22,12,18,20,16,21,5,115],"look":[1,"ponytail","#3a2018","#6a4a2a",""]},
  {"id":"tor3","name":"Ramon Toril","short":"Toril","num":3,"role":"DF","s":[13,18,12,23,18,23,16,5,125],"look":[2,"buzz","#1f1a1c","#3b2a1c","brows"]},
@@ -97,7 +97,7 @@
  {"id":"tor10","name":"Alma Fuego","short":"Alma","num":10,"role":"FW","s":[27,25,27,16,18,12,23,5,145],"look":[1,"wild","#c0302a","#d08a1a",""]},
  {"id":"tor11","name":"Diego Corrida","short":"Corrida","num":9,"role":"FW","s":[21,19,26,16,14,14,22,5,125],"look":[2,"mohawk","#23232f","#4a3020","scar"]}
 ]},
-"lupi": {"star": "lup4", "name": "Lupi di Norrfjord", "short": "LUPI", "shirt": "#eef2f8", "trim": "#2a5ab0", "shorts": "#2a5ab0", "socks": "#eef2f8", "gk": "#e08a2a", "level": 16, "formation": "4-4-2", "players": [
+"lupi": {"star": "lup4", "name": "Lupi di Norrfjord", "short": "LUPI", "shirt": "#eef2f8", "trim": "#2a5ab0", "shorts": "#2a5ab0", "socks": "#eef2f8", "gk": "#e08a2a", "level": 19, "formation": "4-4-2", "players": [
  {"id":"lup1","name":"Axel Fjordheim","short":"Fjordheim","num":1,"role":"GK","s":[8,17,10,14,15,20,15,29,140],"look":[0,"long","#e8d8a0","#4a8ac0","brows"]},
  {"id":"lup2","name":"Bjorn Tundra","short":"Tundra","num":2,"role":"DF","s":[13,16,12,24,18,24,17,5,125],"look":[0,"buzz","#d8c080","#4a8ac0","brows"]},
  {"id":"lup3","name":"Runa Betulla","short":"Betulla","num":3,"role":"DF","s":[15,18,12,21,22,20,20,5,120],"look":[0,"braid","#f0e0b0","#4a9a8a",""]},
@@ -110,7 +110,7 @@
  {"id":"lup10","name":"Tor Valanga","short":"Valanga","num":9,"role":"FW","s":[18,17,29,18,13,19,18,5,140],"look":[0,"wild","#c98a3a","#5a7a9a","brows"]},
  {"id":"lup11","name":"Freya Lampo","short":"Lampo","num":10,"role":"FW","s":[25,20,26,15,16,12,26,5,130],"look":[0,"ponytail","#f0d880","#2f8fc0",""]}
 ]},
-"draghi": {"star": "dra7", "name": "Draghi di Hoshimura", "short": "DRAGHI", "shirt": "#12806a", "trim": "#ffe08a", "shorts": "#0e3a3a", "socks": "#12806a", "gk": "#c04a8a", "level": 19, "formation": "3-5-2", "players": [
+"draghi": {"star": "dra7", "name": "Draghi di Hoshimura", "short": "DRAGHI", "shirt": "#12806a", "trim": "#ffe08a", "shorts": "#0e3a3a", "socks": "#12806a", "gk": "#c04a8a", "level": 21, "formation": "3-5-2", "players": [
  {"id":"dra1","name":"Ren Tsukino","short":"Tsukino","num":1,"role":"GK","s":[12,20,10,14,18,17,20,29,140],"look":[0,"rival","#e8e8f4","#8a5bd0",""]},
  {"id":"dra2","name":"Goro Iwata","short":"Iwata","num":2,"role":"DF","s":[14,17,13,25,19,26,17,5,130],"look":[1,"buzz","#1f1a1c","#3b2a1c","brows"]},
  {"id":"dra3","name":"Aya Takemori","short":"Takemori","num":3,"role":"DF","s":[17,20,12,22,24,20,22,5,125],"look":[0,"bob","#23232f","#3f8f6a",""]},
@@ -123,7 +123,7 @@
  {"id":"dra10","name":"Riku Arashi","short":"R. Arashi","num":9,"role":"FW","s":[25,22,26,15,17,12,26,5,130],"look":[0,"twinA","#a02a3a","#8a2a3a",""]},
  {"id":"dra11","name":"Miku Arashi","short":"M. Arashi","num":11,"role":"FW","s":[26,23,25,15,17,12,26,5,130],"look":[0,"twinB","#a02a3a","#8a2a3a",""]}
 ]},
-"giaguari": {"star": "gia10", "name": "Giaguari di Rio Verde", "short": "GIAGUARI", "shirt": "#b8d82a", "trim": "#1a5a34", "shorts": "#1a5a34", "socks": "#ffffff", "gk": "#e0503a", "level": 22, "formation": "4-3-3", "players": [
+"giaguari": {"star": "gia10", "name": "Giaguari di Rio Verde", "short": "GIAGUARI", "shirt": "#b8d82a", "trim": "#1a5a34", "shorts": "#1a5a34", "socks": "#ffffff", "gk": "#e0503a", "level": 24, "formation": "4-3-3", "players": [
  {"id":"gia1","name":"Batista Muralha","short":"Muralha","num":1,"role":"GK","s":[14,19,14,15,16,18,19,29,145],"look":[3,"buzz","#1f1a1c","#3b2a1c",""]},
  {"id":"gia2","name":"Joana Cipo","short":"Cipo","num":2,"role":"DF","s":[21,20,14,21,20,17,25,5,125],"look":[2,"curly","#3a2018","#4a3020",""]},
  {"id":"gia3","name":"Zeca Tronco","short":"Tronco","num":3,"role":"DF","s":[16,18,14,25,20,26,18,5,135],"look":[3,"mohawk","#e8d060","#3b2a1c","brows"]},
@@ -137,17 +137,17 @@
  {"id":"gia11","name":"Bento Artiglio","short":"Artiglio","num":9,"role":"FW","s":[23,20,29,18,15,16,24,5,140],"look":[3,"short","#1f1a1c","#c07a1a","brows"]}
 ]},
 "eclissi": {"star": "ecl10", "name": "Eclissi di Valnera", "short": "ECLISSI", "shirt": "#2e2458", "trim": "#ffcf5a", "shorts": "#17122e", "socks": "#2e2458", "gk": "#c8c8d8", "level": 25, "formation": "4-3-3", "players": [
- {"id":"ecl1","name":"Corvin Soglia","short":"Soglia","num":1,"role":"GK","s":[13,22,12,16,19,20,20,32,165],"look":[0,"rival","#8a8f9c","#c07a1a",""]},
- {"id":"ecl2","name":"Irma Penombra","short":"Penombra","num":2,"role":"DF","s":[19,22,14,24,23,21,24,6,135],"look":[0,"long","#4a3a7a","#8a5bd0",""]},
- {"id":"ecl3","name":"Klaus Monolite","short":"Monolite","num":3,"role":"DF","s":[16,20,15,28,21,29,19,6,150],"look":[1,"buzz","#5a5f70","#36507a","scar"]},
- {"id":"ecl4","name":"Vera Silenzio","short":"Silenzio","num":4,"role":"DF","s":[18,22,14,25,27,24,21,6,140],"look":[0,"bob","#e8e8f4","#6a7a9a",""]},
- {"id":"ecl5","name":"Egon Traccia","short":"Traccia","num":5,"role":"DF","s":[21,22,15,23,23,20,26,6,135],"look":[1,"spiky","#3a2f5a","#8a2a3a",""]},
- {"id":"ecl6","name":"Mirko Abisso","short":"Abisso","num":6,"role":"MF","s":[24,25,20,26,24,20,22,6,150],"look":[3,"short","#e8e8f4","#c07a1a","brows"]},
- {"id":"ecl7","name":"Lyra Siderea","short":"Siderea","num":8,"role":"MF","s":[27,29,21,21,26,14,24,6,145],"look":[0,"wavy","#7a5bc0","#d0a020",""]},
- {"id":"ecl8","name":"Oskar Orbita","short":"Orbita","num":7,"role":"MF","s":[27,26,22,21,22,15,26,6,140],"look":[2,"swept","#23232f","#8a5bd0","band"]},
- {"id":"ecl9","name":"Zora Cometa Nera","short":"Zora","num":11,"role":"FW","s":[28,23,28,18,18,14,28,6,140],"look":[2,"braid","#1f1a1c","#c0203a",""]},
- {"id":"ecl10","name":"Noa Vesper","short":"Noa","num":10,"role":"FW","s":[31,28,32,21,22,15,27,6,175],"look":[0,"long","#f0ead8","#d0a020",""]},
- {"id":"ecl11","name":"Magnus Cratere","short":"Cratere","num":9,"role":"FW","s":[23,21,31,21,17,19,22,6,150],"look":[1,"mohawk","#8a2a3a","#8a2a3a","brows"]}
+ {"id":"ecl1","name":"Corvin Soglia","short":"Soglia","num":1,"role":"GK","s":[12,21,11,15,18,19,19,30,155],"look":[0,"rival","#8a8f9c","#c07a1a",""]},
+ {"id":"ecl2","name":"Irma Penombra","short":"Penombra","num":2,"role":"DF","s":[18,21,13,23,22,20,23,6,125],"look":[0,"long","#4a3a7a","#8a5bd0",""]},
+ {"id":"ecl3","name":"Klaus Monolite","short":"Monolite","num":3,"role":"DF","s":[15,19,14,26,20,27,18,6,140],"look":[1,"buzz","#5a5f70","#36507a","scar"]},
+ {"id":"ecl4","name":"Vera Silenzio","short":"Silenzio","num":4,"role":"DF","s":[17,21,13,24,25,23,20,6,130],"look":[0,"bob","#e8e8f4","#6a7a9a",""]},
+ {"id":"ecl5","name":"Egon Traccia","short":"Traccia","num":5,"role":"DF","s":[20,21,14,22,22,19,24,6,125],"look":[1,"spiky","#3a2f5a","#8a2a3a",""]},
+ {"id":"ecl6","name":"Mirko Abisso","short":"Abisso","num":6,"role":"MF","s":[23,24,19,24,23,19,21,6,140],"look":[3,"short","#e8e8f4","#c07a1a","brows"]},
+ {"id":"ecl7","name":"Lyra Siderea","short":"Siderea","num":8,"role":"MF","s":[25,27,20,20,24,13,23,6,135],"look":[0,"wavy","#7a5bc0","#d0a020",""]},
+ {"id":"ecl8","name":"Oskar Orbita","short":"Orbita","num":7,"role":"MF","s":[25,24,21,20,21,14,24,6,130],"look":[2,"swept","#23232f","#8a5bd0","band"]},
+ {"id":"ecl9","name":"Zora Cometa Nera","short":"Zora","num":11,"role":"FW","s":[26,22,26,17,17,13,26,6,130],"look":[2,"braid","#1f1a1c","#c0203a",""]},
+ {"id":"ecl10","name":"Noa Vesper","short":"Noa","num":10,"role":"FW","s":[29,26,30,20,21,14,25,6,165],"look":[0,"long","#f0ead8","#d0a020",""]},
+ {"id":"ecl11","name":"Magnus Cratere","short":"Cratere","num":9,"role":"FW","s":[22,20,29,20,16,18,21,6,140],"look":[1,"mohawk","#8a2a3a","#8a2a3a","brows"]}
 ]},
 "_npc": {"players": [
  {"id":"mister", "name":"Mister Gallo", "short":"Mister Gallo", "look":[1,"coach","#8a8f9c","#4a3020","brows"], "coat":"#2d5a8a"},
