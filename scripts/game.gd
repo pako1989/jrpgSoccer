@@ -8,7 +8,6 @@ var chapter := 0:           # capitolo da giocare (quanti sono i capitoli = stor
 	set(v):
 		chapter = v
 		recruit()
-var stage := "intro"        # intro | match : cosa fare nel capitolo
 var sessions := 0           # allenamenti disponibili
 var formation := "4-3-3"
 var order: Array = []       # id dei titolari, nell'ordine delle posizioni del modulo
@@ -17,6 +16,15 @@ var wins := 0
 var losses := 0
 var goals: Dictionary = {}
 var tutorial_done := false
+var step := 0               # tappa del capitolo; dopo l'ultima si gioca la partita
+var stage: String:          # intro = ci sono ancora tappe, match = si gioca
+	get:
+		return "match" if not finished() and step >= DB.chapters[chapter]["steps"].size() else "intro"
+	set(v):
+		step = DB.chapters[chapter]["steps"].size() if v == "match" and not finished() else 0
+var flags: Dictionary = {}  # scelte, incarichi, figurine, intesa con i compagni
+var area := "paese"         # dove si trova Leo sulla mappa
+var pos := Vector2(330, 450)
 var options := {"music": 0.7, "sfx": 0.9, "half": 1, "difficulty": 1, "fast": false, "vibrate": true, "flash": true, "shake": true}
 
 
@@ -28,7 +36,6 @@ func _ready() -> void:
 func new_game() -> void:
 	roster = {}
 	chapter = 0
-	stage = "intro"
 	sessions = 0
 	formation = "4-3-3"
 	order = []
@@ -36,6 +43,10 @@ func new_game() -> void:
 	losses = 0
 	goals = {}
 	tutorial_done = false
+	flags = {}
+	step = 0
+	area = "paese"
+	pos = Vector2(330, 450)
 	for p: Dictionary in DB.teams["cometa"]["players"]:
 		order.append(p["id"])
 		roster[p["id"]] = _fresh(p["id"], 1)
@@ -50,7 +61,7 @@ func recruit() -> void:
 	if roster.is_empty():
 		return
 	for p: Dictionary in DB.teams["cometa"]["bench"]:
-		if chapter >= int(p["join"]) and not roster.has(p["id"]):
+		if chapter >= int(p["join"]) and not roster.has(p["id"]) and (not p.has("flag") or flags.has(p["flag"])):
 			roster[p["id"]] = _fresh(p["id"], maxi(1, int(avg_level())))
 
 
@@ -117,14 +128,14 @@ func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
 
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "order": order,
-		"roster": roster, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done}
+		"roster": roster, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done,
+		"step": step, "flags": flags, "area": area, "pos": [pos.x, pos.y]}
 
 
 func from_dict(d: Dictionary) -> bool:
 	if int(d.get("version", 0)) != VERSION or not d.get("roster") is Dictionary or not d.get("order") is Array:
 		return false
 	new_game()
-	stage = str(d.get("stage", "intro"))
 	sessions = int(d.get("sessions", 0))
 	formation = d["formation"] if DB.FORMATIONS.has(d.get("formation")) else "4-3-3"
 	wins = int(d.get("wins", 0))
@@ -147,7 +158,18 @@ func from_dict(d: Dictionary) -> bool:
 			for t: String in DB.techs_at(id, roster[id]["lv"]):     # tecniche aggiunte da una versione piu' nuova
 				if not t in roster[id]["techs"]:
 					roster[id]["techs"].append(t)
+	if d.get("flags") is Dictionary:
+		for k: String in d["flags"]:
+			flags[k] = int(d["flags"][k])
 	chapter = clampi(int(d.get("chapter", 0)), 0, DB.chapters.size())      # arruola le riserve mancanti
+	if not finished():
+		var n: int = DB.chapters[chapter]["steps"].size()
+		# i salvataggi senza mappa hanno solo "stage"
+		step = n if d.get("stage") == "match" else clampi(int(d.get("step", 0)), 0, n - 1)
+	var xy: Variant = d.get("pos")
+	if DB.map.has(d.get("area")) and xy is Array and xy.size() == 2:
+		area = d["area"]
+		pos = Vector2(xy[0], xy[1])
 	var o: Array = d["order"]
 	if o.size() == 11 and o.all(func(i: Variant) -> bool: return roster.has(i)) and DB.people[o[0]]["role"] == "GK":
 		order = o
@@ -195,3 +217,92 @@ func load_options() -> void:
 func vibrate(ms: int) -> void:
 	if options["vibrate"] and OS.has_feature("mobile"):
 		Input.vibrate_handheld(ms)
+
+
+## La prossima cosa da fare nella storia: una tappa oppure la partita (con "match").
+func now() -> Dictionary:
+	if finished():
+		return {}
+	var ch: Dictionary = DB.chapters[chapter]
+	if step < ch["steps"].size():
+		return ch["steps"][step]
+	return ch["match"].merged({"match": true})
+
+
+func place(a: String, x: float, y: float) -> void:
+	area = a
+	pos = Vector2(x, y)
+
+
+## La squadra e' sull'Isola delle Stelle.
+func away() -> bool:
+	return not finished() and (chapter > 5 or chapter == 5 and step > 3)
+
+
+func num(k: String) -> int:
+	match k:
+		"ch": return chapter
+		"step": return step
+		"viaggio": return int(away())
+		"fine": return int(finished())
+	return int(flags.get(k, 0))
+
+
+## Condizioni dei dati: "a&!b|ch>=5". Vuota = sempre vera.
+func cond(c: String) -> bool:
+	if c == "":
+		return true
+	for part in c.split("|"):
+		var all := true
+		for t in part.split("&"):
+			all = all and _term(t)
+		if all:
+			return true
+	return false
+
+
+func _term(t: String) -> bool:
+	for op: String in [">=", "<=", ">", "<", "="]:
+		var i := t.find(op)
+		if i > 0:
+			var a := num(t.substr(0, i))
+			var b := int(t.substr(i + op.length()))
+			match op:
+				">=": return a >= b
+				"<=": return a <= b
+				">": return a > b
+				"<": return a < b
+				_: return a == b
+	return num(t.substr(1)) == 0 if t.begins_with("!") else num(t) != 0
+
+
+## Effetti dei dialoghi: "!tipo:argomenti". fx_text() e' il messaggio, fx_apply() li applica.
+func fx_text(e: String) -> String:
+	var a := e.substr(1).split(":")
+	match a[0]:
+		"sessions": return "Allenamenti +%s" % a[1]
+		"stat": return "%s: %s +%s" % [DB.people[a[1]]["short"], DB.STAT_NAMES[a[2]], a[3]]
+		"xp": return "Esperienza +%s per tutti" % a[1]
+		"bond": return "Intesa con %s +%s" % [DB.people[a[1]]["short"], a[2]]
+	return ""
+
+
+func fx_apply(list: Array) -> void:
+	for e: String in list:          # prima i fatti: chi entra in squadra puo' poi ricevere bonus
+		var a := e.substr(1).split(":")
+		if a[0] == "flag":
+			flags[a[1]] = 1
+	recruit()
+	for e: String in list:
+		var a := e.substr(1).split(":")
+		match a[0]:
+			"sessions": sessions += int(a[1])
+			"learn": learn(a[1])
+			"xp":
+				for id: String in roster:
+					add_xp(id, int(a[1]))
+			"stat":
+				if roster.has(a[1]):
+					add_bonus(a[1], a[2], int(a[3]))
+			"bond":
+				flags["i_" + a[1]] = num("i_" + a[1]) + int(a[2])

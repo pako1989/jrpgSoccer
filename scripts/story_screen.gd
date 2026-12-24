@@ -1,10 +1,16 @@
 class_name StoryScreen
 extends Control
-## Scene di dialogo. Righe: "@bg:nome", "@mus:nome" oppure "chi|espressione|testo".
+## Scene di dialogo. Righe:
+##   "@bg:nome", "@mus:nome"           sfondo e musica
+##   "chi|espressione|testo"           battuta (chi vuoto = narratore)
+##   "!tipo:argomenti"                 effetto, vedi Game.fx_apply(); vale quando la scena finisce
+##   {"ask": battuta, "opts": [{"t": testo, "then": righe}]}   scelta
+##   {"if": condizione, "then": righe, "else": righe}
 
 signal done
 
 var embedded := false
+var overlay := false          # sopra la mappa, senza sfondo
 var _lines: Array = []
 var _i := -1
 var _bg: TextureRect
@@ -19,10 +25,14 @@ var _typing := false
 var _acc := 0.0
 var _ready_for_input := false
 var _over := false
+var _fx: Array = []
+var _opts: Array = []         # scelte in attesa
+var _choice: Control
+var _toasts: VBoxContainer
 
 
 func setup(lines: Array, chapter := "", title := "") -> void:
-	_lines = lines
+	_lines = lines.duplicate()
 	_chapter = chapter
 	_title = title
 
@@ -31,7 +41,13 @@ func _ready() -> void:
 	UI.full(self)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_bg = UI.bg("bg/locker", 0.1)
+	_bg.visible = not overlay
 	add_child(_bg)
+	if overlay:
+		var dim := ColorRect.new()
+		dim.color = Color(0.03, 0.05, 0.16, 0.35)
+		dim.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(UI.full(dim))
 	_l = UI.pic(null, Vector2(224, 224))
 	_r = UI.pic(null, Vector2(224, 224))
 	_r.flip_h = true
@@ -50,9 +66,12 @@ func _ready() -> void:
 	_name = UI.label("", 22, Color.WHITE, 4)
 	_tag.add_child(_name)
 	add_child(_tag)
-	var skip := UI.button("Salta", _finish, Vector2(76, 34), Color("5a648c"))
+	var skip := UI.button("Salta", skip, Vector2(76, 34), Color("5a648c"))
 	skip.name = "Skip"
 	add_child(skip)
+	_toasts = UI.vbox(3)
+	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_toasts)
 	resized.connect(_layout)
 	_layout()
 	if _chapter != "":
@@ -71,6 +90,7 @@ func _layout() -> void:
 	_l.position = Vector2(30 + sf.x, size.y - 112 - 222)
 	_r.position = Vector2(size.x - 254 - sf.y, size.y - 112 - 222)
 	_tag.position = Vector2(26 + sf.x, size.y - 130)
+	_toasts.position = Vector2(14 + sf.x, 10)
 	(get_node("Skip") as Control).position = Vector2(size.x - 88 - sf.y, 8)
 
 
@@ -96,20 +116,105 @@ func _card() -> void:
 
 
 func _next() -> void:
-	_i += 1
-	while _i < _lines.size() and (_lines[_i] as String).begins_with("@"):
-		var a := (_lines[_i] as String).substr(1).split(":")
-		if a[0] == "bg":
-			_bg.texture = DB.tex("bg/" + a[1])
-			_l.texture = null
-			_r.texture = null
-		elif a[0] == "mus" and not embedded:
-			Snd.music(a[1])
-		_i += 1
-	if _i >= _lines.size():
+	if not _advance_to_line():
 		_finish()
 		return
-	var s := (_lines[_i] as String).split("|", true, 2)
+	_opts = []
+	var line: Variant = _lines[_i]
+	if line is Dictionary:
+		_opts = line["opts"]
+		line = line["ask"]
+	_say(line)
+
+
+## Esegue sfondi, effetti e condizioni fino alla prossima battuta. Falso se le righe sono finite.
+func _advance_to_line() -> bool:
+	_i += 1
+	while _i < _lines.size():
+		var l: Variant = _lines[_i]
+		if l is Dictionary:
+			if l.has("ask"):
+				return true
+			_insert(l["then"] if Game.cond(l["if"]) else l["else"])
+		elif l.begins_with("!"):
+			_fx.append(l)
+			_toast(Game.fx_text(l))
+		elif l.begins_with("@"):
+			var a: PackedStringArray = l.substr(1).split(":")
+			if a[0] == "bg":
+				_bg.texture = DB.tex("bg/" + a[1])
+				_l.texture = null
+				_r.texture = null
+			elif a[0] == "mus" and not embedded:
+				Snd.music(a[1])
+		else:
+			return true
+		_i += 1
+	return false
+
+
+func _insert(more: Array) -> void:
+	_lines = _lines.slice(0, _i + 1) + more + _lines.slice(_i + 1)
+
+
+func _toast(t: String) -> void:
+	if t == "":
+		return
+	Snd.play("good")
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	p.add_child(UI.label(t, 21, UI.GOLD))
+	_toasts.add_child(p)
+	var w := create_tween()
+	w.tween_interval(3.0)
+	w.tween_property(p, "modulate:a", 0.0, 0.5)
+	w.tween_callback(p.queue_free)
+
+
+func _show_choice() -> void:
+	_choice = UI.vbox(7)
+	_choice.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_choice)
+	for k in _opts.size():
+		_choice.add_child(UI.button(_opts[k]["t"], choose.bind(k), Vector2(372, 46), Color("2f5fb0")))
+	_choice.reset_size()
+	var sf := UI.safe(self)         # dalla parte opposta a chi parla, per non coprirgli il viso
+	var on_left := _r.texture != null and _r.modulate == Color.WHITE
+	_choice.position = Vector2(14 + sf.x if on_left else size.x - 14 - sf.y - _choice.size.x, maxf(46, size.y - 136 - _choice.size.y))
+	_choice.modulate.a = 0.0
+	create_tween().tween_property(_choice, "modulate:a", 1.0, 0.15)
+
+
+func choose(k: int) -> void:
+	if _choice == null or _over:
+		return
+	_choice.queue_free()
+	_choice = null
+	_insert(_opts[k]["then"])
+	_next()
+
+
+func choosing() -> bool:
+	return _choice != null
+
+
+## Salta fino alla prossima scelta, senza perdere effetti lungo la strada.
+func skip() -> void:
+	if _over or not _ready_for_input or _choice:
+		return
+	while _opts.is_empty():
+		if not _advance_to_line():
+			_finish()
+			return
+		if _lines[_i] is Dictionary:
+			_opts = _lines[_i]["opts"]
+			_say(_lines[_i]["ask"])
+	_acc = 1e6
+
+
+func _say(line: String) -> void:
+	var s := line.split("|", true, 2)
 	var who := s[0]
 	_tag.visible = who != ""
 	if who != "":
@@ -154,6 +259,8 @@ func _process(d: float) -> void:
 	if n >= _text.text.length():
 		_text.visible_characters = -1
 		_typing = false
+		if not _opts.is_empty() and _choice == null:
+			_show_choice()
 
 
 func advance() -> void:
@@ -161,7 +268,7 @@ func advance() -> void:
 		return
 	if _typing:
 		_acc = 1e6
-	else:
+	elif _opts.is_empty():
 		_next()
 
 
@@ -178,4 +285,5 @@ func _finish() -> void:
 	if _over or not _ready_for_input:
 		return
 	_over = true
+	Game.fx_apply(_fx)
 	done.emit()

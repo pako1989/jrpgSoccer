@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "sim", "pens", "layout", "touch", "halftime", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -50,27 +50,75 @@ func t_data() -> bool:
 			if int(d["who"][id]) == 0:
 				var taught := false
 				for ch: Dictionary in db.chapters:
-					taught = taught or t in ch.get("learn_half", []) or t in ch.get("learn_intro", [])
+					taught = taught or t in ch.get("learn_half", [])
+					for st: Dictionary in ch["steps"]:
+						taught = taught or "!learn:" + t in st["lines"]
 				check(taught, "mai insegnata: " + t)
 		check(not d.has("duo") or db.people.has(d["duo"]), "compagno " + t)
 	for ch: Dictionary in db.chapters:
 		check(db.teams.has(ch["opponent"]), "avversario")
-		for part in ["intro", "half_win", "half_lose", "outro"]:
-			for l: String in ch[part]:
-				if l.begins_with("@bg:"):
-					check(ResourceLoader.exists("res://assets/bg/%s.png" % l.substr(4)), l)
-				elif l.begins_with("@mus:"):
-					check(ResourceLoader.exists("res://assets/audio/mus_%s.ogg" % l.substr(5)), l)
-				else:
-					var s := l.split("|", true, 2)
-					check(s.size() == 3 and (s[0] == "" or db.people.has(s[0])) and s[1] in db.EXPR, "riga: " + l)
+		for part in ["pre", "half_win", "half_lose", "outro"]:
+			check_lines(ch[part])
+		for st: Dictionary in ch["steps"] + [ch["match"]]:
+			check_lines(st.get("lines", []))
+			if st.has("who"):
+				check(db.people.has(st["who"]) and db.map.has(st["area"]), "tappa " + st["goal"])
+				check(ResourceLoader.exists("res://assets/field/%s.png" % st["who"]), "sprite sulla mappa " + st["who"])
+	for p: Dictionary in db.world["people"]:
+		check(db.people.has(p["id"]) and ResourceLoader.exists("res://assets/field/%s.png" % p["id"]), "abitante " + p["id"])
+		for a: Dictionary in p["at"]:
+			check(db.map.has(a["area"]), "zona di " + p["id"])
+		for l: Dictionary in p["say"]:
+			check_lines(l["lines"])
+		check(p["say"][-1]["if"] == "", "battuta di riserva per " + p["id"])
+	for t: Dictionary in db.world["things"]:
+		check_lines(t.get("lines", []))
+	for k: String in db.map:
+		check(ResourceLoader.exists("res://assets/map/g_%s.png" % k), "terreno " + k)
+		for q: Array in db.map[k]["props"]:
+			check(ResourceLoader.exists("res://assets/map/%s.png" % q[0]), "oggetto " + q[0])
+		for e: Dictionary in db.map[k]["exits"]:
+			check(db.map.has(e["to"]), "uscita di " + k)
 	return true
+
+
+func check_lines(lines: Array) -> void:
+	for l: Variant in lines:
+		if l is Dictionary:
+			if l.has("ask"):
+				check_lines([l["ask"]])
+				check(l["opts"].size() >= 2, "almeno due scelte")
+				for o: Dictionary in l["opts"]:
+					check(o["t"].length() <= 48, "scelta troppo lunga: " + o["t"])
+					check_lines(o["then"])
+			else:
+				check_lines(l["then"] + l["else"])
+		elif l.begins_with("@bg:"):
+			check(ResourceLoader.exists("res://assets/bg/%s.png" % l.substr(4)), l)
+		elif l.begins_with("@mus:"):
+			check(ResourceLoader.exists("res://assets/audio/mus_%s.ogg" % l.substr(5)), l)
+		elif l.begins_with("!"):
+			var a: PackedStringArray = l.substr(1).split(":")
+			var good := false
+			match a[0]:
+				"flag": good = a.size() == 2
+				"sessions", "xp": good = int(a[1]) > 0
+				"learn": good = db.techs.has(a[1])
+				"stat": good = db.people.has(a[1]) and a[2] in db.STATS and int(a[3]) > 0
+				"bond": good = db.people.has(a[1]) and int(a[2]) > 0
+			check(good, "effetto: " + l)
+		else:
+			var s: PackedStringArray = l.split("|", true, 2)
+			check(s.size() == 3 and (s[0] == "" or db.people.has(s[0])) and s[1] in db.EXPR, "riga: " + l)
+			var f: Font = load("res://assets/fonts/Jersey10-Regular.ttf")
+			var h: float = f.get_multiline_string_size(s[-1], HORIZONTAL_ALIGNMENT_LEFT, 578, 25).y      # riquadro a 640x360
+			check(h <= f.get_height(25) * 3 + 1, "battuta troppo lunga: " + l)
 
 
 func t_text() -> bool:
 	var f: Font = load("res://assets/fonts/Jersey10-Regular.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -136,6 +184,7 @@ func t_oldsave() -> bool:
 		"roster": ros, "wins": 3, "losses": 1, "goals": {"leo": 5}, "tutorial_done": true}
 	check(game.from_dict(JSON.parse_string(JSON.stringify(old))), "salvataggio 0.1.0 accettato")
 	check(game.chapter == 3 and game.formation == "4-4-2" and game.roster["leo"]["lv"] == 9 and game.roster["leo"]["bonus"]["tir"] == 2, "progressi conservati")
+	check(game.stage == "match" and game.now().has("match") and game.area == "paese", "tappa dal vecchio salvataggio")
 	check(game.bench().size() == 4 and game.order == starters, "riserve aggiunte %s" % [game.bench()])
 	check(game.roster["febo"]["lv"] == 9, "livello delle riserve %d" % game.roster["febo"]["lv"])
 	check("diga_porto" in game.roster["bruno"]["techs"], "tecniche nuove nei salvataggi vecchi")
@@ -286,7 +335,7 @@ func t_layout() -> bool:
 	game.stage = "match"
 	game.sessions = 2
 	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360), Vector2i(640, 480)]:
-		for n in ["title", "hub", "squad", "training"]:
+		for n in ["title", "hub", "squad", "training", "map"]:
 			var vp := SubViewport.new()
 			vp.size = sz
 			root.add_child(vp)
@@ -397,6 +446,161 @@ func t_touch() -> bool:
 	return true
 
 
+## Cammina con la levetta, parla con il pulsante, cambia zona.
+func t_map() -> bool:
+	game.new_game()
+	game.step = 1
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await create_timer(0.6).timeout
+	main.hub()
+	await create_timer(0.8).timeout
+	var m: Control = main._screen
+	check(is_a(m, "MapScreen"), "si torna alla mappa")
+	var y: float = m.me.position.y
+	await touch(Vector2(120, 200), true)
+	var dr := InputEventScreenDrag.new()
+	dr.position = root.get_final_transform() * Vector2(120, 250)
+	Input.parse_input_event(dr)
+	await create_timer(0.5).timeout
+	check(m.me.position.y > y + 30, "Leo cammina (%.0f)" % (m.me.position.y - y))
+	await touch(Vector2(120, 250), false)
+	m.me.position = Vector2(330, 455)
+	await process_frame
+	await process_frame
+	check(m._act.visible, "pulsante PARLA vicino alla nonna")
+	await touch(Vector2(560, 300), true)
+	await touch(Vector2(560, 300), false)
+	check(m._busy, "dialogo aperto")
+	var t0 := Time.get_ticks_msec()
+	while m._busy and Time.get_ticks_msec() - t0 < 6000:
+		await process_frame
+		for c in m.get_children():
+			if is_a(c, "StoryScreen"):
+				c.advance()
+	check(not m._busy and m._hud.visible, "dialogo chiuso")
+	m.me.position = Vector2(640, 20)
+	m._joy = Vector2.UP
+	await create_timer(0.9).timeout
+	m._joy = Vector2.ZERO
+	check(game.area == "scuola", "la strada a nord porta a scuola (%s)" % game.area)
+	check(await press(m, "Diario") and m.has_node("Diary") and await press(m, "Chiudi"), "diario")
+	check(await press(m, "Menu"), "menu")
+	await create_timer(0.8).timeout
+	check(is_a(main._screen, "HubScreen") and await press(main._screen, "TORNA ALLA MAPPA"), "dal menu alla mappa")
+	await create_timer(0.8).timeout
+	check(is_a(main._screen, "MapScreen") and game.area == "scuola", "posizione conservata")
+	main.queue_free()
+	await process_frame
+	return true
+
+
+## Scelte, effetti, "Salta" e salvataggio delle scelte.
+func t_choices() -> bool:
+	game.new_game()
+	var lines := ["|normal|Uno.", {"ask": "leo|happy|Due?", "opts": [{"t": "A", "then": ["!stat:leo:tir:2", "!flag:prova", "leo|happy|A."]}, {"t": "B", "then": ["!bond:nico:1"]}]}, "!sessions:2", "|normal|Fine."]
+	for k in 2:
+		var s: Control = load("res://scripts/story_screen.gd").new()
+		s.overlay = true
+		s.setup(lines)
+		root.add_child(s)
+		await process_frame
+		s.skip()
+		await process_frame
+		await process_frame
+		check(s.choosing(), "Salta si ferma alla scelta")
+		check(not game.flags.has("prova") or k == 1, "effetti solo alla fine")
+		s.choose(k)
+		s.skip()
+		check(s._over, "scena finita")
+		s.queue_free()
+	check(int(game.roster["leo"]["bonus"].get("tir", 0)) == 2 and game.num("i_nico") == 1 and game.sessions == 4, "effetti applicati una volta")
+	check(lines.size() == 4, "i dati della storia non cambiano")
+	check(game.cond("prova&!altro|ch>=3") and not game.cond("ch>=1") and game.cond("ch<1&sessions=0"), "condizioni")
+	game.chapter = 5
+	game.step = 2
+	check(not game.roster.has("riccardo"), "Riccardo non ancora in squadra")
+	game.fx_apply(["!stat:riccardo:pas:2", "!flag:riccardo"])
+	check(game.roster.has("riccardo") and int(game.roster["riccardo"]["bonus"].get("pas", 0)) == 2, "Riccardo entra con il bonus")
+	var d: Variant = JSON.parse_string(JSON.stringify(game.to_dict()))
+	check(game.from_dict(d) and game.num("prova") == 1 and game.step == 2 and game.roster.has("riccardo"), "scelte salvate")
+	game.new_game()
+	return true
+
+
+## In ogni momento della storia si puo' arrivare a piedi da chiunque, a ogni cosa e a ogni uscita.
+func t_reach() -> bool:
+	var cls: GDScript = load("res://scripts/map_screen.gd")
+	game.new_game()
+	var places := {}
+	for c in db.chapters.size() + 1:
+		game.chapter = c
+		var n: int = db.chapters[c]["steps"].size() + 1 if c < db.chapters.size() else 1
+		for st in n:
+			game.step = st
+			if c > 5 or c == 5 and st > 2:
+				game.flags["riccardo"] = 1
+			var now: Dictionary = game.now()
+			if now.has("area"):
+				for a: String in db.map:
+					if a == now["area"] or (a == "isola" and not game.away()):
+						continue
+					check(not cls.route(a, now["area"]).is_empty(), "strada da %s a %s (cap. %d, tappa %d)" % [a, now["area"], c + 1, st])
+			for a: String in db.map:
+				game.area = a
+				var m: Control = cls.new()
+				m.size = Vector2(640, 360)
+				root.add_child(m)
+				var e: Dictionary = db.map[a]["exits"][0]
+				var from: Vector2 = {"paese": Vector2(640, 850), "scuola": Vector2(640, 850), "porto": Vector2(640, 60), "isola": Vector2(640, 770), "casa": Vector2(240, 270), "spogliatoio": Vector2(240, 270)}[a]
+				var seen := flood(m, from)
+				var near := func(p: Vector2, r: float) -> bool:
+					for q: Vector2i in seen:
+						if Vector2(q * 8).distance_to(p) < r:
+							return true
+					return false
+				for w: Object in m.people:
+					check(near.call(w.position, 36.0), "raggiungere %s in %s (cap. %d, tappa %d)" % [w.id, a, c + 1, st])
+				for t: Dictionary in m._things:
+					check(near.call(t["pos"], 40.0), "raggiungere %s %s" % [t["label"], a])
+				for k: String in m._figs:
+					check(near.call(m._figs[k].position, 14.0), "raggiungere %s %s" % [k, a])
+				for x: Dictionary in db.map[a]["exits"]:
+					var r: Rect2 = cls._rect(x["r"])
+					check(seen.keys().any(func(q: Vector2i) -> bool: return r.has_point(Vector2(q * 8))), "uscita verso %s da %s" % [x["to"], a])
+				m.free()
+		await process_frame
+	game.new_game()
+	return true
+
+
+func flood(m: Control, from: Vector2) -> Dictionary:
+	var solid: Array = m._solids.duplicate()
+	for w: Object in m.people:
+		if not w.patrol:
+			solid.append(w.body())
+	var a := Vector2i(from / 8)
+	var seen := {a: true}
+	var todo: Array[Vector2i] = [a]
+	while not todo.is_empty():
+		var q: Vector2i = todo.pop_back()
+		for d: Vector2i in [Vector2i.UP, Vector2i.DOWN, Vector2i.LEFT, Vector2i.RIGHT]:
+			var z := q + d
+			var p := Vector2(z * 8)
+			if seen.has(z) or p.x < 8 or p.x > m._map["w"] - 8 or p.y < -12 or p.y > m._map["h"] + 12:
+				continue
+			var f: Rect2 = m._feet(p)
+			var hit := false
+			for r: Rect2 in solid:
+				if r.intersects(f):
+					hit = true
+					break
+			if not hit:
+				seen[z] = true
+				todo.append(z)
+	return seen
+
+
 ## Intervallo senza scelte automatiche: storia, poi cambi, poi si riparte.
 func t_halftime() -> bool:
 	game.new_game()
@@ -444,7 +648,7 @@ func t_story() -> bool:
 	await create_timer(0.8, true, false, true).timeout
 	main.story()
 	var fixed := {}
-	while not game.finished() and Time.get_ticks_msec() - t0 < 100000:
+	while not game.finished() and Time.get_ticks_msec() - t0 < 280000:
 		Engine.time_scale = 60.0
 		await process_frame
 		if main._busy or not is_instance_valid(main._screen):
@@ -453,9 +657,12 @@ func t_story() -> bool:
 		var n: String = s.get_script().get_global_name()
 		seen[n] = true
 		if n == "StoryScreen":
+			if s.choosing():
+				s.choose(game.num("scelte") % s._opts.size())
+				game.flags["scelte"] = game.num("scelte") + 1
 			s.advance()
-		elif n == "HubScreen":
-			s._go()
+		elif n == "MapScreen":
+			main.story()
 		elif n == "ResultScreen":
 			s.back()
 		elif n == "MatchView":
@@ -467,9 +674,9 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
-	for t in ["tiro_cometa", "cometa_gemella", "supernova"]:
+	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
-	check(seen.has("MatchView") and seen.has("ResultScreen") and seen.has("HubScreen"), "schermate viste %s" % [seen.keys()])
+	check(seen.has("MatchView") and seen.has("ResultScreen") and seen.has("MapScreen") and game.roster.has("riccardo"), "schermate viste %s" % [seen.keys()])
 	print("  storia completa in %d s, vittorie %d" % [(Time.get_ticks_msec() - t0) / 1000, game.wins])
 	main.queue_free()
 	await process_frame

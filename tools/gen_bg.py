@@ -239,6 +239,59 @@ def stadium(night):
     return im
 
 
+def island(sun):
+    """L'Isola delle Stelle vista dalla spiaggia: stadio, palme, mare."""
+    night = sun == 'night'
+    im = grad(W, H, [(0, '#0c1034'), (.6, '#2a2a6a'), (1, '#6a5aa0')] if night else [(0, '#2f8fe0'), (.6, '#8fdcf0'), (1, '#e8faf0')], 18)
+    d = ImageDraw.Draw(im)
+    r = random.Random(12)
+    k = .5 if night else 0
+    f = lambda c: shade(c, k)
+    if night:
+        for _ in range(170):
+            d.point((r.randrange(W), r.randrange(180)), fill=(255, 255, 230))
+        for i in range(60):         # la cometa di Hoshi
+            d.line([(560 + i * 2, 60 - i // 3), (563 + i * 2, 60 - i // 3 + max(0, 5 - i // 12))], fill=mix('#fff6c0', '#2a2a6a', i / 60))
+        d.ellipse([552, 55, 564, 67], fill=(255, 255, 240))
+    else:
+        for x, y, s in [(110, 60, 24), (380, 40, 18), (690, 70, 28)]:
+            cloud(d, x, y, s, (255, 255, 255), rgb('#cfe8f5'))
+    im.paste(rgb(f('#2f8ac8')), (0, 196, W, 290))
+    for _ in range(150):
+        x, y = r.randrange(W), 198 + r.randrange(70)
+        d.line([(x, y), (x + 4 + (y - 196) // 6, y)], fill=f('#8adcec'))
+    d.polygon([(60, 214), (160, 170), (300, 186), (470, 160), (640, 188), (760, 214)], fill=f('#5aaa62'))
+    # stadio
+    d.ellipse([230, 104, 590, 226], fill=INK)
+    d.ellipse([233, 107, 587, 223], fill=f('#e4e6f0'))
+    d.ellipse([262, 112, 558, 160], fill=f('#5a6278'))
+    d.ellipse([280, 120, 540, 156], fill=(120, 220, 130) if night else rgb('#58b04c'))
+    for x in range(252, 570, 24):
+        q = abs(x - 410) / 180.0
+        d.pieslice([x, 164 - q * 10, x + 15, 190 - q * 14], 180, 360, fill=(255, 224, 130) if night else f('#4a5a9a'))
+        d.rectangle([x, 176 - q * 12, x + 15, 208 - q * 26], fill=(255, 224, 130) if night else f('#4a5a9a'))
+    for x in (270, 340, 480, 550):
+        d.rectangle([x - 1, 74, x + 1, 122], fill=INK)
+        d.rectangle([x - 13, 66, x + 13, 78], fill=(255, 255, 215) if night else f('#8a90a8'), outline=INK)
+    # spiaggia
+    d.polygon([(0, 262), (260, 250), (560, 256), (800, 244), (800, 360), (0, 360)], fill=f('#fff6e0'))
+    d.polygon([(0, 268), (260, 256), (560, 262), (800, 250), (800, 360), (0, 360)], fill=f('#f0dca0'))
+    for _ in range(500):
+        x, y = r.randrange(W), 272 + r.randrange(88)
+        d.point((x, y), fill=f(r.choice(['#d8c080', '#fff0c0'])))
+    for bx, by, s in ((70, 330, 1), (190, 300, -1), (690, 318, -1), (760, 340, 1)):
+        pts = [(bx + s * 26 * math.sin(i / 12 * 1.5), by - i * 14) for i in range(13)]
+        d.line(pts, fill=INK, width=13)
+        d.line(pts, fill=f('#a87a48'), width=9)
+        tx, ty = pts[-1]
+        for a in (190, 155, 222, 270, 318, 350, 25):
+            q = [(tx + math.cos(math.radians(a)) * z, ty + math.sin(math.radians(a)) * z * .7 + (z / 30.0) ** 2 * 8) for z in range(0, 72, 6)]
+            d.line(q, fill=INK, width=13)
+            d.line(q, fill=f('#3f9a52'), width=9)
+            d.line(q, fill=f('#7acc62'), width=2)
+    return im
+
+
 def pitch():
     """Campo 1600x960 con margine di 120 pixel e tribune."""
     M = 120
@@ -303,6 +356,8 @@ def ball(sz, n=4):
 if __name__ == '__main__':
     for n in ('day', 'sunset', 'night'):
         town(n).save(R + f'bg/town_{n}.png')
+    for n in ('day', 'night'):
+        island(n).save(R + f'bg/island_{n}.png')
     pitchside('day').save(R + 'bg/school_day.png')
     pitchside('sunset').save(R + 'bg/school_sunset.png')
     locker().save(R + 'bg/locker.png')

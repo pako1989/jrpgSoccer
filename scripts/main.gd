@@ -5,6 +5,7 @@ static var I: Control
 var _screen: Control
 var _fade: ColorRect
 var _busy := false
+var _from_menu := false
 
 
 func _ready() -> void:
@@ -55,31 +56,56 @@ func _notification(what: int) -> void:
 
 
 func title() -> void:
+	_from_menu = false
 	show_screen(TitleScreen.new())
 
 
+## Torna alla mappa, o al menu se si era partiti da li'.
 func hub() -> void:
 	Game.save_game()
-	show_screen(HubScreen.new())
+	show_screen(HubScreen.new() if _from_menu else MapScreen.new())
 
 
-## Prosegue la storia dal punto salvato.
+func menu() -> void:
+	_from_menu = true
+	hub()
+
+
+func to_map() -> void:
+	_from_menu = false
+	hub()
+
+
+## Prosegue la storia: la prossima tappa oppure la partita.
 func story() -> void:
+	_from_menu = false
 	if Game.finished():
 		hub()
 		return
 	var ch: Dictionary = DB.chapters[Game.chapter]
-	if Game.stage == "intro":
-		var s := StoryScreen.new()
-		s.setup(ch["intro"], "Capitolo %d" % (Game.chapter + 1), ch["title"])
+	var st := Game.now()
+	var s := StoryScreen.new()
+	if st.has("match"):
+		var seen := "pre_%d" % Game.chapter
+		var go := play_match.bind(ch["opponent"], int(DB.teams[ch["opponent"]]["level"]), false)
+		if ch["pre"].is_empty() or Game.flags.has(seen):
+			go.call()
+			return
+		s.setup(ch["pre"])
 		s.done.connect(func() -> void:
-			for t: String in ch.get("learn_intro", []):
-				Game.learn(t)
-			Game.stage = "match"
-			hub())
-		show_screen(s)
+			Game.flags[seen] = 1
+			go.call())
 	else:
-		play_match(ch["opponent"], int(DB.teams[ch["opponent"]]["level"]), false)
+		if Game.step == 0:
+			s.setup(st["lines"], "Capitolo %d" % (Game.chapter + 1), ch["title"])
+		else:
+			s.setup(st["lines"])
+		s.done.connect(func() -> void:
+			if st.has("go"):
+				Game.place(st["go"][0], st["go"][1], st["go"][2])
+			Game.step += 1
+			hub())
+	show_screen(s)
 
 
 func play_match(team: String, level: int, friendly: bool) -> void:
@@ -95,7 +121,7 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 			return
 		Game.tutorial_done = true
 		_after(sim, team, level, friendly))
-	Snd.music("boss" if team in ["falco", "lago"] and not friendly else "match")
+	Snd.music("boss" if team in ["falco", "lago", "lupi", "giaguari", "eclissi"] and not friendly else "match")
 	show_screen(v)
 
 
@@ -127,7 +153,13 @@ func _after(sim: MatchSim, team: String, level: int, friendly: bool) -> void:
 		Game.sessions += 3
 		var ch: Dictionary = DB.chapters[Game.chapter]
 		Game.chapter += 1
-		Game.stage = "intro"
+		Game.step = 0
+		if Game.finished():
+			Game.place("paese", 640, 560)
+		elif Game.away():
+			Game.place("isola", 650, 380)
+		elif Game.chapter > 1:
+			Game.place("paese", 800, 480)
 		r.done.connect(func() -> void:
 			var s := StoryScreen.new()
 			s.setup(ch["outro"])

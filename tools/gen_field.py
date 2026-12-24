@@ -101,9 +101,15 @@ def job(a):
     s.save(f"{R}/assets/field/{p['id']}.png")
 
 
+def civile(p):
+    """Vestiti di tutti i giorni per gli abitanti della mappa."""
+    c = p['coat']
+    return p | {'role': ''}, dict(shirt=c, trim='#f4f0e8', shorts=shade(c, .55), socks=shade(c, .55), gk=c)
+
+
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
-    jobs = [(p, t) for k, t in D.items() if k[0] != '_' for p in t['players'] + t.get('bench', [])]
+    jobs = [(p, t) for k, t in D.items() if k[0] != '_' for p in t['players'] + t.get('bench', [])] + [civile(p) for p in D['_npc']['players']]
     if len(sys.argv) > 1:
         jobs = [j for j in jobs if j[0]['id'] in sys.argv[1:]]
     with ProcessPoolExecutor(4) as ex:
