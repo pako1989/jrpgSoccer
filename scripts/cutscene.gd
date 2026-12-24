@@ -264,6 +264,8 @@ func cutin(pid: String, tech: String, right := false) -> void:
 
 func _ghosts(s: Sprite2D, col: Color, n := 5) -> void:
 	for i in n:
+		if not is_instance_valid(s):
+			return
 		var g: Sprite2D = s.duplicate()
 		g.modulate = Color(col, 0.5)
 		_stage.add_child(g)
