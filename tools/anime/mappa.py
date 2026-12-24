@@ -119,13 +119,16 @@ FOGLI={ # foglio: (scala, righe di oggetti, soggetto)
 'case1':(4.3,[['casa1','casa2']],'two mediterranean houses, terracotta tiled roof, blue tiled roof, windows, flower boxes'),
 'case2':(4.1,[['casa4','bar']],'two mediterranean houses, purple tiled roof, bakery with green striped awning'),
 'case3':(3.6,[['casa3','casa_nonna'],['casa_pesca','gelateria']],'four small mediterranean cottages, tiled roofs, ice cream shop with pink striped awning'),
-'case4':(3.1,[['negozio','spogliatoio'],['hotel']],'small shops, tiled roofs, orange striped awning, hotel with yellow striped awning'),
+'case4':(3.1,[['negozio','spogliatoio'],['hotel']],'three mediterranean houses, green tiled roof, dark blue tiled roof, purple tiled roof, windows, orange striped awning, yellow striped awning'),
 'scuola':(2.5,[['scuola']],'japanese school building, clock tower, red tiled roof, windows'),
 'stadio':(1.68,[['stadio']],'white soccer stadium facade, arches, purple gate, golden stars, crowd, floodlights'),
 'mezzi':(3.0,[['pullman','traghetto'],['barca1','barca2','fontana']],'orange and white bus, white ferry ship, red sailboat, green sailboat, stone fountain with water'),
 'faro':(3.6,[['faro','ombrellone1','ombrellone2']],'red and white striped lighthouse, red beach umbrella, blue beach umbrella'),
 'interni':(3.7,[['cucina','armadietti'],['letto','tavolo','lavagna']],'kitchen counter with red pot, orange and blue lockers, bed with blue blanket, wooden table with food, green chalkboard'),
-'mercato':(4.5,[['banco1','banco2'],['palloni','cassa','gatto','cono']],'market stalls with fruit and striped awning, cart of soccer balls, wooden crate, orange cat, traffic cone')}
+'mercato':(4.5,[['banco1','banco2'],['palloni','cassa','gatto','cono']],'market stalls with fruit and striped awning, cart of soccer balls, wooden crate, orange cat, traffic cone'),
+'interni2':(4.6,[['letto','tavolo'],['gatto','cassa','foto']],'bed seen from above with blue blanket and white pillow, wooden dining table with plates of bread, red table runner, sitting orange cat, wooden crate')}
+FORZA={'interni2':.62}
+NO={('interni','letto'),('interni','tavolo'),('interni','lavagna'),('mercato','gatto'),('mercato','cassa'),('verde','cassa')} # disegni usciti sbagliati
 def foglio(k):
     s,righe,_=FOGLI[k];W,H=1216,832;pos=[]
     hs=[max(Image.open(G0+n+'.png').height for n in r)/6*s for r in righe];gy=(H-sum(hs))/(len(righe)+1);y=gy
@@ -142,7 +145,7 @@ def job(k):
     # un po' di grana e di luce dall'alto: senza, il modello lascia i colori piatti
     a=np.asarray(im).astype('float32');fg=(np.abs(a-(214,218,224)).sum(2)>12)[...,None];q=.17*nz(1216,832,9,1)+.2*nz(1216,832,46,2)+.12*nz(1216,832,3,3)
     im=Image.fromarray((a*(1+fg*q[...,None])).clip(0,255).astype('uint8'))
-    return im,f"no humans, {FOGLI[k][2]}, video game asset, front view, simple background, light grey background, anime background art, detailed, painterly, weathered texture, sunlight, shadows, masterpiece, high score, great score, absurdres",.76
+    return im,f"no humans, {FOGLI[k][2]}, video game asset, front view, simple background, light grey background, anime background art, detailed, painterly, weathered texture, sunlight, shadows, masterpiece, high score, great score, absurdres",FORZA.get(k,.76)
 def ritaglia():
     import glob
     from post import save
@@ -160,7 +163,7 @@ def ritaglia():
             ov=[int((lb[max(0,y):y+h,max(0,x):x+w]==i).sum()) for _,x,y,w,h in celle];own.setdefault(int(np.argmax(ov)),[]).append(i) if max(ov) else None
         big=cv2.copyMakeBorder(im,p,p,p,p,cv2.BORDER_REPLICATE);lb=cv2.copyMakeBorder(lb.astype('int32'),p,p,p,p,cv2.BORDER_CONSTANT,value=0)
         for j,(n,x,y,w,h) in enumerate(celle):
-            if n in fatti or(n,k)==('cassa','verde') and os.path.exists('bgs/map_mercato.png'): continue
+            if n in fatti or(k,n) in NO: continue
             sl=(slice(y,y+h+p),slice(x,x+w+2*p));q=np.isin(lb[sl],own.get(j,[])).astype('uint8')*255
             q=cv2.GaussianBlur(cv2.erode(q,np.ones((3,3))),(3,3),0);t=big[sl][...,::-1].astype('float32')
             if n=='albero': g=t.mean(2,keepdims=True);t=(g+(t-g)*2.1)*np.array([.86,1.06,.72]) # chioma troppo grigia
