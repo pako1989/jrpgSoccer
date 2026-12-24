@@ -5,6 +5,7 @@ const STATS: Array[String] = ["dri", "pas", "tir", "con", "int", "blo", "vel", "
 const STAT_NAMES := {"dri": "Dribbling", "pas": "Passaggio", "tir": "Tiro", "con": "Contrasto", "int": "Intercetto",
 	"blo": "Blocco", "vel": "Velocità", "par": "Parata", "gri": "Grinta"}
 const ROLE_NAMES := {"GK": "Portiere", "DF": "Difensore", "MF": "Centrocampista", "FW": "Attaccante"}
+const SLOTS := {"scarpe": "Scarpini", "difesa": "Protezioni", "fortuna": "Portafortuna"}
 const EXPR: Array[String] = ["normal", "happy", "determined", "shout", "shock", "sad"]
 const MAX_LEVEL := 30
 ## Crescita: ogni livello aggiunge una quota fissa del valore base.
@@ -21,6 +22,7 @@ const FORMATIONS := {
 var teams: Dictionary = {}
 var techs: Dictionary = {}
 var chapters: Array = []
+var items: Dictionary = {}    # negozio di Gino
 var people: Dictionary = {}
 var map: Dictionary = {}      # geometria delle zone
 var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
@@ -35,6 +37,8 @@ func _init() -> void:
 	techs = _json("res://data/techniques.json")
 	techs.erase("_comment")
 	teams.erase("_comment")
+	items = _json("res://data/items.json")
+	items.erase("_comment")
 	chapters = _json("res://data/story.json")["chapters"]
 	map = _json("res://data/map.json")
 	world = _json("res://data/world.json")

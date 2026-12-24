@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -102,7 +102,7 @@ func check_lines(lines: Array) -> void:
 			var good := false
 			match a[0]:
 				"flag": good = a.size() == 2
-				"sessions", "xp": good = int(a[1]) > 0
+				"sessions", "xp", "coins": good = int(a[1]) > 0
 				"learn": good = db.techs.has(a[1])
 				"stat": good = db.people.has(a[1]) and a[2] in db.STATS and int(a[3]) > 0
 				"bond": good = db.people.has(a[1]) and int(a[2]) > 0
@@ -118,7 +118,7 @@ func check_lines(lines: Array) -> void:
 func t_text() -> bool:
 	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -406,6 +406,62 @@ func drill_bot(g: Control) -> void:
 		await touch(c, false)
 
 
+func t_shop() -> bool:
+	for i: String in db.items:
+		var it: Dictionary = db.items[i]
+		check(db.SLOTS.has(it["slot"]) and int(it["price"]) > 0 and int(it["ch"]) >= 1 and int(it["ch"]) <= db.chapters.size(), "oggetto " + i)
+		check(it["bonus"].keys().all(func(s: String) -> bool: return s in db.STATS), "bonus di " + i)
+	game.new_game()
+	game.chapter = 5
+	game.coins = 1000
+	var base: int = game.stats("leo")["tir"]
+	check(game.buy("cannone") and game.coins == 700 and game.wear("leo", "cannone"), "compra e indossa")
+	check(game.stats("leo")["tir"] == base + 4 and game.bag.is_empty(), "il bonus vale")
+	check(game.buy("vulcano") and not game.buy("vulcano") and game.coins == 20, "senza monete non si compra")
+	check(game.wear("leo", "vulcano") and game.stats("leo")["tir"] == base + 7 and game.bag == {"cannone": 1}, "il vecchio torna nella borsa")
+	check(not game.wear("leo", "vulcano") and not game.can_wear("leo", "polpo") and game.can_wear("dario", "polpo"), "guanti solo ai portieri")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.worn("leo", "scarpe") == "vulcano" and game.bag == {"cannone": 1} and game.coins == 20, "salvataggio con oggetti")
+	check(load("res://scripts/match_setup.gd").ours()["players"].filter(func(p: Dictionary) -> bool: return p["id"] == "leo")[0]["stats"]["tir"] == base + 7, "vale in partita")
+	check(game.sell("cannone") and game.coins == 170 and not game.sell("cannone"), "vendita a meta' prezzo")
+	d.erase("coins")
+	d.erase("gear")
+	d.erase("bag")
+	d["wins"] = 4
+	check(game.from_dict(d) and game.coins == 1000 and game.gear.is_empty(), "arretrati ai salvataggi vecchi")
+	# con i tocchi: dal menu al negozio, compra per Nico, poi lo toglie dalla scheda squadra
+	game.new_game()
+	game.chapter = 2
+	game.coins = 500
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await create_timer(0.6).timeout
+	main.menu()
+	await create_timer(0.8).timeout
+	check(await press(main._screen, "Negozio (500)"), "apre il negozio")
+	await create_timer(0.8).timeout
+	check(is_a(main._screen, "ShopScreen") and await press(main._screen, "Scarpini Cannone"), "sceglie gli scarpini")
+	main._screen._who = "nico"
+	main._screen._refresh()
+	await process_frame
+	check(await press(main._screen, "COMPRA E INDOSSA") and game.worn("nico", "scarpe") == "cannone" and game.coins == 200, "comprato per Nico")
+	await process_frame
+	check(await press(main._screen, "Indietro"), "torna al menu")
+	await create_timer(0.8).timeout
+	check(await press(main._screen, "Squadra"), "apre la squadra")
+	await create_timer(0.8).timeout
+	main._screen._sel = "nico"
+	check(await press(main._screen, "Equipaggia"), "scheda equipaggiamento")
+	await process_frame
+	await process_frame
+	check(await press(main._screen, "Togli") and game.worn("nico", "scarpe") == "" and game.bag.has("cannone"), "toglie gli scarpini")
+	main.queue_free()
+	game.new_game()
+	await process_frame
+	return true
+
+
 func new_sim(team: String, seed_: int, human: Array) -> Object:
 	var setup: GDScript = load("res://scripts/match_setup.gd")
 	var m: Object = load("res://scripts/match_sim.gd").new()
@@ -479,7 +535,7 @@ func t_layout() -> bool:
 	game.stage = "match"
 	game.sessions = 2
 	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360), Vector2i(640, 480)]:
-		for n in ["title", "hub", "squad", "training", "map"]:
+		for n in ["title", "hub", "squad", "training", "shop", "map"]:
 			var vp := SubViewport.new()
 			vp.size = sz
 			root.add_child(vp)

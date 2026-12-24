@@ -1,10 +1,11 @@
 class_name SquadScreen
 extends Control
-## Schede dei giocatori e modulo.
+## Schede dei giocatori, equipaggiamento e modulo.
 
 var _sel := "leo"
 var _tab := 0
 var _swap := ""
+var _slot := "scarpe"
 var _body: Control
 
 
@@ -19,6 +20,7 @@ func _ready() -> void:
 	v.add_child(top)
 	top.add_child(UI.button("Indietro", back, Vector2(100, 38), Color("5a648c")))
 	top.add_child(UI.button("Giocatori", _set_tab.bind(0), Vector2(120, 38), Color("3f6fc0")))
+	top.add_child(UI.button("Equipaggia", _set_tab.bind(2), Vector2(120, 38), Color("3f6fc0")))
 	top.add_child(UI.button("Modulo", _set_tab.bind(1), Vector2(120, 38), Color("3f6fc0")))
 	_body = Control.new()
 	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -35,7 +37,7 @@ func _set_tab(t: int) -> void:
 func _refresh() -> void:
 	for c in _body.get_children():
 		c.queue_free()
-	if _tab == 0:
+	if _tab != 1:
 		_players()
 	else:
 		_formation()
@@ -69,6 +71,9 @@ func _detail(h: Control) -> void:
 		o.queue_free()
 		for b: Button in h.get_child(0).get_child(0).get_children():
 			UI.tint(b, UI.ORANGE if b.get_meta("id") == _sel else Color("3a4a8a"))
+	if _tab == 2:
+		_gear(h)
+		return
 	var p: Dictionary = DB.people[_sel]
 	var r: Dictionary = Game.roster[_sel]
 	var st := Game.stats(_sel)
@@ -117,6 +122,69 @@ func _detail(h: Control) -> void:
 		var w: Dictionary = DB.techs[t]["who"]
 		if w.has(_sel) and not t in r["techs"]:
 			c.add_child(UI.label("??? (Livello %d)" % w[_sel] if int(w[_sel]) > 0 else "??? (Storia)", 17, UI.GREY))
+
+
+## Tre posti per giocatore e, sotto, gli oggetti liberi adatti al posto scelto.
+func _gear(h: Control) -> void:
+	var pc := PanelContainer.new()
+	pc.name = "Detail"
+	pc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(pc)
+	var v := UI.vbox(6)
+	pc.add_child(v)
+	var top := UI.hbox(8)
+	v.add_child(top)
+	top.add_child(UI.pic(DB.portrait(_sel, "normal"), Vector2(60, 60)))
+	for s: String in DB.SLOTS:
+		var on := Game.worn(_sel, s)
+		var b := UI.button("", func() -> void:
+			_slot = s
+			_detail(h), Vector2(100, 62), UI.ORANGE if s == _slot else Color("3a4a8a"))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var c := UI.vbox(0)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		c.alignment = BoxContainer.ALIGNMENT_CENTER
+		b.add_child(UI.full(c))
+		if on != "":
+			c.add_child(ItemIcon.make(on, 34))
+		var l := UI.label(DB.SLOTS[s] if on != "" else DB.SLOTS[s] + "\nvuoto", 16, Color.WHITE, 4)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		c.add_child(l)
+		top.add_child(b)
+	var now := Game.worn(_sel, _slot)
+	var line := UI.hbox(8)
+	v.add_child(line)
+	var nl := UI.label("%s\n%s" % [DB.items[now]["name"], Game.bonus_text(now)] if now != "" else "%s non indossa niente qui." % DB.people[_sel]["short"], 18, UI.GOLD)
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line.add_child(nl)
+	if now != "":
+		line.add_child(UI.button("Togli", func() -> void:
+			Game.unwear(_sel, _slot)
+			_detail(h), Vector2(84, 36), Color("5a648c")))
+	var sc := UI.scroll()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var list := UI.vbox(5)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(list)
+	var free: Array = Game.bag.keys().filter(func(i: String) -> bool: return DB.items[i]["slot"] == _slot and Game.can_wear(_sel, i))
+	if free.is_empty():
+		list.add_child(UI.label("Nessun oggetto libero.\nGino ne vende in paese e sull'isola." if Game.chapter > 0 else "Il negozio di Gino apre dopo la prima partita.", 18))
+	for i: String in free:
+		var b := UI.button("", func() -> void:
+			Game.wear(_sel, i)
+			Snd.play("good")
+			_detail(h), Vector2(200, 46), Color("35a86a"))
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		var c := UI.hbox(8)
+		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		b.add_child(UI.full(c))
+		c.offset_left = 6
+		c.add_child(ItemIcon.make(i, 36))
+		var l := UI.label("%s (%d)\n%s" % [DB.items[i]["name"], Game.bag[i], ShopScreen.change_text(_sel, i).get_slice(": ", 1)], 15, Color.WHITE, 4)
+		l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		c.add_child(l)
+		list.add_child(b)
 
 
 func _formation() -> void:

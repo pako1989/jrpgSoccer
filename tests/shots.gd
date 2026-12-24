@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -231,6 +231,36 @@ func s_training(m: Control) -> void:
 	s._result(5)
 	await secs(0.2)
 	await snap("training_result")
+
+
+func s_shop(m: Control) -> void:
+	game.new_game()
+	game.chapter = 6
+	game.coins = 1450
+	for i in ["fango", "conchiglia", "ferro", "cannone", "pantera"]:
+		game.bag[i] = 1
+	game.wear("leo", "cannone")
+	game.wear("mira", "pantera")
+	m._from_menu = true
+	var s := await go(m, cls("shop_screen").new())
+	s._item = "vulcano"
+	s._refresh()
+	await snap("shop")
+	s._open("difesa")
+	await snap("shop_difesa")
+	s._open("vendi")
+	await snap("shop_vendi")
+	s = await go(m, cls("squad_screen").new())
+	s._set_tab(2)
+	await snap("gear")
+	await go(m, cls("hub_screen").new())
+	await snap("shop_hub")
+	game.away()
+	game.place("isola", 490, 690)
+	await go(m, cls("map_screen").new())
+	await secs(0.5)
+	await snap("shop_isola")
+	game.new_game()
 
 
 func mk(m: Control, team := "falco", tut := false) -> Control:

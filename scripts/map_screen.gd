@@ -452,6 +452,7 @@ func act() -> void:
 		match _near.get("open", ""):
 			"training": get_parent().show_screen(TrainingScreen.new())
 			"squad": get_parent().show_screen(SquadScreen.new())
+			"shop": get_parent().show_screen(ShopScreen.new())
 			_: talk(_near["lines"])
 		return
 	var w: Walker = _near
@@ -536,6 +537,7 @@ func _diary() -> void:
 		x.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.add_child(x)
 	row.call(_goal.text, UI.CREAM)
+	row.call("Monete: %d" % Game.coins, UI.GOLD)
 	row.call("Figurine: %d di %d" % [Game.num("figurine"), DB.world["figurine"].size()], Color("7ac0ff"))
 	for q: Dictionary in DB.world["quests"]:
 		if Game.cond(q["done"]):

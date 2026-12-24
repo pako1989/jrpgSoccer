@@ -8,6 +8,7 @@ var _title := ""
 var _sub := ""
 var _won := false
 var _friendly := false
+var _coins := 0
 var _stats: Array = []       # noi e loro: tiri, falli, angoli, fuorigioco
 
 
@@ -19,6 +20,8 @@ func setup(sim: MatchSim, level: int, friendly: bool) -> void:
 	_sub = "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]]
 	if not sim.pens.is_empty():
 		_sub += "  (%d - %d rig.)" % [sim.pens["s"][0], sim.pens["s"][1]]
+	_coins = Game.match_coins(level, _won, friendly, sim.score[0])
+	Game.coins += _coins
 	var base := Game.match_xp(level, _won, friendly)
 	for p: MatchSim.Player in sim.played(0):
 		var xp := base + p.goals * 25 + p.duels * 5 + p.saves * 10
@@ -90,9 +93,9 @@ func _ready() -> void:
 			hb.add_child(UI.label(DB.techs[t]["name"] + "!", 20, UI.GREEN))
 	var foot := UI.hbox(12)
 	v.add_child(foot)
-	var note := "Hai guadagnato %s." % ("3 allenamenti" if _won and not _friendly else "un allenamento")
+	var note := "Hai guadagnato %d monete e %s." % [_coins, "3 allenamenti" if _won and not _friendly else "un allenamento"]
 	if not _won and not _friendly:
-		note += " Allenati e riprova: la rivincita ti aspetta."
+		note += " Allenati, passa da Gino e riprova!"
 	var nl := UI.label(note, 20, Color.WHITE, 5)
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(nl)
