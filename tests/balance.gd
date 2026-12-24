@@ -3,8 +3,10 @@ extends SceneTree
 ## godot --headless --path . --script res://tests/balance.gd -- [squadra...] [n=24] [caso=0.25]
 ## Il giocatore medio segue le percentuali mostrate, tranne una quota di scelte a caso.
 
+const ALL := ["tiro_cometa", "cometa_gemella", "supernova"]
 const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7, 7, ["tiro_cometa", "cometa_gemella"]],
-	["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]]]
+	["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]],
+	["tori", 16, 16, ALL], ["lupi", 19, 19, ALL], ["draghi", 21, 22, ALL], ["giaguari", 24, 25, ALL], ["eclissi", 25, 27, ALL + ["cometa_due_mari"]]]
 var luck := RandomNumberGenerator.new()
 var sloppy := 0.25            # quota di scelte a caso
 
@@ -29,6 +31,7 @@ func _initialize() -> void:
 		if not only.is_empty() and not row[0] in only:
 			continue
 		game.new_game()
+		game.flags["riccardo"] = 1
 		game.chapter = r
 		for id: String in game.roster:
 			game.roster[id]["lv"] = row[2]

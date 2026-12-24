@@ -172,6 +172,22 @@ def m_story():
          'G5:3 F#5:1 E5:2 B4:2 C5:4 E5:4 A5:2 G5:2 F5:2 C5:2 D5:4 B4:2 G4:2', '................', .5, arp=False, bass='4')
 
 
+def m_town():
+    song('mus_town', 104, 'G Em C D G Em Am D C D Bm Em Am D G G'.split(),
+         'D5:2 B4:1 D5:1 G5:3 F#5:1 E5:2 G5:2 B4:4 E5:2 D5:1 C5:1 G4:2 C5:2 D5:3 E5:1 F#5:2 A5:2 '
+         'B5:3 A5:1 G5:2 D5:2 E5:2 F#5:1 G5:1 B5:4 A5:2 G5:1 E5:1 C5:2 E5:2 D5:6 -:2 '
+         'E5:2 G5:2 C6:3 B5:1 A5:2 F#5:2 D5:4 F#5:2 A5:2 B5:3 A5:1 G5:2 E5:2 B4:4 '
+         'C5:2 E5:2 A5:2 G5:2 F#5:3 E5:1 D5:2 C5:2 B4:2 D5:2 G5:4 -:8', 'k...s.h.k.k.s...', .5, bass='4')
+
+
+def m_island():
+    song('mus_island', 118, 'A D E A F#m D E E A D C#m F#m Bm E A A'.split(),
+         'E5:1 -:1 E5:1 C#5:1 E5:2 A5:2 F#5:1 -:1 F#5:1 D5:1 F#5:2 A5:2 G#5:2 F#5:1 E5:1 B4:2 E5:2 C#5:6 -:2 '
+         'A5:1 -:1 A5:1 F#5:1 C#5:2 F#5:2 A5:2 F#5:2 D5:4 E5:1 F#5:1 G#5:1 A5:1 B5:4 G#5:2 B5:2 E5:4 '
+         'C#6:3 B5:1 A5:2 E5:2 F#5:2 A5:2 D6:4 C#6:2 G#5:2 E5:2 G#5:2 A5:3 G#5:1 F#5:4 '
+         'D5:2 F#5:2 B5:2 A5:2 G#5:3 F#5:1 E5:2 D5:2 C#5:2 E5:2 A5:4 -:8', 'k..kh.s.k.k.s.hh', .25, bass='8')
+
+
 def m_sad():
     song('mus_sad', 70, 'Am F C G Dm Am Bb E7'.split(),
          'E5:4 C5:2 B4:2 A4:4 C5:4 G4:4 E5:3 D5:1 D5:8 F5:4 E5:2 D5:2 C5:4 E5:4 D5:4 F5:4 E5:6 -:2', '................', .5, arp=False, bass='1')
@@ -242,6 +258,7 @@ def sfx():
 
 
 if __name__ == '__main__':
+    todo = (m_match, m_boss, m_title, m_hub, m_story, m_town, m_island, m_sad, m_win, sfx)
     with ThreadPoolExecutor(4) as ex:
-        for f in [ex.submit(g) for g in (m_match, m_boss, m_title, m_hub, m_story, m_sad, m_win, sfx)]:
+        for f in [ex.submit(g) for g in todo if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
             f.result()

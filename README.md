@@ -2,11 +2,13 @@
 
 JRPG di calcio in stile anime, fatto con Godot 4.8 per Android. Personaggi, storia, grafica e musica sono originali.
 
-Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nella Coppa dei Due Mari: cinque capitoli, cinque avversari.
+Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nella Coppa dei Due Mari, poi al Torneo delle Stelle: dieci capitoli, dieci avversari e una mappa da esplorare.
 
 ## Come si gioca
 
-- **Corsa:** trascina il dito a sinistra per guidare chi ha il pallone (o il difensore). Senza tocchi si muove da solo.
+- **Mappa:** trascina il dito a sinistra per camminare e tocca a destra per parlare, leggere o prendere. La freccia gialla indica la prossima tappa della storia. Il Diario elenca obiettivo, incarichi e figurine.
+- **Scelte:** alcune risposte danno bonus o intesa con un compagno, e qualcuna cambia le scene successive.
+- **Corsa in partita:** trascina il dito a sinistra per guidare chi ha il pallone (o il difensore). Senza tocchi si muove da solo.
 - **COMANDI:** ferma l'azione per passare o tirare.
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
 - **Grinta (G):** serve per le tecniche speciali. Anche i portieri si stancano a forza di parare.
@@ -17,16 +19,20 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 
 ## Aprire il progetto
 
-Apri `project.godot` con Godot 4.8 e premi F5. Sul PC il mouse fa da dito e le frecce muovono il giocatore.
+Apri `project.godot` con Godot 4.8 e premi F5. Sul PC il mouse fa da dito e le frecce muovono il giocatore; sulla mappa Invio vale come il pulsante d'azione.
 
 ## Struttura
 
 | Cartella | Contenuto |
 |---|---|
 | `data/` | squadre, tecniche e storia in JSON, modificabili senza toccare il codice |
+| `data/story.json` | capitoli: `steps` (tappe sulla mappa), `pre`, intervallo, `outro` |
+| `data/world.json` | persone, dialoghi, oggetti e incarichi della mappa, con le condizioni di `Game.cond()` |
+| `data/map.json` | geometria delle zone, generata da `tools/gen_map.py`: non modificarla a mano |
+| `scripts/map_screen.gd`, `scripts/story_screen.gd` | mappa e dialoghi con scelte ed effetti |
 | `scripts/match_sim.gd` | regole della partita, senza grafica |
 | `scripts/match_view.gd`, `scripts/cutscene.gd` | schermata della partita e scene d'azione |
-| `tools/` | generatori Python di sprite, sfondi e musica (servono Pillow, NumPy e ffmpeg) |
+| `tools/` | generatori Python di sprite, mappa, sfondi e musica (servono Pillow, NumPy e ffmpeg) |
 | `tests/` | test automatici, bilanciamento, cattura delle schermate |
 
 Se cambi l'aspetto di un personaggio in `data/teams.json`, rilancia `tools/gen_portraits.py`, `tools/gen_field.py` e `tools/gen_action.py`.
@@ -36,6 +42,7 @@ Se cambi l'aspetto di un personaggio in `data/teams.json`, rilancia `tools/gen_p
 ```bash
 godot --headless --path . --import
 godot --headless --path . --script res://tests/run_tests.gd
+godot --headless --path . --script res://tests/run_tests.gd -- map reach   # solo alcuni
 godot --headless --path . --script res://tests/balance.gd -- falco n=24 caso=0.25
 tools/export_apk.sh percorso/della/chiave.keystore
 ```
