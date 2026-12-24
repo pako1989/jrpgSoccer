@@ -75,6 +75,8 @@ var possession: Array = [0.0, 0.0]
 var pens: Dictionary = {}
 var stats := {"fouls": [0, 0], "corners": [0, 0], "offsides": [0, 0]}
 
+var feats := {"tech": 0, "duo": 0, "air": 0, "early": 0, "glove": 0}      # imprese della squadra 0, per gli obiettivi
+
 var bench: Array = [[], []]       # riserve che possono ancora entrare
 var off: Array = [[], []]         # giocatori usciti
 var hint_truth := 0.78            # quanto spesso l'indizio e' vero
@@ -515,6 +517,8 @@ func pay(p: Player, o: Dictionary) -> float:
 	var mate: Player = o.get("mate")
 	if mate:
 		mate.gp = maxf(0.0, mate.gp - DUO_COST)
+		if p.team == 0:
+			feats["duo"] += 1
 	return 0.75 if tired else 1.0
 
 
@@ -1082,6 +1086,7 @@ func _finish_shot(ko: Dictionary) -> void:
 	var p: Player = _shot["p"]
 	var pw: float = _shot["pw"]
 	var o: Dictionary = _shot["o"]
+	var air: bool = _shot["aerial"]
 	_shot = {}
 	var gk := keeper(1 - p.team)
 	var v := _save_value(gk, ko["mult"])
@@ -1091,11 +1096,17 @@ func _finish_shot(ko: Dictionary) -> void:
 	var res := "goal"
 	if saved:
 		gk.saves += 1
+		if gk.team == 0 and ko["tech"] != "":
+			feats["glove"] += 1
 		res = "punch" if ko.get("punch", false) else "catch"
 	_emit("save", {"p": p, "o": o, "gk": gk, "ko": ko, "result": res})
 	if res == "goal":
 		score[p.team] += 1
 		p.goals += 1
+		if p.team == 0:
+			feats["tech"] += int(o["tech"] != "")
+			feats["air"] += int(air)
+			feats["early"] += int(half == 1)
 		_emit("goal", {"p": p, "team": p.team, "minute": int(clock) + 1})
 		_kickoff(1 - p.team)
 	elif res == "catch":
@@ -1194,6 +1205,8 @@ func _pen_resolve(dir: int) -> void:
 		if ok:
 			score[t] += 1
 			p.goals += 1
+			if t == 0:
+				feats["early"] += int(half == 1)
 			_emit("goal", {"p": p, "team": t, "minute": int(clock) + 1})
 			_kickoff(1 - t)
 			return

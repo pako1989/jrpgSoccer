@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -492,6 +492,44 @@ func t_styles() -> bool:
 		m._note_move("pass")
 		m._note_move("shot")
 	check(m.expected() == "", "chi cambia mossa torna imprevedibile")
+	game.new_game()
+	return true
+
+
+func t_goals() -> bool:
+	var cls: GDScript = load("res://scripts/match_goals.gd")
+	game.new_game()
+	check(cls.pick("molo", false).is_empty(), "nessun obiettivo nella prima partita")
+	game.chapter = 3
+	var seen := {}
+	for i in 60:
+		game.wins = i
+		var gs: Array = cls.pick("volpi", false)
+		check(gs.size() == 3 and gs == cls.pick("volpi", false), "tre obiettivi stabili")
+		check(gs[0]["k"] != gs[1]["k"] and gs[1]["k"] != gs[2]["k"], "obiettivi diversi")
+		for g: Dictionary in gs:
+			seen[g["k"]] = g
+	check(not seen.has("duo") or game.chapter > 0, "coppie")
+	for k: String in cls.COINS:
+		seen[k] = seen.get(k, {"k": k, "coins": 10, "who": "nico"})
+	var m := new_sim("volpi", 4, [true, false])
+	check(seen.values().all(func(g: Dictionary) -> bool: return not cls.met(g, m) and not cls.lost(g, m)), "all'inizio niente e' deciso")
+	m.half = 1
+	m._shot = {"p": m.by_id(0, "nico"), "pw": 9999.0, "o": {"tech": "fulmine_dorato"}, "aerial": true}
+	m._finish_shot({"mult": 1.0, "cost": 0, "tech": ""})
+	seen["who"]["who"] = "nico"
+	for k in ["who", "tech", "air", "early"]:
+		check(cls.met(seen[k], m), "raggiunto " + k)
+	m.score = [3, 0]
+	m.phase = 3
+	for k in ["clean", "three", "fair", "margin"]:
+		check(cls.met(seen[k], m), "raggiunto a fine partita " + k)
+	check(cls.lost(seen["glove"], m) and not cls.met(seen["glove"], m), "mancato")
+	var r: Control = load("res://scripts/result_screen.gd").new()
+	var c: int = game.coins
+	r.setup(m, 9, false, [seen["clean"], seen["glove"]])
+	check(game.coins == c + game.match_coins(9, true, false, 3) + seen["clean"]["coins"], "premio pagato una volta")
+	r.free()
 	game.new_game()
 	return true
 

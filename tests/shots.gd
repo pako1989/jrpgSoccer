@@ -288,6 +288,14 @@ func s_scout(m: Control) -> void:
 	m.play_match("draghi", 21, false)
 	await secs(4.5)
 	await snap("scout_tip")
+	for c in m._screen.get_children():
+		if c is Button:
+			c.pressed.emit()
+	await secs(0.6)
+	await snap("scout_goals")
+	m._screen._busy = false
+	m._screen._on_pause()
+	await snap("scout_pause")
 	m._screen._quit = true
 	var x := await scene(m, "falco")
 	var s: Object = x[1]
@@ -423,7 +431,9 @@ func s_result(m: Control) -> void:
 	x[1].score = [3, 1]
 	x[1].by_id(0, "leo").goals = 2
 	var r: Control = cls("result_screen").new()
-	r.setup(x[1], 5, false)
+	x[1].phase = 3
+	x[1].feats["tech"] = 2
+	r.setup(x[1], 5, false, [{"k": "tech", "coins": 80}, {"k": "who", "who": "nico", "coins": 100}, {"k": "margin", "coins": 90}])
 	await go(m, r)
 	await snap("result")
 

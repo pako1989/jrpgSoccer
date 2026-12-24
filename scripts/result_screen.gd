@@ -9,10 +9,11 @@ var _sub := ""
 var _won := false
 var _friendly := false
 var _coins := 0
+var _goals: Array = []       # righe degli obiettivi
 var _stats: Array = []       # noi e loro: tiri, falli, angoli, fuorigioco
 
 
-func setup(sim: MatchSim, level: int, friendly: bool) -> void:
+func setup(sim: MatchSim, level: int, friendly: bool, goals: Array = []) -> void:
 	_won = sim.winner() == 0
 	_friendly = friendly
 	_stats = [sim.shots, sim.stats["fouls"], sim.stats["corners"], sim.stats["offsides"]]
@@ -21,6 +22,10 @@ func setup(sim: MatchSim, level: int, friendly: bool) -> void:
 	if not sim.pens.is_empty():
 		_sub += "  (%d - %d rig.)" % [sim.pens["s"][0], sim.pens["s"][1]]
 	_coins = Game.match_coins(level, _won, friendly, sim.score[0])
+	for g: Dictionary in goals:
+		_goals.append(MatchGoals.row(g, sim))
+		if MatchGoals.met(g, sim):
+			_coins += g["coins"]
 	Game.coins += _coins
 	var base := Game.match_xp(level, _won, friendly)
 	for p: MatchSim.Player in sim.played(0):
@@ -73,6 +78,15 @@ func _ready() -> void:
 	var g := UI.vbox(3)
 	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(g)
+	if not _goals.is_empty():
+		var gb := PanelContainer.new()
+		gb.add_theme_stylebox_override("panel", UI.box(Color("16224fe0"), UI.GOLD, 1, 3, 8))
+		gb.mouse_filter = Control.MOUSE_FILTER_PASS
+		g.add_child(gb)
+		var gv := UI.vbox(0)
+		gb.add_child(gv)
+		for l: Label in _goals:
+			gv.add_child(l)
 	_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["techs"].size() * 100 + a["v"] > b["techs"].size() * 100 + b["v"])
 	for r: Dictionary in _rows:
 		var p: MatchSim.Player = r["p"]
