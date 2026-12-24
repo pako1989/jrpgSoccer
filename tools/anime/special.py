@@ -17,7 +17,7 @@ T={
 "tiro_cometa":("leo",KICK+", burning ball, orange fire trail, comet, night sky, stadium"),
 "supernova":("leo",KICK+", glowing golden ball, supernova explosion, light rays, galaxy, starry sky"),
 "fulmine_dorato":("nico",KICK+", golden lightning, electricity, sparks, dark clouds, stadium"),
-"rovesciata_sole":("nico","shouting, full body, upside-down, bicycle kick, one soccer ball, huge sun, sunset, sun rays, stadium"),
+"rovesciata_sole":("nico","short hair, shouting, full body, upside-down, bicycle kick, leg up, one soccer ball, huge sun, sunset, sun rays, stadium"),
 "passo_fantasma":("mira","light smile, running, dribbling one soccer ball, purple mist, afterimage, moonlight, night, stadium"),
 "danza_luna":("mira","smile, spinning, dancing, one soccer ball, floating hair, full moon, white light particles, night sky"),
 "mani_ferro":("dario","shouting, upper body, reaching towards viewer, catching one soccer ball, both hands, green aura, shockwave"),
