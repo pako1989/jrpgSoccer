@@ -30,6 +30,7 @@ T={
 }
 LUOGHI={ # sfondi senza un disegno di partenza
 "shop":"interior of a small cozy sports shop, wooden shelves, soccer cleats on shelves, soccer balls, hanging colorful plain shirts, wooden counter, large window, seaside town outside, warm afternoon sunlight, wooden floor",
+"centro":"modern soccer training center on green hills, glass building, large windows, green soccer pitches, white goals, trees, blue sky, clouds, bright daylight",
 }
 def neg(k): return "1girl, 1boy, person, mannequin, text, sign, logo, brand logo, watermark, signature, lowres, worst quality, low quality, low score, blurry, bad perspective, pixel art, flat color" if k in LUOGHI else NEG
 def prompt(k):
