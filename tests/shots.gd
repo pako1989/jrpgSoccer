@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -555,3 +555,27 @@ func s_national(m: Control) -> void:
 	x[2].goal({"p": x[1].teams[0][10], "team": 0, "minute": 23}, "DUE MARI 1 - 0 CORALLO")
 	await secs(0.8)
 	await snap("naz_gol")
+
+
+func s_cup(m: Control) -> void:
+	game.new_game()
+	game.chapter = 15
+	game.stars = 2
+	m._from_menu = true
+	await go(m, cls("hub_screen").new())
+	await snap("cup_hub")
+	m._screen._friendly()
+	await secs(0.2)
+	await snap("cup_amichevoli")
+	await go(m, cls("cup_screen").new())
+	await snap("cup_nuova")
+	game.cup = {"star": 3, "round": 1, "teams": ["tigri", "draghi", "auravia"], "perks": ["panini"], "offer": []}
+	await go(m, cls("cup_screen").new())
+	await snap("cup_tabellone")
+	game.cup["offer"] = ["fuoco", "capitano", "scoglio"]
+	await go(m, cls("cup_screen").new())
+	await snap("cup_scelta")
+	await at(m, 15, 0, "scuola", 520, 310)
+	await secs(0.4)
+	await snap("cup_mappa")
+	game.new_game()

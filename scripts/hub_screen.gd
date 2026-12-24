@@ -56,12 +56,14 @@ func _ready() -> void:
 	v.custom_minimum_size.x = 316
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(v)
+	var main := get_parent()
 	if Game.finished():
 		var e := PanelContainer.new()
 		v.add_child(e)
 		var el := UI.label("Campioni del mondo!\nOgni squadra chiede la rivincita.", 22, UI.GOLD)
 		el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		e.add_child(el)
+		v.add_child(UI.button("COPPA DELLA COMETA", func() -> void: main.cup(), Vector2(316, 44)))
 	else:
 		var ch: Dictionary = DB.chapters[Game.chapter]
 		var t: Dictionary = DB.teams[ch["opponent"]]
@@ -90,7 +92,6 @@ func _ready() -> void:
 	g.add_theme_constant_override("h_separation", 7)
 	g.add_theme_constant_override("v_separation", 7)
 	v.add_child(g)
-	var main := get_parent()
 	var tr := UI.button("Allenamento (%d)" % Game.sessions, func() -> void: main.show_screen(TrainingScreen.new()), Vector2(154, 46), Color("35a86a"))
 	tr.disabled = Game.sessions <= 0
 	g.add_child(tr)
@@ -120,8 +121,10 @@ func _friendly() -> void:
 	var v := UI.vbox(7)
 	p.add_child(v)
 	v.add_child(UI.label("Amichevole: dà esperienza e un allenamento" if not Game.national() else "Vinci e chi vedi con il + entra in nazionale", 22, UI.GOLD))
+	if Cup.open():
+		v.add_child(UI.button("Coppa della Cometa%s" % (": in corso" if Cup.active() else ""), func() -> void: get_parent().cup(), Vector2(380, 42)))
 	var sc := UI.scroll()
-	sc.custom_minimum_size = Vector2(392, minf(220, 47 * mini(Game.chapter, 9)))
+	sc.custom_minimum_size = Vector2(392, minf(170 if Cup.open() else 220, 47 * mini(Game.chapter, 9)))
 	v.add_child(sc)
 	var list := UI.vbox(7)
 	sc.add_child(list)

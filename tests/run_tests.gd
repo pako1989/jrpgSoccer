@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "national", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -610,7 +610,8 @@ func t_layout() -> bool:
 	game.stage = "match"
 	game.sessions = 2
 	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360), Vector2i(640, 480)]:
-		for n in ["title", "hub", "squad", "training", "shop", "map"]:
+		for n in ["title", "hub", "squad", "training", "shop", "map", "cup", "cup_board", "cup_offer"]:
+			game.cup = {} if n in ["cup", "hub"] else {"star": 2, "round": 1, "teams": ["volpi", "molo", "tigri"], "perks": ["oro"], "offer": ["fuoco", "capitano", "panini"] if n == "cup_offer" else []}
 			var vp := SubViewport.new()
 			vp.size = sz
 			root.add_child(vp)
@@ -618,7 +619,7 @@ func t_layout() -> bool:
 			holder.theme = load("res://scripts/ui.gd").theme()
 			holder.size = sz
 			vp.add_child(holder)
-			var s: Control = load("res://scripts/%s_screen.gd" % n).new()
+			var s: Control = load("res://scripts/%s_screen.gd" % n.split("_")[0]).new()
 			holder.add_child(s)
 			s.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			await process_frame
@@ -1014,5 +1015,95 @@ func t_national() -> bool:
 	await process_frame
 	check(sp._box.get_combined_minimum_size().y <= 348, "cambi dentro lo schermo %d" % sp._box.get_combined_minimum_size().y)
 	sp.queue_free()
+	game.new_game()
+	return true
+
+
+## Coppa della Cometa: tabellone, aiuti, premi, salvataggio e schermate.
+func t_cup() -> bool:
+	var cup: GDScript = load("res://scripts/cup.gd")
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	game.new_game()
+	game.chapter = 4
+	check(not cup.open(), "coppa chiusa all'inizio")
+	game.chapter = 5
+	check(cup.open() and cup.pool().size() == 5, "coppa aperta con cinque squadre")
+	game.chapter = 15
+	check(cup.pool().size() == 14, "quattordici squadre diverse %d" % cup.pool().size())
+	var rng := RandomNumberGenerator.new()
+	for i in 40:
+		rng.seed = i
+		cup.start(1 + i % 5, rng)
+		var ts: Array = game.cup["teams"]
+		check(ts[0] != ts[1] and ts[1] != ts[2] and ts[0] != ts[2], "tre squadre diverse")
+		check(cup.level(0) < cup.level(2), "la finale e' piu' dura")
+	for team: String in cup.pool():
+		var s := 0.0
+		for p: Dictionary in setup.enemy(team, 20, cup.even(team))["players"]:
+			for k: String in p["stats"]:
+				s += p["stats"][k] if k != "gri" else 0
+		s /= db.styles[team]["k"] * cup.power("eclissi")
+		check(absf(s / 2.38 - 1.0) < 0.05, "forza pareggiata %s %.2f" % [team, s])
+	# aiuti
+	cup.start(2, rng)
+	var plain: Dictionary = setup.ours()
+	game.cup["perks"] = ["fuoco", "capitano"]
+	var strong: Dictionary = cup.boost(setup.ours())
+	for i in 11:
+		var a: Dictionary = plain["players"][i]["stats"]
+		var b: Dictionary = strong["players"][i]["stats"]
+		var leo: bool = plain["players"][i]["id"] == "leo"
+		check(b["tir"] == roundi(a["tir"] * (1.27 if leo else 1.12)) and b["pas"] == roundi(a["pas"] * (1.15 if leo else 1.0)), "aiuti a " + plain["players"][i]["id"])
+	# una coppa intera, salvata e riletta a ogni passo
+	cup.start(3, rng)
+	game.coins = 0
+	game.sessions = 0
+	for r in 3:
+		check(game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict()))) and int(game.cup["round"]) == r and game.cup["perks"].size() == r, "coppa salvata al turno %d" % r)
+		var res: String = cup.played(true, rng)
+		check(res == ("coppa" if r == 2 else "avanti"), "esito del turno %d" % r)
+		if r < 2:
+			var of: Array = game.cup["offer"]
+			check(of.size() == 3 and not game.cup["perks"].any(func(k: String) -> bool: return k in of), "tre aiuti nuovi")
+			check(game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict()))) and game.cup["offer"].size() == 3, "scelta salvata")
+			cup.take("oro" if "oro" in of else of[0])
+	check(game.stars == 3 and game.sessions == 2 and game.coins in [1000, 2000] and not cup.active(), "premio %d" % game.coins)
+	cup.start(4, rng)
+	check(cup.played(false, rng) == "fuori" and not cup.active() and game.stars == 3, "eliminati")
+	for junk: Variant in [null, 3, {}, {"star": 1, "round": 0, "teams": ["x", "y", "z"], "perks": [], "offer": []}, {"star": 1, "round": 3, "teams": ["molo", "lago", "tori"], "perks": [], "offer": []}]:
+		check(not cup.valid(junk), "coppa rovinata %s" % [junk])
+	# si gioca davvero: dal tabellone alla partita, al risultato, alla scelta
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await create_timer(0.8, true, false, true).timeout
+	cup.start(1, rng)
+	main.cup()
+	var t0 := Time.get_ticks_msec()
+	var fixed := {}
+	var turns := 0
+	while cup.active() and Time.get_ticks_msec() - t0 < 100000:
+		Engine.time_scale = 60.0
+		await process_frame
+		if main._busy or not is_instance_valid(main._screen):
+			continue
+		var s: Control = main._screen
+		match s.get_script().get_global_name():
+			"CupScreen":
+				if not game.cup["offer"].is_empty():
+					cup.take(game.cup["offer"][0])
+				turns += 1
+				main.play_cup()
+			"ResultScreen": s.back()
+			"MatchView":
+				s.autoplay = true
+				if not fixed.has(s.get_instance_id()):
+					fixed[s.get_instance_id()] = true
+					s.sim.half_seconds = 14.0
+				if s.sim.half == 2 and s.sim.score[0] <= s.sim.score[1]:
+					s.sim.score[0] = s.sim.score[1] + 1
+	Engine.time_scale = 1.0
+	check(turns == 3 and game.stars == 3, "coppa giocata dal vivo in %d partite" % turns)
+	main.queue_free()
+	await process_frame
 	game.new_game()
 	return true

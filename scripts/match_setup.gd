@@ -19,10 +19,10 @@ static func difficulty() -> Dictionary:
 	return DIFF[clampi(int(Game.options["difficulty"]), 0, 2)]
 
 
-static func enemy(team: String, level: int) -> Dictionary:
+static func enemy(team: String, level: int, boost := 1.0) -> Dictionary:
 	var t: Dictionary = DB.teams[team]
 	var style: Dictionary = DB.styles.get(team, {})
-	var k: float = difficulty()["stats"] * style.get("k", 1.0)
+	var k: float = difficulty()["stats"] * style.get("k", 1.0) * boost
 	var ps: Array = []
 	for p: Dictionary in t["players"]:
 		var st := DB.stats_at(p["id"], level)
