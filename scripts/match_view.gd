@@ -30,6 +30,8 @@ var _radar: Control
 var _name: Label
 var _gp: ProgressBar
 var _cmd: Button
+var _go: Button              # SLANCIO!
+var _flowbar: Control
 var _pause: Button
 var _cut: Cutscene
 var _panel: Control
@@ -217,6 +219,16 @@ func _build_hud() -> void:
 	_cmd.add_theme_font_size_override("font_size", 26)
 	_cmd.size = Vector2(118, 58)
 	_hud.add_child(_cmd)
+	_go = UI.button("SLANCIO!", _on_surge, Vector2(118, 48), Color("c89a10"))
+	_go.add_theme_font_size_override("font_size", 24)
+	_go.size = Vector2(118, 48)
+	_go.pivot_offset = _go.size / 2
+	_go.hide()
+	_hud.add_child(_go)
+	_flowbar = Control.new()
+	_flowbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_flowbar.draw.connect(_draw_flow)
+	_hud.add_child(_flowbar)
 	_pause = UI.button("II", _on_pause, Vector2(40, 34), Color("5a648c"))
 	_pause.size = Vector2(40, 34)
 	_hud.add_child(_pause)
@@ -231,6 +243,9 @@ func _layout() -> void:
 	var top: Control = _hud.get_node("Top")
 	top.reset_size()
 	top.position = Vector2((size.x - top.get_combined_minimum_size().x) / 2, 6)
+	_flowbar.position = top.position + Vector2(0, top.size.y + 3)
+	_flowbar.size = Vector2(top.size.x, 6)
+	_go.position = Vector2(size.x - 130 - sf.y, size.y - 128)
 	_radar.position = Vector2((size.x - 128) / 2, size.y - 84)
 	_name.position = Vector2(10 + sf.x, 4)
 	_gp.position = Vector2(10 + sf.x, 28)
@@ -242,6 +257,9 @@ func _draw_marks() -> void:
 	for p: MatchSim.Player in _spr:
 		_marks.draw_set_transform(p.pos + Vector2(0, 2), 0, Vector2(1, 0.45))
 		_marks.draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.28))
+		if sim.surge[p.team] > 0.0:                  # aura dello slancio
+			var a := 0.35 + 0.2 * sin(_t * 10.0 + p.idx)
+			_marks.draw_circle(Vector2.ZERO, 20, Color(UI.GOLD if p.team == 0 else UI.RED, a))
 		if p == _focus():
 			_marks.draw_arc(Vector2.ZERO, 17 + sin(_t * 8) * 1.5, 0, TAU, 20, UI.GOLD, 4)
 		elif p == sim.carrier:
@@ -255,6 +273,27 @@ func _focus() -> MatchSim.Player:
 	if sim.carrier and sim.carrier.team == 0:
 		return sim.carrier
 	return sim.active_def if sim.carrier else null
+
+
+## Le due barre dello slancio, sotto il tabellone: la nostra a sinistra, la loro a destra.
+func _draw_flow() -> void:
+	var w := _flowbar.size.x / 2 - 3
+	for t in 2:
+		var on: bool = sim.surge[t] > 0.0
+		var k: float = sim.surge[t] / MatchSim.SURGE if on else sim.flow[t] / 100.0
+		var x := 0.0 if t == 0 else w + 6
+		_flowbar.draw_rect(Rect2(x, 0, w, 6), Color("101840e0"))
+		var c := UI.GOLD if t == 0 else UI.RED
+		if on or k >= 1.0:
+			c = c.lerp(Color.WHITE, 0.5 + 0.5 * sin(_t * 9.0))
+		_flowbar.draw_rect(Rect2(x + 1 if t == 0 else x + w - 1 - (w - 2) * k, 1, (w - 2) * k, 4), c)
+
+
+func _on_surge() -> void:
+	if _busy or not sim.can_surge(0):
+		return
+	Snd.play("click")
+	sim.start_surge(0)
 
 
 func _draw_radar() -> void:
@@ -447,6 +486,11 @@ func _sync(d: float) -> void:
 		_gp.max_value = fo.gp_max
 		_gp.value = fo.gp
 	_cmd.visible = not _busy and sim.can_command()
+	_go.visible = not _busy and sim.can_surge(0)
+	_go.scale = Vector2.ONE * (1.0 + 0.04 * sin(_t * 7.0))
+	_flowbar.queue_redraw()
+	if autoplay and _go.visible:
+		_on_surge()
 
 
 func _drain() -> void:
@@ -470,6 +514,8 @@ func _drain() -> void:
 			return
 	_cut.end()
 	_check_goals()
+	if sim.can_surge(0):
+		await _tip_once("slancio", "La barra dello slancio è piena! Tocca SLANCIO! quando vuoi: per un po' tutta la squadra corre e gioca meglio, e le tecniche costano metà grinta.")
 	_busy = false
 
 
@@ -525,6 +571,12 @@ func _play(e: Dictionary) -> void:
 			if card > 0:
 				await _tip_once("cartellino", "Cartellini: due gialli fanno un rosso, e chi viene espulso non si può sostituire. Se un tuo giocatore è ammonito, cambialo o evita il Contrasto.")
 			_snap()
+		"surge":
+			var ours: bool = e["team"] == 0
+			Snd.play("levelup")
+			await _face("leo" if ours and sim.by_id(0, "leo") else e["p"].id, "SLANCIO!", "%s: tecniche a metà grinta!" % sim.names[e["team"]])
+			if not ours:
+				await _tip_once("slancio_loro", "Anche gli avversari hanno il loro slancio. Dura poco: difendi la porta e aspetta che passi.")
 		"throwin":
 			Snd.play("whistle")
 			await _cut.banner("Rimessa laterale", sim.names[e["team"]], 0.8)
@@ -589,6 +641,17 @@ func _scene(art: String, text: String, sub: String, t := 1.4, card := 0) -> void
 	up.tween_property(sign, "position:y", size.y * 0.12, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	await _cut.banner(text, sub, t)
 	_cut._text.position.y = 0.0
+	pic.queue_free()
+
+
+## Annuncio con il volto di un giocatore.
+func _face(id: String, text: String, sub: String) -> void:
+	var pic := UI.pic(DB.portrait(id, "determined"), Vector2(size.y * 0.62, size.y * 0.62))
+	_cut.add_child(pic)
+	_cut.move_child(pic, _cut._text.get_index())
+	pic.position = Vector2(-pic.size.x, size.y * 0.38)
+	pic.create_tween().tween_property(pic, "position:x", size.x * 0.01, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	await _cut.banner(text, sub, 1.2)
 	pic.queue_free()
 
 

@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -591,6 +591,38 @@ func new_sim(team: String, seed_: int, human: Array) -> Object:
 	return m
 
 
+## Slancio: si riempie, si usa quando si vuole, dura poco e dimezza il costo delle tecniche.
+func t_surge() -> bool:
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	leo.techs = ["tiro_cometa"]
+	m.start_surge(0)
+	check(m.surge[0] == 0.0, "a barra vuota non parte")
+	var cost: int = m.opt(leo, "shot", "tiro_cometa")["cost"]
+	var v: float = m.val(leo, "tir")
+	for i in 20:
+		m._flow(0, "duel")
+	check(m.flow[0] == 100.0 and m.can_surge(0) and not m.can_surge(1), "barra piena")
+	m.events.clear()
+	m.start_surge(0)
+	check(m.events.size() == 1 and m.events[0]["type"] == "surge", "annuncio")
+	check(m.opt(leo, "shot", "tiro_cometa")["cost"] == ceili(cost / 2.0) and m.val(leo, "tir") > v, "effetti")
+	m._flow(0, "duel")
+	check(m.flow[0] == 0.0, "durante lo slancio la barra non si riempie")
+	m.surge[0] = 0.01
+	m.phase = 0
+	m.tick(0.05)
+	check(m.surge[0] == 0.0 and m.opt(leo, "shot", "tiro_cometa")["cost"] == cost, "finisce")
+	m.flow[1] = 100.0
+	m.phase = 0
+	m._give(m.teams[1][9])
+	m.teams[1][9].pos = Vector2(500, 480)
+	m.tick(0.02)
+	check(m.surge[1] > 0.0, "l'avversario lo usa in attacco")
+	return true
+
+
 func t_sim() -> bool:
 	var rng := RandomNumberGenerator.new()
 	for i in 10:
@@ -895,6 +927,64 @@ func t_reach() -> bool:
 		await process_frame
 	game.new_game()
 	return true
+
+
+## Ogni incarico si finisce anche se lo si riprende a storia conclusa; quelli della nazionale anche subito.
+func t_quests() -> bool:
+	var last: int = db.chapters.size()
+	for q: Dictionary in db.world["quests"]:
+		if q["done"].begins_with("rec_"):       # si fa vincendo amichevoli
+			continue
+		var offers := 0
+		for c in last + 1:
+			for later in 2:
+				game.new_game()
+				for i in c:                       # la storia gia' vissuta, con le prime risposte
+					for st: Dictionary in db.chapters[i]["steps"]:
+						hear(st["lines"])
+				game.chapter = c
+				game.step = 0 if c == last else db.chapters[c]["steps"].size()
+				if not around(q["if"]):
+					continue
+				offers += 1
+				if later:
+					game.chapter = last
+					game.step = 0
+				elif c < game.NATIONAL:               # qualcuno arriva solo nei capitoli dopo
+					continue
+				game.flags["figurine"] = db.world["figurine"].size()
+				check(around(q["done"]), "%s: accettato al capitolo %d, finito al %d" % [q["name"], c + 1, game.chapter + 1])
+		check(offers > 0, "nessuno propone: " + q["name"])
+	game.new_game()
+	return true
+
+
+## Parla con tutti finche' succede qualcosa di nuovo; vero appena la condizione e' soddisfatta.
+func around(goal: String) -> bool:
+	var cls: GDScript = load("res://scripts/map_screen.gd")
+	for turn in 12:
+		if game.cond(goal):
+			return true
+		for p: Dictionary in db.world["people"]:
+			if p["at"].any(func(a: Dictionary) -> bool: return game.cond(a.get("if", ""))) and cls.tells_new(cls.lines_for(p["id"])):
+				hear(cls.lines_for(p["id"]))
+				if game.cond(goal):
+					return true
+		for t: Dictionary in db.world["things"]:
+			if game.cond(t.get("if", "")) and cls.tells_new(t.get("lines", [])):
+				hear(t["lines"])
+	return game.cond(goal)
+
+
+func hear(lines: Array) -> void:
+	for l: Variant in lines:
+		if l is String:
+			if l.begins_with("!"):
+				game.fx_apply([l])
+		elif l.has("opts"):
+			hear(l["opts"][0]["then"])
+		else:
+			hear(l["then"] if game.cond(l["if"]) else l["else"])
 
 
 func flood(m: Control, from: Vector2) -> Dictionary:

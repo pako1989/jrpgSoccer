@@ -6,12 +6,13 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 
 ## Come si gioca
 
-- **Mappa:** trascina il dito a sinistra per camminare e tocca a destra per parlare, leggere o prendere. La freccia gialla indica la prossima tappa della storia. Il Diario elenca obiettivo, incarichi e figurine.
+- **Mappa:** trascina il dito a sinistra per camminare e tocca a destra per parlare, leggere o prendere. La freccia gialla indica la prossima tappa della storia. Il fumetto «!» segna chi ha un incarico da darti o da far avanzare. Il Diario elenca obiettivo, incarichi e figurine.
 - **Scelte:** alcune risposte danno bonus o intesa con un compagno, e qualcuna cambia le scene successive.
 - **Corsa in partita:** trascina il dito a sinistra per guidare chi ha il pallone (o il difensore). Senza tocchi si muove da solo.
 - **COMANDI:** ferma l'azione per passare o tirare.
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
 - **Grinta (G):** serve per le tecniche speciali. Anche i portieri si stancano a forza di parare.
+- **Slancio:** la barra sotto il tabellone si riempie con duelli vinti, parate, blocchi e gol (subirne uno la riempie di più). Quando è piena tocca SLANCIO!: per un po' tutta la squadra rende di più e le tecniche costano metà grinta. Vale anche per gli avversari.
 - **Tecniche combinate:** servono due giocatori vicini, e tutti e due spendono grinta.
 - **Nazionale:** dal capitolo 11 i vecchi rivali giocano con te. Altri si uniscono se vinci un'amichevole contro la loro squadra (Menu, Amichevole: i nomi con il +).
 - **Coppa della Cometa:** dal capitolo 6, tre partite a eliminazione con squadre a sorpresa (Menu, Amichevole; oppure davanti alla scuola). Dopo ogni vittoria scegli un aiuto; ogni stella vinta ne apre una più difficile.
