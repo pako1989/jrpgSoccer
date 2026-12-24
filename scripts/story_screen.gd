@@ -221,7 +221,7 @@ func _say(line: String) -> void:
 		_name.text = DB.people[who]["short"]
 		_tag.reset_size()
 		var team: String = DB.people[who]["team"]
-		var right: bool = team != "cometa" and who != "mister"
+		var right: bool = team != "cometa" and who != "mister" or DB.people[who].has("art") and not Game.roster.has(who)
 		var f := _r if right else _l
 		f.texture = DB.portrait(who, s[1])
 		(_l if right else _r).modulate = Color(0.55, 0.58, 0.72)

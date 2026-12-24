@@ -3,6 +3,9 @@
  {"id":"nico",
   "at":[{"area":"scuola","x":470,"y":600,"dir":"right","if":"!viaggio&ch>0|ch=0&step>1","to":[520,600]},{"area":"isola","x":540,"y":560,"dir":"down","if":"viaggio"}],
   "say":[
+   {"if":"fine2","lines":["nico|happy|Campioni del mondo. L'ho scritto sul diario, sulla mano e sulla parete della cucina. Mamma non ha apprezzato la parete."]},
+   {"if":"ch>=13","lines":["nico|determined|Tancredi mi ha insegnato a ruggire. Mira dice che sembro un gabbiano."]},
+   {"if":"ch>=11","lines":["nico|sad|Con tutti questi attaccanti... secondo te gioco ancora?","leo|happy|Tu sei Nico. Certo che giochi."]},
    {"if":"fine","lines":["nico|happy|Campioni due volte! Mia madre ha incorniciato pure la pagina con le pubblicità.","nico|determined|Domani all'alba, pallone e spiaggia. Come sempre."]},
    {"if":"ch>=7&i_nico>=1","lines":["nico|happy|Quella chiacchierata sulla spiaggia... grazie, Leo. Adesso tiro più leggero."]},
    {"if":"viaggio","lines":["nico|normal|Hai visto il prato di quello stadio? Sembra pettinato. Ho paura di spettinarlo."]},
@@ -11,6 +14,8 @@
  {"id":"mira",
   "at":[{"area":"scuola","x":250,"y":480,"dir":"right","if":"!viaggio&ch>0","to":[330,520]},{"area":"isola","x":980,"y":470,"dir":"left","if":"viaggio"}],
   "say":[
+   {"if":"fine2","lines":["mira|happy|Lara e io abbiamo inventato un dribbling a quattro piedi. Non serve a niente. È stupendo."]},
+   {"if":"ch>=11","lines":["mira|happy|Edda conta i passi mentre dorme. L'ho sentita arrivare a ottomila."]},
    {"if":"fine","lines":["mira|happy|Noa mi ha scritto. Vuole imparare a sbagliare. Le ho detto che è venuta dalla persona giusta."]},
    {"if":"viaggio&ch>=7&i_mira>=1","lines":["mira|happy|Regola uno: niente regole. Regola due: vedi regola uno."]},
    {"if":"viaggio","lines":["mira|normal|Mi piace qui. La gente cammina senza una direzione precisa, come me quando dribblo."]},
@@ -19,6 +24,8 @@
  {"id":"bruno",
   "at":[{"area":"scuola","x":120,"y":600,"dir":"right","if":"!viaggio&ch>0"},{"area":"isola","x":350,"y":440,"dir":"right","if":"viaggio"}],
   "say":[
+   {"if":"fine2","lines":["bruno|happy|Saverio mi ha telefonato. Siamo stati zitti venti minuti. Bella chiacchierata."]},
+   {"if":"ch>=11","lines":["bruno|normal|Saverio è un bravo ragazzo. Non parla troppo."]},
    {"if":"pan1&!pan_bruno","lines":["bruno|shock|Quello è un panino di nonna Ada?","|normal|Consegni il panino a Bruno. Sparisce in due morsi.","bruno|happy|Adesso posso fermare un treno.","!stat:bruno:gri:5","!flag:pan_bruno"]},
    {"if":"fine","lines":["bruno|happy|Halvar mi ha mandato una cassa di pesce secco. Ne vuoi? No? Meglio."]},
    {"if":"viaggio","lines":["bruno|normal|Ho provato i letti dell'albergo. Troppo morbidi. Dormo per terra."]},
@@ -27,12 +34,17 @@
  {"id":"gemma",
   "at":[{"area":"scuola","x":400,"y":500,"dir":"left","if":"!viaggio&ch>0"},{"area":"isola","x":760,"y":470,"dir":"left","if":"viaggio"}],
   "say":[
+   {"if":"fine2","lines":["gemma|happy|Alma, Lara, Edda, Zuri e Astrid in una chat sola. Quattrocento messaggi al giorno. Aiuto."]},
+   {"if":"ch>=11","lines":["gemma|normal|Passo il pallone a chi non conosco e devo indovinare come lo vuole. È come cucinare a occhi chiusi."]},
    {"if":"fine","lines":["gemma|happy|Alma viene a trovarci in estate. Il tacco ormai lo faccio meglio io, ma non diteglielo."]},
    {"if":"viaggio","lines":["gemma|determined|Studio come passano la palla le altre squadre. Domani provo tre idee. Due sono pessime."]},
    {"if":"","lines":["gemma|happy|Prima di passare, guarda chi è libero e chi è solo. Non è la stessa cosa."]}]},
  {"id":"omar",
   "at":[{"area":"scuola","x":200,"y":700,"dir":"right","if":"!viaggio&ch>0","to":[430,700]},{"area":"isola","x":560,"y":470,"dir":"down","if":"viaggio&!ch=8|viaggio&ch=8&step>1"}],
   "say":[
+   {"if":"fine2","lines":["omar|happy|Edmund mi ha spedito il tè. L'ho mangiato. Pare che non si faccia."]},
+   {"if":"fascia_tutti&ch>=11","lines":["omar|happy|Mercoledì la fascia è mia! Ho già scritto il discorso. Parla soprattutto di lasagne."]},
+   {"if":"ch>=11","lines":["omar|happy|Più siamo, più panini avanzano. Aspetta, no. È il contrario!"]},
    {"if":"pan1&!pan_omar","lines":["omar|shout|IL PANINO! Lo sapevo! L'ho sentito dall'altra parte della città!","|normal|Consegni il panino a Omar. Ti abbraccia così forte che ti manca l'aria.","!stat:omar:gri:5","!flag:pan_omar"]},
    {"if":"fine","lines":["omar|happy|Ho corso intorno al faro diciassette volte. Così, per festeggiare."]},
    {"if":"viaggio","lines":["omar|happy|Qui il gelato ha dodici gusti. Io sono al nono. È una ricerca seria."]},
@@ -40,12 +52,16 @@
  {"id":"tino",
   "at":[{"area":"scuola","x":160,"y":440,"dir":"right","if":"!viaggio&ch>0","to":[500,440]},{"area":"isola","x":500,"y":690,"dir":"right","if":"viaggio","to":[780,690]}],
   "say":[
+   {"if":"fine2","lines":["tino|happy|Zuri ha scritto! Dice che sta correndo. Allora corro anch'io!"]},
+   {"if":"ch>=13","lines":["tino|determined|Fino al porto e ritorno in nove minuti e dodici. Zuri ne fa otto. Per ora!"]},
    {"if":"pan1&!pan_tino","lines":["tino|shock|Per me? Mangio mentre corro, posso?","|normal|Consegni il panino a Tino. È già lontano, ma si sente un «Grazieee!».","!stat:tino:gri:5","!flag:pan_tino"]},
    {"if":"fine","lines":["tino|happy|Un signore mi ha chiesto l'autografo! Ho corso così veloce che gliel'ho fatto due volte."]},
    {"if":"","lines":["tino|happy|Ciao Leo! Scusa! Non riesco! A stare! Fermo!"]}]},
  {"id":"elia",
   "at":[{"area":"spogliatoio","x":330,"y":170,"dir":"left","if":"!viaggio&ch>0"},{"area":"isola","x":300,"y":540,"dir":"right","if":"viaggio"}],
   "say":[
+   {"if":"fine2","lines":["elia|happy|Ho un foglio nuovo. In cima ho scritto: «Tutto può succedere». Sotto, niente. È il mio calcolo migliore."]},
+   {"if":"ch>=11","lines":["elia|normal|Ventidue giocatori, undici posti: 705.432 formazioni possibili. Ne ho provate trentotto."]},
    {"if":"fine","lines":["elia|happy|Ho calcolato la probabilità che succedesse tutto questo. Poi ho strappato il foglio."]},
    {"if":"viaggio","lines":["elia|normal|Riccardo va messo in campo dalla schermata Squadra. Statisticamente, in panchina segna pochissimo."]},
    {"if":"","lines":["elia|normal|Ogni parata speciale costa grinta al portiere. Chi tira spesso, prima o poi segna."]}]},
@@ -64,6 +80,7 @@
  {"id":"dario",
   "at":[{"area":"scuola","x":95,"y":560,"dir":"right","if":"!viaggio&ch>0"},{"area":"isola","x":860,"y":360,"dir":"left","if":"viaggio"}],
   "say":[
+   {"if":"ch>=13","lines":["dario|happy|Vesper ha detto TRE parole. «Meglio di ieri.» Le ho fatte ricamare."]},
    {"if":"fine","lines":["dario|happy|Vesper mi ha fatto parare duecento tiri. Poi ha detto «mh». Credo fosse un complimento."]},
    {"if":"viaggio","lines":["dario|normal|La porta di questo stadio ha qualcosa di strano. Come se aspettasse un pallone."]},
    {"if":"","lines":["dario|normal|Un portiere passa la vita a guardare gli altri giocare. Per questo capisce tutto."]}]},
@@ -86,6 +103,9 @@
  {"id":"riccardo",
   "at":[{"area":"isola","x":1000,"y":350,"dir":"left","if":"viaggio&riccardo"},{"area":"scuola","x":420,"y":640,"dir":"left","if":"fine"}],
   "say":[
+   {"if":"fine2","lines":["riccardo|happy|Il preside ha chiesto chi dei due ha rotto il vetro. Abbiamo detto «lui» insieme. Come i Volpe."]},
+   {"if":"fascia_ric&ch>=11","lines":["riccardo|normal|Questa fascia pesa meno, sai? All'Accademia era di piombo."]},
+   {"if":"ch>=11","lines":["riccardo|normal|Saverio era il mio compagno di stanza all'Accademia. In tre anni mi ha detto «buonanotte». Una volta."]},
    {"if":"fine","lines":["riccardo|happy|Il preside mi ha messo nel banco accanto al tuo. Dice che così vi rovinate a vicenda."]},
    {"if":"ch>=9","lines":["riccardo|determined|Un ultimo tiro, Leo. Poi i nonni possono riposare."]},
    {"if":"ch>=7","lines":["riccardo|normal|Nico mi ha offerto un gelato. Non sapevo cosa dire, quindi ho detto «grazie». Ha funzionato."]},
@@ -93,11 +113,15 @@
  {"id":"mister",
   "at":[{"area":"scuola","x":590,"y":400,"dir":"down","if":"!viaggio&ch>0"},{"area":"isola","x":600,"y":360,"dir":"down","if":"viaggio"}],
   "say":[
+   {"if":"fine2","lines":["mister|happy|Tre coppe. Il vivaio l'ho aperto, sai? Pomodori. Li ho chiamati come voi. Omar è enorme."]},
+   {"if":"ch>=10","lines":["mister|normal|Commissario tecnico. L'ho scritto sulla porta. Poi l'ho cancellato. Poi l'ho riscritto più piccolo."]},
    {"if":"fine","lines":["mister|happy|Due coppe! E pensare che volevo aprire un vivaio. Di piante, intendo."]},
    {"if":"","lines":["mister|normal|Allenatevi, ma senza strafare. Il carrello dei palloni è vicino al campo, la lavagna nello spogliatoio."]}]},
  {"id":"nonna",
   "at":[{"area":"casa","x":150,"y":170,"dir":"down","if":"ch>=1&!viaggio"},{"area":"paese","x":330,"y":430,"dir":"down","if":"ch<1"},{"area":"isola","x":560,"y":650,"dir":"right","if":"ch=9&step>1"}],
   "say":[
+   {"if":"fine2","lines":["nonna|happy|Ho fatto allungare il tavolo dal falegname. Adesso esce dalla porta. Meglio: chi passa si siede."]},
+   {"if":"ch>=12","lines":["nonna|happy|Ventidue panini, e quello di Edda senza sale, e quello di Saverio alle sette in punto. Mi sento giovane."]},
    {"if":"pan_bruno&pan_omar&pan_tino&!pan_ok","lines":["nonna|happy|Li hanno mangiati tutti? Anche Tino, da fermo?","leo|happy|Da fermo no.","nonna|happy|Bravo, Leo. Una squadra si allena anche a tavola.","!sessions:2","!flag:pan_ok"]},
    {"if":"pan1&!pan_ok","lines":["nonna|normal|Bruno, Omar e Tino. Un panino a testa. E non mangiarli tu!"]},
    {"if":"ch>=1&!pan1","lines":["nonna|happy|Ho fatto i panini per i tuoi compagni. Bruno, Omar e Tino sono sempre pallidi.",{"ask":"nonna|normal|Glieli porti tu?","opts":[{"t":"Certo, nonna!","then":["|normal|Ricevi tre panini di nonna Ada.","!flag:pan1"]},{"t":"Più tardi.","then":["nonna|normal|Va bene. Tanto sono buoni anche domani."]}]}]},
@@ -107,6 +131,7 @@
  {"id":"oreste",
   "at":[{"area":"paese","x":1000,"y":372,"dir":"down","if":"ch<9|fine"},{"area":"isola","x":500,"y":600,"dir":"right","if":"ch=9&step>1"}],
   "say":[
+   {"if":"fine2","lines":["oreste|happy|Nuovo gusto: Aurora! Cambia colore mentre lo mangi. Non chiedermi come. Non lo so."]},
    {"if":"gatto2&!gatto3","lines":["oreste|shock|Rigore! Sei tornato! Dov'eri finito, disgraziato?","|normal|Il gatto salta sul bancone e assaggia il pistacchio.","oreste|happy|Leo, gelato gratis per tutta la squadra! E due ore di campo pagate da me!","!sessions:2","!stat:leo:gri:4","!flag:gatto3"]},
    {"if":"gatto1&!gatto2","lines":["oreste|sad|Rigore è arancione e grasso. Gli piacciono i posti alti e l'odore del mare."]},
    {"if":"ch>=1&!gatto1","lines":["oreste|sad|Leo, hai visto il mio gatto? Si chiama Rigore. Da ieri non lo trovo più.",{"ask":"oreste|sad|Mi aiuti a cercarlo?","opts":[{"t":"Lo trovo io!","then":["oreste|happy|Grazie! Gli piacciono i posti alti e l'odore del mare.","!flag:gatto1"]},{"t":"Adesso non posso.","then":["oreste|sad|Capisco. Se lo vedi, digli che il pistacchio è finito nel suo piatto."]}]}]},
@@ -133,6 +158,8 @@
  {"id":"preside",
   "at":[{"area":"scuola","x":700,"y":300,"dir":"down","if":"ch<9|fine"},{"area":"isola","x":700,"y":640,"dir":"left","if":"ch=9&step>1"}],
   "say":[
+   {"if":"fine2","lines":["preside|happy|Ehm. La tribuna resta. Il geometra dice che ormai è lei a tenere su la scuola."]},
+   {"if":"ch>=10","lines":["preside|normal|Ehm. Hanno messo i tamburi in aula magna. E le tavole da surf in biblioteca. Va tutto... ehm."]},
    {"if":"fine","lines":["preside|happy|Ehm. Ho fatto mettere una targa. C'è scritto «Vietato giocare a pallone nei corridoi». Ma con affetto."]},
    {"if":"ch>=5","lines":["preside|normal|Le assenze per il torneo sono giustificate. Quelle di Tino no: corre via prima dell'appello."]},
    {"if":"ch>=1","lines":["preside|normal|Ehm. La squadra può restare aperta. Purché i vetri restino chiusi."]},
@@ -159,6 +186,8 @@
  {"id":"ines",
   "at":[{"area":"isola","x":440,"y":400,"dir":"right","if":"ch>=6&!fine|ch=5&step>3"},{"area":"paese","x":700,"y":560,"dir":"left","if":"fine"}],
   "say":[
+   {"if":"fine2","lines":["ines|happy|Secondo libro: «Ventidue panini». Tua nonna vuole una percentuale."]},
+   {"if":"ch>=11","lines":["ines|normal|Astrid Weiss mi ha scritto una lettera sul mio libro. Dodici pagine. Non ha detto una parola su di sé."]},
    {"if":"fine","lines":["ines|happy|Il mio libro si chiamerà «Ventidue centimetri». Il primo capitolo comincia con un pallone di cuoio."]},
    {"if":"titolo_squadra","lines":["ines|happy|«In quindici, non in uno.» Il direttore ha pianto. Poi mi ha chiesto di accorciarlo."]},
    {"if":"","lines":["ines|normal|Seguo il torneo da vent'anni. Le squadre che vincono si riconoscono dal rumore che fanno a colazione."]}]},
@@ -200,7 +229,74 @@
  {"id":"vesper",
   "at":[{"area":"scuola","x":130,"y":540,"dir":"down","if":"fine"}],
   "say":[
-   {"if":"","lines":["vesper|normal|Dario tiene le mani troppo basse. Sveva troppo alte. Insieme sarebbero un portiere normale.","vesper|happy|...Non dire a nessuno che sorrido."]}]}
+   {"if":"fine2","lines":["vesper|happy|Ada mi ha dato un piatto con il mio nome. Era in fondo all'armadio. Da cinquant'anni."]},
+   {"if":"ch>=14","lines":["vesper|normal|Il guardiano ha ragione. Con il cielo pulito l'isola si vede davvero."]},
+   {"if":"","lines":["vesper|normal|Dario tiene le mani troppo basse. Sveva troppo alte. Insieme sarebbero un portiere normale.","vesper|happy|...Non dire a nessuno che sorrido."]}]},
+ {"id":"toni",
+  "at":[{"area":"porto","x":330,"y":470,"dir":"left","if":"toni"}],
+  "say":[
+   {"if":"fine2","lines":["toni|happy|Papà è tornato in barca. Dice che adesso il pesce gli chiede l'autografo di suo figlio."]},
+   {"if":"ch>=12","lines":["toni|happy|Tancredi mi ha aiutato con le reti. Ne ha strappate due. Però si è impegnato."]},
+   {"if":"","lines":["toni|normal|Il mare la mattina è liscio come un tavolo. È l'ora in cui tiro meglio."]}]},
+ {"id":"tancredi",
+  "at":[{"area":"scuola","x":330,"y":560,"dir":"right","if":"tancredi","to":[400,560]}],
+  "say":[
+   {"if":"fine2","lines":["tancredi|happy|Mio padre ha parlato. A tavola. Ha detto «bravo». Ho dovuto controllare che non ci fosse nessun altro."]},
+   {"if":"ch>=12","lines":["tancredi|normal|Maroso russa. Lo dico perché sia chiaro che non siamo amici.","tancredi|normal|...Diciamo compagni."]},
+   {"if":"","lines":["tancredi|normal|Cento tiri prima di colazione. Tu quanti ne hai fatti?"]}]},
+ {"id":"edda",
+  "at":[{"area":"porto","x":250,"y":430,"dir":"right","if":"edda"}],
+  "say":[
+   {"if":"fine2","lines":["edda|happy|A Lagoscuro ho parlato in allenamento. Si sono girati tutti. Poi hanno parlato anche loro."]},
+   {"if":"ch>=13","lines":["edda|normal|Mi piace il sole. Non dirlo ai Cristalli."]},
+   {"if":"","lines":["edda|normal|C'è troppa luce, qui. Tengo il conto dei giorni che mancano all'inverno: centottantuno."]}]},
+ {"id":"lara",
+  "at":[{"area":"paese","x":560,"y":640,"dir":"right","if":"lara"}],
+  "say":[
+   {"if":"fine2","lines":["lara|happy|Ho scambiato le targhette di tutte le stanze. Saverio ha dormito tre notti in quella del preside."]},
+   {"if":"","lines":["lara|happy|Ho detto a Omar che la fontana esaudisce i desideri. Ci ha buttato mezzo panino."]}]},
+ {"id":"saverio",
+  "at":[{"area":"scuola","x":95,"y":600,"dir":"right","if":"saverio"}],
+  "say":[
+   {"if":"fine2","lines":["saverio|happy|Ieri ho cenato alle otto."]},
+   {"if":"ch>=14","lines":["saverio|normal|Bruno mi ha regalato una pietra. È una bella pietra."]},
+   {"if":"","lines":["saverio|normal|Sette e zero zero: cena. Nove e zero zero: letto. Il resto è difesa."]}]},
+ {"id":"marta",
+  "at":[{"area":"porto","x":500,"y":480,"dir":"left","if":"rec_molo"}],
+  "say":[
+   {"if":"","lines":["marta|happy|Toni in nazionale fa il serio. Al Molo una volta è caduto in mare salutando la nonna."]}]},
+ {"id":"ezio",
+  "at":[{"area":"scuola","x":300,"y":660,"dir":"right","if":"rec_tigri"}],
+  "say":[
+   {"if":"","lines":["ezio|normal|Il vostro prato è morbido. A Ferroalto giochiamo sulla ghiaia. Qui scivolare è una vacanza."]}]},
+ {"id":"nevio",
+  "at":[{"area":"scuola","x":95,"y":700,"dir":"right","if":"rec_lago"}],
+  "say":[
+   {"if":"","lines":["nevio|normal|Vesper mi ha tirato duecento palloni. Ne ho contati centonovantanove. Uno non l'ho ancora trovato."]}]},
+ {"id":"luca",
+  "at":[{"area":"paese","x":420,"y":560,"dir":"down","if":"rec_volpi"}],
+  "say":[
+   {"if":"","lines":["luca|normal|Io sono Luca.","lino|normal|No, sono io."]}]},
+ {"id":"lino",
+  "at":[{"area":"paese","x":450,"y":560,"dir":"down","if":"rec_volpi"}],
+  "say":[
+   {"if":"","lines":["lino|normal|Io sono Lino.","luca|normal|Non credergli."]}]},
+ {"id":"selene",
+  "at":[{"area":"porto","x":1010,"y":370,"dir":"left","if":"rec_falco"}],
+  "say":[
+   {"if":"","lines":["selene|normal|Dal faro si vedono le stelle prima che altrove. Non dirlo in giro."]}]},
+ {"id":"cor10",
+  "at":[{"area":"porto","x":160,"y":470,"dir":"right","if":"ch>=12&!fine2"}],
+  "say":[
+   {"if":"","lines":["cor10|happy|Ho insegnato a tre bambini a stare in piedi sull'onda. Anche al sindaco. Il sindaco no, non c'è riuscito."]}]},
+ {"id":"kam10",
+  "at":[{"area":"paese","x":700,"y":640,"dir":"left","if":"ch>=13&!fine2","to":[820,640]}],
+  "say":[
+   {"if":"","lines":["kam10|happy|Il vostro Tino ha lasciato un biglietto sotto la mia porta: «Rivincita?». Ce ne sono undici."]}]},
+ {"id":"alb9",
+  "at":[{"area":"paese","x":870,"y":420,"dir":"down","if":"ch=14"}],
+  "say":[
+   {"if":"","lines":["alb9|happy|La sala da tè non esiste. Così ho chiesto al bar se potevo aprirne una io. Ora lavoro lì."]}]}
 ],
 "things": [
  {"area":"scuola","x":440,"y":400,"label":"ALLENATI","open":"training"},
@@ -226,6 +322,7 @@
  {"name":"Le figurine di Zoe","if":"zoe1","done":"fig3","text":"Raccogli le figurine che luccicano per terra"},
  {"name":"I panini di nonna Ada","if":"pan1","done":"pan_ok","text":"Portali a Bruno, Omar e Tino, poi torna dalla nonna"},
  {"name":"Il gatto Rigore","if":"gatto1","done":"gatto3","text":"Cercalo vicino al mare e riportalo a Oreste"},
- {"name":"Gli autografi di Pia","if":"aut1","done":"aut_ok","text":"Chiedili ad Alma, Halvar e Kaito"}
+ {"name":"Gli autografi di Pia","if":"aut1","done":"aut_ok","text":"Chiedili ad Alma, Halvar e Kaito"},
+ {"name":"Le convocazioni","if":"ch>=11","done":"rec_molo&rec_tigri&rec_lago&rec_volpi&rec_falco","text":"Dal Menu, vinci un'amichevole contro ognuna delle squadre della Coppa dei Due Mari"}
 ]
 }

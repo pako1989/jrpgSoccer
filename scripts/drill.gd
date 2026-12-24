@@ -87,7 +87,7 @@ func wait(s: float) -> bool:
 
 func figure(id: String, at: Vector2, k: float, row := 0) -> Sprite2D:
 	var s := Sprite2D.new()
-	DB.dress(s, id, Vector2(0, -18))
+	DB.dress(s, id, Vector2(0, -18), true)
 	s.scale *= k
 	s.position = at
 	s.frame = row * 8

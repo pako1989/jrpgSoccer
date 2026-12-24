@@ -13,7 +13,7 @@ static var _shader: Shader
 
 ## Vero se per questo personaggio esistono testa e corpi; altrimenti si usano gli sprite in pixel art.
 static func has(id: String) -> bool:
-	return not DB.bodies.is_empty() and DB.people[id].get("role", "") != "" and DB.art("heads/%s_normal" % id) != null
+	return not DB.bodies.is_empty() and DB.people[id].get("role", "") != "" and DB.art("heads/%s_normal" % DB.face(id)) != null
 
 
 static func pose(host: CanvasItem, id: String, p: String, center: Vector2) -> void:
@@ -40,8 +40,8 @@ static func pose(host: CanvasItem, id: String, p: String, center: Vector2) -> vo
 	body.region_rect = Rect2(Vector2.ZERO, half)
 	body.scale = CELL / half
 	var head: Sprite2D = root.get_node("Testa")
-	var t := DB.art("heads/%s_%s" % [id, FEEL.get(d["e"], "determined")])
-	head.texture = t if t else DB.art("heads/%s_normal" % id)
+	var t := DB.art("heads/%s_%s" % [DB.face(id), FEEL.get(d["e"], "determined")])
+	head.texture = t if t else DB.art("heads/%s_normal" % DB.face(id))
 	var side := head.texture.get_width()
 	head.offset = Vector2(0, -side * 0.05)
 	head.scale = Vector2.ONE * FACE / (side * 0.5)
@@ -53,7 +53,7 @@ static func _kit(id: String) -> ShaderMaterial:
 	if not _shader:
 		_shader = load("res://assets/body.gdshader")
 	var who: Dictionary = DB.people[id]
-	var team: Dictionary = DB.teams[who["team"]]
+	var team: Dictionary = Game.club() if who["team"] == "cometa" else DB.teams[who["team"]]
 	var gk: bool = who["role"] == "GK"
 	var shirt := Color(team["gk"] if gk else team["shirt"])
 	var m := ShaderMaterial.new()

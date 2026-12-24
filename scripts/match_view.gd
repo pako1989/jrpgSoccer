@@ -101,7 +101,7 @@ func _ready() -> void:
 
 func _add_sprite(p: MatchSim.Player) -> void:
 	var s := Sprite2D.new()
-	DB.dress(s, p.id, Vector2(0, -18))
+	DB.dress(s, p.id, Vector2(0, -18), true)
 	_actors.add_child(s)
 	_spr[p] = s
 	_anim[p] = randf() * 4

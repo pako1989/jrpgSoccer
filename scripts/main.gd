@@ -87,7 +87,7 @@ func story() -> void:
 	var s := StoryScreen.new()
 	if st.has("match"):
 		var seen := "pre_%d" % Game.chapter
-		var go := play_match.bind(ch["opponent"], int(DB.teams[ch["opponent"]]["level"]), false)
+		var go := play_match.bind(ch["opponent"], Game.rival_level(ch), false)
 		if ch["pre"].is_empty() or Game.flags.has(seen):
 			go.call()
 			return
@@ -112,7 +112,7 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 	var v := MatchView.new()
 	var ch: Dictionary = {} if friendly else DB.chapters[Game.chapter]
 	var night: bool = ch.get("stadium", "day") == "night"
-	v.setup(MatchSetup.ours(), MatchSetup.enemy(team, level), {"knockout": ch.get("knockout", false), "night": night, "tutorial": not Game.tutorial_done, "scout": team, "goals": MatchGoals.pick(team, friendly)})
+	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level), {"knockout": ch.get("knockout", false), "night": night, "tutorial": not Game.tutorial_done, "scout": team, "goals": MatchGoals.pick(team, friendly)})
 	if not friendly:
 		v.story_halftime = func(sim: MatchSim) -> void: await _halftime(v, sim, ch)
 	v.finished.connect(func(sim: MatchSim) -> void:
@@ -121,7 +121,7 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 			return
 		Game.tutorial_done = true
 		_after(sim, team, level, friendly, v.goals))
-	Snd.music("boss" if team in ["falco", "lago", "lupi", "giaguari", "eclissi"] and not friendly else "match")
+	Snd.music("boss" if team in ["falco", "lago", "lupi", "giaguari", "eclissi", "albione", "auravia"] and not friendly else "match")
 	show_screen(v)
 
 
@@ -154,7 +154,7 @@ func _after(sim: MatchSim, team: String, level: int, friendly: bool, goals: Arra
 		var ch: Dictionary = DB.chapters[Game.chapter]
 		Game.chapter += 1
 		Game.step = 0
-		if Game.finished():
+		if Game.finished() or Game.chapter == Game.NATIONAL:
 			Game.place("paese", 640, 560)
 		elif Game.away():
 			Game.place("isola", 650, 380)
@@ -167,6 +167,15 @@ func _after(sim: MatchSim, team: String, level: int, friendly: bool, goals: Arra
 			show_screen(s))
 	else:
 		Game.sessions += 1
-		r.done.connect(hub)
+		if won and not Game.at_stake(team).is_empty():       # chi era in palio entra in nazionale
+			Game.flags["rec_" + team] = 1
+			Game.recruit()
+			r.done.connect(func() -> void:
+				var s := StoryScreen.new()
+				s.setup(DB.joins[team])
+				s.done.connect(hub)
+				show_screen(s))
+		else:
+			r.done.connect(hub)
 	Game.save_game()
 	show_screen(r)

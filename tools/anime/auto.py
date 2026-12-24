@@ -5,7 +5,9 @@ R='/home/user/jrpgsoccer/'
 D=json.load(open(R+'data/teams.json'));D.pop('_comment',None);TE=json.load(open(R+'data/techniques.json'));TE.pop('_comment',None)
 P={};TEAM_OF={}
 for k,t in D.items():
-    for p in t['players']+t.get('bench',[]): P[p['id']]=p;TEAM_OF[p['id']]=k
+    for p in t['players']+t.get('bench',[]):
+        if 'art' in p: continue   # convocato in nazionale: usa i disegni della vecchia squadra
+        P[p['id']]=p;TEAM_OF[p['id']]=k
 if 'gino' not in P: P['gino']={'id':'gino','name':'Gino Bassi','short':'Gino','look':[1,'swept','#8a8f9c','#4a3020','brows'],'coat':'#3f8a4f'};TEAM_OF['gino']='_npc'
 GIRLS=set('gemma sveva delia molo7 tig7 lag2 lag5 lag8 lag10 vol1 vol4 vol7 fal4 fal7 tor2 tor6 tor9 tor10 lup3 lup6 lup8 lup11 dra3 dra5 dra8 dra11 gia2 gia5 gia7 ecl2 ecl4 ecl7 ecl9 ecl10'.split())
 def cname(h,hair=False):

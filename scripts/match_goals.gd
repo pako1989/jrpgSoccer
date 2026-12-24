@@ -12,10 +12,11 @@ static func pick(team: String, friendly: bool) -> Array:
 	rng.seed = hash("%s %d %d" % [team, Game.wins, Game.losses])
 	var hard: Array = ["clean", "who", "air", "margin", "duo", "glove"]
 	var easy: Array = ["three", "tech", "fair", "early"]
-	var mine: Array = Game.order.map(func(id: String) -> Array: return Game.roster[id]["techs"]).reduce(func(a: Array, b: Array) -> Array: return a + b, [])
-	if not mine.any(func(t: String) -> bool: return DB.techs[t].has("duo") and DB.techs[t]["duo"] in Game.order):
+	var order: Array = MatchSetup.ours(team)["players"].map(func(p: Dictionary) -> String: return p["id"])
+	var mine: Array = order.map(func(id: String) -> Array: return Game.roster[id]["techs"]).reduce(func(a: Array, b: Array) -> Array: return a + b, [])
+	if not mine.any(func(t: String) -> bool: return DB.techs[t].has("duo") and DB.techs[t]["duo"] in order):
 		hard.erase("duo")
-	if not Game.roster[Game.order[0]]["techs"].any(func(t: String) -> bool: return DB.techs[t]["type"] == "save"):
+	if not Game.roster[order[0]]["techs"].any(func(t: String) -> bool: return DB.techs[t]["type"] == "save"):
 		hard.erase("glove")
 	if not mine.any(func(t: String) -> bool: return DB.techs[t]["type"] == "shot"):
 		easy.erase("tech")
@@ -24,7 +25,7 @@ static func pick(team: String, friendly: bool) -> Array:
 		var k: String = pool.pop_at(rng.randi() % pool.size())
 		var g := {"k": k, "coins": COINS[k] / (2 if friendly else 1)}
 		if k == "who":           # qualcuno che non sia Leo
-			var f: Array = Game.order.slice(5).filter(func(id: String) -> bool: return id != "leo")
+			var f: Array = order.slice(5).filter(func(id: String) -> bool: return id != "leo")
 			g["who"] = f[rng.randi() % f.size()]
 		out.append(g)
 	return out

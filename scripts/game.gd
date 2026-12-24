@@ -2,6 +2,7 @@ extends Node
 ## Stato della partita salvata: capitolo, livelli, tecniche, modulo, opzioni.
 
 const VERSION := 1
+const NATIONAL := 10         # da questo capitolo si gioca con la nazionale
 var save_path := "user://save.json"
 
 var chapter := 0:           # capitolo da giocare (quanti sono i capitoli = storia finita)
@@ -78,6 +79,28 @@ func bench() -> Array:
 
 func finished() -> bool:
 	return chapter >= DB.chapters.size()
+
+
+func national() -> bool:
+	return chapter >= NATIONAL
+
+
+## Nome e colori con cui si gioca adesso.
+func club() -> Dictionary:
+	var c: Dictionary = DB.teams["cometa"]
+	return c["nazionale"] if national() else c
+
+
+## Livello dell'avversario del capitolo.
+func rival_level(ch: Dictionary) -> int:
+	return int(ch.get("level", DB.teams[ch["opponent"]]["level"]))
+
+
+## Chi chiede di entrare in nazionale se si vince la rivincita contro la sua squadra.
+func at_stake(team: String) -> Array:
+	if not national() or not DB.joins.has(team) or flags.has("rec_" + team):
+		return []
+	return DB.teams["cometa"]["bench"].filter(func(p: Dictionary) -> bool: return p.get("flag", "") == "rec_" + team)
 
 
 func stats(id: String) -> Dictionary:
@@ -329,7 +352,7 @@ func place(a: String, x: float, y: float) -> void:
 
 ## La squadra e' sull'Isola delle Stelle.
 func away() -> bool:
-	return not finished() and (chapter > 5 or chapter == 5 and step > 3)
+	return not national() and (chapter > 5 or chapter == 5 and step > 3)
 
 
 func num(k: String) -> int:
@@ -337,7 +360,8 @@ func num(k: String) -> int:
 		"ch": return chapter
 		"step": return step
 		"viaggio": return int(away())
-		"fine": return int(finished())
+		"fine": return int(national())       # finito il Torneo delle Stelle
+		"fine2": return int(finished())      # finito anche il mondiale
 	return int(flags.get(k, 0))
 
 

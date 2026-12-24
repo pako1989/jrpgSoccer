@@ -8,6 +8,7 @@ var title := "Sostituzioni"
 var _out: MatchSim.Player
 var _in: MatchSim.Player
 var _box: VBoxContainer
+var _at := 0                   # quanto e' scorsa la panchina
 
 
 func _init(s: MatchSim, t := "Sostituzioni") -> void:
@@ -57,14 +58,28 @@ func _refresh() -> void:
 		g.add_child(_card(p, p == _out, left <= 0, func() -> void:
 			_out = p
 			_in = null
+			_at = 0
 			_refresh()))
 	var v := UI.vbox(4)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
-	for p: MatchSim.Player in sim.bench[0]:
-		v.add_child(_card(p, p == _in, _out == null or not sim.can_sub(_out, p), func() -> void:
+	var sc := UI.scroll()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var list := UI.vbox(4)
+	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(list)
+	var ps: Array = sim.bench[0].duplicate()
+	if _out:                       # prima chi puo' entrare al suo posto
+		ps = ps.filter(func(p: MatchSim.Player) -> bool: return sim.can_sub(_out, p)) + ps.filter(func(p: MatchSim.Player) -> bool: return not sim.can_sub(_out, p))
+	for p: MatchSim.Player in ps:
+		var b := _card(p, p == _in, _out == null or not sim.can_sub(_out, p), func() -> void:
 			_in = p
-			_refresh()))
+			_at = sc.scroll_vertical
+			_refresh())
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		list.add_child(b)
+	sc.set_deferred("scroll_vertical", _at)
 	if _in:
 		v.add_child(UI.button("CAMBIA", _swap, Vector2(100, 44), UI.GREEN.darkened(0.3)))
 

@@ -612,7 +612,7 @@ func save(e: Dictionary) -> void:
 func goal(e: Dictionary, line: String) -> void:
 	var p: MatchSim.Player = e["p"]
 	begin(1.0)
-	var col := Color(DB.teams[DB.people[p.id]["team"]]["shirt"])
+	var col := Color((Game.club() if p.team == 0 else DB.teams[DB.people[p.id]["team"]])["shirt"])
 	_energy(1.0, col.darkened(0.45), col.lightened(0.45), 1.0)
 	_spd_target = 1.0
 	var s := _spr(p.id, "win", -size.x * 0.24)
