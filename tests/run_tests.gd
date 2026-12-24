@@ -327,28 +327,83 @@ func t_rules() -> bool:
 
 
 ## Un tocco vero ferma il cursore dell'allenamento.
+## Ogni esercizio, giocato con tocchi veri: chi gioca bene fa punti, chi non tocca nulla no.
 func t_training() -> bool:
-	game.new_game()
-	game.sessions = 1
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.6).timeout
-	main.show_screen(load("res://scripts/training_screen.gd").new())
-	await create_timer(0.8).timeout
-	var s: Control = main._screen
-	check(await press(s, "INIZIA"), "inizia l'allenamento")
-	for i in 3:
-		await create_timer(0.3).timeout
-		check(s._run and s._round == i, "cursore in moto, prova %d" % (i + 1))
-		var at: Vector2 = [Vector2(320, 180), Vector2(60, 60), s._bar.get_global_rect().get_center()][i]
-		await touch(at, true)
-		check(not s._run and s._round == i + 1, "il tocco ferma il cursore, prova %d" % (i + 1))
-		await touch(at, false)
-		await create_timer(0.9).timeout
-	check(await press(s, "Avanti"), "allenamento finito")
+	var cls: GDScript = load("res://scripts/training_screen.gd")
+	for i in cls.DRILLS.size():
+		for good in [true, false]:
+			game.new_game()
+			game.sessions = 1
+			while main._busy:
+				await process_frame
+			main.show_screen(cls.new())
+			await create_timer(0.7).timeout
+			var s: Control = main._screen
+			var n: String = cls.DRILLS[i]["name"]
+			s._drill = i
+			s._who = "dario" if cls.DRILLS[i].has("keeper") else "leo"
+			s._menu()
+			await process_frame
+			check(await press(s, "INIZIA"), n + ": inizia")
+			await create_timer(0.1).timeout
+			var g: Control = s._game
+			g.rng.seed = 7
+			check(await press(s, "VIA!"), n + ": via")
+			if not good and g.rules().begins_with("Tocca la porta"):      # qui si aspetta il tiro senza fretta
+				g.tap(Vector2(5, 5))
+				g.turn = 2
+			Engine.time_scale = 2.0 if good else 8.0
+			var got := [-1]
+			g.done.connect(func(p: int) -> void: got[0] = p)
+			var t0 := Time.get_ticks_msec()
+			while got[0] < 0 and Time.get_ticks_msec() - t0 < 40000:
+				if good and g.running:
+					await drill_bot(g)
+				await process_frame
+			Engine.time_scale = 1.0
+			check(got[0] >= 4 if good else got[0] in [0, 1], "%s: %s fa %d punti" % [n, "chi gioca bene" if good else "chi non tocca", got[0]])
+			await create_timer(0.9).timeout
+			check(await press(s, "Avanti"), n + ": finito")
+			await create_timer(0.5).timeout
 	main.queue_free()
 	await process_frame
 	return true
+
+
+## Giocatore attento: decide come farebbe una persona, guardando solo cio' che si vede.
+func drill_bot(g: Control) -> void:
+	var c: Vector2 = Vector2.INF
+	match g.who + "/" + g.rules().substr(0, 14):
+		"leo/Tocca la porta":
+			if g.aim == Vector2.INF and absf(g.kx - g.size.x / 2) > 75.0:
+				c = Vector2(g.goal.position.x + 32 if g.kx > g.size.x / 2 else g.goal.end.x - 32, g.goal.position.y + 30)
+		"leo/Tocca in alto ":
+			for r: Dictionary in g.rows:
+				if not r["done"]:
+					if g.lane in r["lanes"] and r["x"] < 420.0:
+						var free: Array = [0, 1, 2].filter(func(l: int) -> bool: return not l in r["lanes"])
+						free.sort_custom(func(a: int, b: int) -> bool: return absi(a - g.lane) < absi(b - g.lane))
+						c = Vector2(500, 60 if free[0] < g.lane else 340)
+					break
+		"leo/Tocca il compa":
+			if g.target < 0 and g.left < 0.6:
+				c = g.mates[g.free].position - Vector2(0, 30)
+		"leo/Tocca la corsi":
+			if g.pick < 0 and g.way > 0.72:
+				c = Vector2(g.lane_x(g.lane), 250)
+		"leo/Tieni premuto ":
+			var want: bool = g.v + g.speed * 0.22 < g.band()
+			if want != g.hold:
+				await touch(Vector2(200, 200), want)
+		_:
+			if g.dive == Vector2.INF and g.k > 0.55:
+				c = g.to
+	if c != Vector2.INF:
+		await touch(c, true)
+		await touch(c, false)
 
 
 func new_sim(team: String, seed_: int, human: Array) -> Object:

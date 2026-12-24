@@ -210,11 +210,27 @@ func s_training(m: Control) -> void:
 	game.sessions = 3
 	var s := await go(m, cls("training_screen").new())
 	await snap("training_menu")
-	s._start()
-	await secs(0.5)
-	s.tap()
-	await secs(0.3)
-	await snap("training")
+	for i in 6:
+		game.sessions = 3
+		s._drill = i
+		s._who = "dario" if i == 5 else ["leo", "mira", "gemma", "bruno", "tino"][i]
+		s._start()
+		s._game.rng.seed = 5
+		await secs(0.2)
+		if i == 0:
+			await snap("training_rules")
+		s._body.get_child(-1).queue_free()
+		s._game.turn = 3 if i in [2, 3, 5] else 0
+		s._game.start()
+		await secs([0.2, 1.9, 0.8, 1.0, 2.2, 1.0][i])
+		if i in [0, 5]:
+			s._game.tap(Vector2(180, 130) if i == 0 else s._game.to)
+			await secs(0.25)
+		await snap("training_%d" % i)
+		s._game.running = false
+	s._result(5)
+	await secs(0.2)
+	await snap("training_result")
 
 
 func mk(m: Control, team := "falco", tut := false) -> Control:
