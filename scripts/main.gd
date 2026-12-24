@@ -125,6 +125,41 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 	show_screen(v)
 
 
+## Coppa della Cometa: il tabellone e la partita del turno.
+func cup() -> void:
+	Game.save_game()
+	show_screen(CupScreen.new())
+
+
+func play_cup() -> void:
+	var team := Cup.rival()
+	var level := Cup.level()
+	var v := MatchView.new()
+	v.setup(Cup.boost(MatchSetup.ours(team)), MatchSetup.enemy(team, level, Cup.even(team)),
+		{"knockout": true, "night": int(Game.cup["round"]) == 2, "scout": team, "goals": MatchGoals.pick(team, true)})
+	v.finished.connect(func(sim: MatchSim) -> void:
+		if sim == null:
+			cup()
+			return
+		var won := sim.winner() == 0
+		var r := ResultScreen.new()
+		r.setup(sim, level, true, v.goals)
+		Game.sessions += 1
+		if won:
+			Game.wins += 1
+		else:
+			Game.losses += 1
+		var s := CupScreen.new()
+		s.won_star = int(Game.cup["star"])
+		s.won_coins = Cup.prize(s.won_star)
+		s.news = Cup.played(won)
+		Game.save_game()
+		r.done.connect(show_screen.bind(s))
+		show_screen(r))
+	Snd.music("boss" if int(Game.cup["round"]) == 2 else "match")
+	show_screen(v)
+
+
 func _halftime(v: MatchView, sim: MatchSim, ch: Dictionary) -> void:
 	for t: String in ch.get("learn_half", []):
 		Game.learn(t)

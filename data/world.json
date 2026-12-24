@@ -300,6 +300,7 @@
 ],
 "things": [
  {"area":"scuola","x":440,"y":400,"label":"ALLENATI","open":"training"},
+ {"area":"scuola","x":520,"y":285,"label":"COPPA","if":"ch>=5","open":"cup"},
  {"area":"spogliatoio","x":420,"y":278,"label":"ALLENATI","open":"training"},
  {"area":"spogliatoio","x":230,"y":122,"label":"SQUADRA","open":"squad"},
  {"area":"paese","x":640,"y":512,"label":"GUARDA","lines":["|normal|La fontana della piazza. In cima c'è un pallone di marmo: lo mise qui la prima squadra di Porto Sereno.","leo|happy|Un giorno ci metteranno accanto una coppa."]},

@@ -108,7 +108,7 @@ func _card(p: MatchSim.Player, on: bool, off: bool, cb: Callable) -> Button:
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	h.add_child(v)
 	var ec := UI.GREEN if p.fresh > 0.65 else (UI.GOLD if p.fresh > 0.45 else UI.RED)
-	v.add_child(UI.label("%d%%" % roundi(p.fresh * 100), 16, ec, 4))
+	v.add_child(UI.label(("%d%%" % roundi(p.fresh * 100)) + ("  GIALLO" if p.yellow > 0 else ""), 16, ec, 4))
 	v.add_child(UI.bar(p.gp, p.gp_max, UI.GOLD, Vector2(44, 5)))
 	return b
 

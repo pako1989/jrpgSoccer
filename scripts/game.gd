@@ -20,6 +20,8 @@ var tutorial_done := false
 var coins := 0
 var bag: Dictionary = {}    # oggetti che nessuno indossa: id -> quanti
 var gear: Dictionary = {}   # giocatore -> {scarpe, difesa, fortuna}
+var cup: Dictionary = {}    # Coppa della Cometa in corso, vedi Cup
+var stars := 0              # stella piu' alta vinta nella coppa
 var step := 0               # tappa del capitolo; dopo l'ultima si gioca la partita
 var stage: String:          # intro = ci sono ancora tappe, match = si gioca
 	get:
@@ -49,6 +51,8 @@ func new_game() -> void:
 	coins = 0
 	bag = {}
 	gear = {}
+	cup = {}
+	stars = 0
 	tutorial_done = false
 	flags = {}
 	step = 0
@@ -233,7 +237,7 @@ func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "order": order,
 		"roster": roster, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done,
-		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "area": area, "pos": [pos.x, pos.y]}
+		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "cup": cup, "stars": stars, "area": area, "pos": [pos.x, pos.y]}
 
 
 func from_dict(d: Dictionary) -> bool:
@@ -286,6 +290,8 @@ func from_dict(d: Dictionary) -> bool:
 	if DB.map.has(d.get("area")) and xy is Array and xy.size() == 2:
 		area = d["area"]
 		pos = Vector2(xy[0], xy[1])
+	stars = maxi(0, int(d.get("stars", 0)))
+	cup = d["cup"] if Cup.valid(d.get("cup")) else {}
 	var o: Array = d["order"]
 	if o.size() == 11 and o.all(func(i: Variant) -> bool: return roster.has(i)) and DB.people[o[0]]["role"] == "GK":
 		order = o

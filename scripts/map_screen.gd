@@ -452,6 +452,7 @@ func act() -> void:
 		match _near.get("open", ""):
 			"training": get_parent().show_screen(TrainingScreen.new())
 			"squad": get_parent().show_screen(SquadScreen.new())
+			"cup": get_parent().cup()
 			"shop": get_parent().show_screen(ShopScreen.new())
 			_: talk(_near["lines"])
 		return

@@ -1,6 +1,6 @@
 extends SceneTree
 ## Simula le partite della storia con un giocatore medio e stampa le medie per difficolta'.
-## godot --headless --path . --script res://tests/balance.gd -- [squadra...] [n=24] [caso=0.25] [negozio]
+## godot --headless --path . --script res://tests/balance.gd -- [squadra...] [coppa=capitolo:livello] [n=24] [caso=0.25] [negozio]
 ## Il giocatore medio segue le percentuali mostrate, tranne una quota di scelte a caso.
 
 const ALL := ["tiro_cometa", "cometa_gemella", "supernova"]
@@ -30,6 +30,10 @@ func _initialize() -> void:
 			n = int(a.substr(2))
 		elif a.begins_with("caso="):
 			sloppy = float(a.substr(5))
+		elif a.begins_with("coppa="):
+			await cups(game, db, setup, sim_s, int(a.substr(6).get_slice(":", 0)), int(a.get_slice(":", 1)), n)
+			quit()
+			return
 		elif a == "negozio":
 			gear = true
 		else:
@@ -71,7 +75,7 @@ func _initialize() -> void:
 					s[k] += m.shots[k]
 				w[m.winner() if m.winner() >= 0 else 2] += 1
 			print("%-6s %-9s gol %.1f-%.1f tiri %.1f-%.1f  vinte %d%%  V/S/P %s" % [row[0], setup.DIFF_NAMES[diff], g[0] / float(n), g[1] / float(n), s[0] / float(n), s[1] / float(n), 100 * w[0] / n, w])
-			print("       a partita: duelli %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f" % ["duel", "pass", "foul", "rigore", "corner", "offside"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
+			print("       a partita: duelli %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f gialli %.2f rossi %.2f rimesse %.1f" % ["duel", "pass", "foul", "rigore", "corner", "offside", "giallo", "rosso", "throwin"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
 	quit()
 
 
@@ -121,6 +125,9 @@ func count(m: Object, ev: Dictionary) -> void:
 		var k: String = e["type"]
 		if k == "foul" and e["pen"]:
 			k = "rigore"
+		if e["type"] == "foul" and e["card"] > 0:
+			var c: String = "giallo" if e["card"] == 1 else "rosso"
+			ev[c] = int(ev.get(c, 0)) + 1
 		ev[k] = int(ev.get(k, 0)) + 1
 	m.events.clear()
 
@@ -150,3 +157,43 @@ func rest(m: Object) -> void:
 				tired = p
 		if tired:
 			m.substitute(tired, b)
+
+
+## Coppa della Cometa a Normale: quante coppe si vincono per stella, e dove ci si ferma.
+func cups(game: Node, db: Node, setup: GDScript, sim_s: GDScript, ch: int, lv: int, n: int) -> void:
+	var cup: GDScript = load("res://scripts/cup.gd")
+	game.new_game()
+	game.flags["riccardo"] = 1
+	game.chapter = ch
+	if game.national():
+		game.fx_apply(["!flag:toni", "!flag:tancredi", "!flag:edda", "!flag:lara", "!flag:saverio"])
+		for i: int in BEST:
+			game.order[i] = BEST[i]
+	for id: String in game.roster:
+		game.roster[id]["lv"] = lv
+		game.roster[id]["techs"] = db.techs_at(id, lv)
+	for t: String in ROWS[mini(ch, ROWS.size() - 1)][3]:
+		game.learn(t)
+	for star: int in [1, 3, 5, 8]:
+		var stop := [0, 0, 0, 0]
+		var rng := RandomNumberGenerator.new()
+		for i in n:
+			rng.seed = i + 1
+			luck.seed = i + 1
+			cup.start(star, rng)
+			var res := "avanti"
+			while res == "avanti":
+				var team: String = cup.rival()
+				var m: Object = sim_s.new()
+				m.hint_truth = setup.difficulty()["hint"]
+				m.ai_tech = setup.difficulty()["tech"]
+				m.knockout = true
+				m.setup(cup.boost(setup.ours(team)), setup.enemy(team, cup.level(), cup.even(team)), i + 1)
+				play(m, {})
+				var r: int = game.cup["round"]
+				res = cup.played(m.winner() == 0, rng)
+				if res == "avanti":
+					cup.take(game.cup["offer"][0])
+				else:
+					stop[3 if res == "coppa" else r] += 1
+		print("capitolo %d stella %d: coppe vinte %d%%, fuori ai quarti %d, in semifinale %d, in finale %d" % [ch, star, 100 * stop[3] / n, stop[0], stop[1], stop[2]])

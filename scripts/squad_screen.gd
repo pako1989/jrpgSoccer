@@ -7,6 +7,7 @@ var _tab := 0
 var _swap := ""
 var _slot := "scarpe"
 var _body: Control
+var to_cup := false           # aperta dal tabellone della coppa
 
 
 func _ready() -> void:
@@ -283,4 +284,7 @@ func _tap(id: String) -> void:
 
 
 func back() -> void:
-	get_parent().hub()
+	if to_cup:
+		get_parent().cup()
+	else:
+		get_parent().hub()
