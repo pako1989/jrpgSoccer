@@ -200,20 +200,37 @@ func cutin(pid: String, tech: String, right := false) -> void:
 	m.set_shader_parameter("px", size / 2)
 	back.material = m
 	root.add_child(back)
-	var ids: Array = [pid]
-	if t.has("duo"):
-		ids.append(t["duo"])
-	for i in ids.size():
-		var f := UI.pic(DB.portrait(ids[i], "shout" if i == 0 else "determined"), Vector2(448, 448))
-		f.flip_h = right
-		var side := right if i == 0 else not right
-		if i == 1:
-			f.flip_h = not right
-		var x1 := (size.x - 400.0) if side else -48.0
-		f.position = Vector2(size.x if side else -448.0, -62)
-		root.add_child(f)
-		tw().tween_property(f, "position:x", x1, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		tw().tween_property(f, "position:y", -76.0, 1.1)
+	var scene := DB.art("specials/" + tech)
+	if scene:
+		# Tecnica con illustrazione propria: riempie lo schermo e avanza verso chi guarda.
+		var pic := TextureRect.new()
+		pic.texture = scene
+		pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		pic.flip_h = right
+		pic.size = size
+		pic.pivot_offset = size * Vector2(0.4 if right else 0.6, 0.45)
+		pic.scale = Vector2(1.35, 1.35)
+		root.add_child(pic)
+		var z := tw()
+		z.tween_property(pic, "scale", Vector2(1.08, 1.08), 0.25).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		z.tween_property(pic, "scale", Vector2.ONE, 1.0)
+	else:
+		var ids: Array = [pid]
+		if t.has("duo"):
+			ids.append(t["duo"])
+		for i in ids.size():
+			var f := UI.pic(DB.portrait(ids[i], "shout" if i == 0 else "determined"), Vector2(448, 448))
+			f.flip_h = right
+			var side := right if i == 0 else not right
+			if i == 1:
+				f.flip_h = not right
+			var x1 := (size.x - 400.0) if side else -48.0
+			f.position = Vector2(size.x if side else -448.0, -62)
+			root.add_child(f)
+			tw().tween_property(f, "position:x", x1, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+			tw().tween_property(f, "position:y", -76.0, 1.1)
 	var strip := ColorRect.new()
 	strip.color = Color(0.05, 0.05, 0.12, 0.85)
 	strip.size = Vector2(size.x + 40, 74)

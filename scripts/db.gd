@@ -51,12 +51,28 @@ func tex(path: String) -> Texture2D:
 	return _tex[path]
 
 
+## Illustrazione in alta risoluzione, o null se non esiste.
+func art(path: String) -> Texture2D:
+	if not _tex.has(path):
+		var f := "res://assets/" + path + ".webp"
+		_tex[path] = load(f) if ResourceLoader.exists(f) else null
+	return _tex[path]
+
+
 func free_textures() -> void:
 	_tex.clear()
 
 
+## Ritratto illustrato (assets/portraits_hd/<id>_<espressione>.webp, un file per espressione);
+## se manca l'espressione usa quella normale, se manca il personaggio il ritratto in pixel art.
 func portrait(id: String, expr := "normal") -> AtlasTexture:
 	var a := AtlasTexture.new()
+	for e: String in [expr, "normal"]:
+		var hd := art("portraits_hd/%s_%s" % [id, e])
+		if hd:
+			a.atlas = hd
+			a.region = Rect2(Vector2.ZERO, hd.get_size())
+			return a
 	a.atlas = tex("portraits/" + id)
 	a.region = Rect2(maxi(0, EXPR.find(expr)) * 112, 0, 112, 112)
 	return a
