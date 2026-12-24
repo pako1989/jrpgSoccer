@@ -1029,6 +1029,8 @@ func t_cup() -> bool:
 	game.chapter = 5
 	check(cup.open() and cup.pool().size() == 5, "coppa aperta con cinque squadre")
 	game.chapter = 15
+	for id: String in game.roster:          # a fine storia nessuno e' al livello 1
+		game.roster[id]["lv"] = 20
 	check(cup.pool().size() == 14, "quattordici squadre diverse %d" % cup.pool().size())
 	var rng := RandomNumberGenerator.new()
 	for i in 40:
