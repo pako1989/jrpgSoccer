@@ -26,11 +26,11 @@ POSES = {
     'kick1': P(tr=-14, y=93, x=80, aF=(86, 70), aB=(-86, -60), lF=(-70, -150), lB=(16, 0), fF=-60, e='shout'),
     'kick2': P(tr=6, y=95, x=84, aF=(-30, -10), aB=(60, 80), lF=(38, 14), lB=(-6, -8), fF=60, e='shout'),
     'kick3': P(tr=-18, y=94, x=82, aF=(-80, -60), aB=(80, 60), lF=(104, 100), lB=(-10, -4), fF=150, e='shout'),
-    'over0': P(rot=-70, x=88, y=74, tr=0, aF=(70, 50), aB=(-60, -40), lF=(20, -50), lB=(60, 20), fF=60, e='shout'),
-    'over1': P(rot=-125, x=88, y=74, tr=-6, aF=(80, 60), aB=(-70, -60), lF=(88, 74), lB=(-6, -60), fF=140, e='shout'),
-    'head0': P(y=74, tr=-24, hd=-18, aF=(70, 110), aB=(-60, -20), lF=(-10, -70), lB=(-34, -96), fF=0, fB=-20, e='shout'),
-    'head1': P(y=74, tr=30, hd=18, aF=(-60, -20), aB=(-70, -40), lF=(-10, -40), lB=(-30, -60), fF=20, fB=0, e='shout'),
-    'slide': P(rot=-58, x=66, y=124, tr=10, hd=18, aF=(-60, -30), aB=(70, 90), lF=(112, 112), lB=(120, 40), fF=190, fB=130, e='shout'),
+    'over0': P(rot=-70, x=92, y=84, tr=0, aF=(70, 50), aB=(-60, -40), lF=(20, -50), lB=(60, 20), fF=60, e='shout'),
+    'over1': P(rot=-125, x=92, y=74, tr=-6, aF=(80, 60), aB=(-70, -60), lF=(88, 74), lB=(-6, -60), fF=140, e='shout'),
+    'head0': P(y=88, tr=-24, hd=-18, aF=(70, 110), aB=(-60, -20), lF=(-10, -70), lB=(-34, -96), fF=0, fB=-20, e='shout'),
+    'head1': P(y=88, tr=30, hd=18, aF=(-60, -20), aB=(-70, -40), lF=(-10, -40), lB=(-30, -60), fF=20, fB=0, e='shout'),
+    'slide': P(rot=-52, x=76, y=136, tr=14, hd=22, aF=(70, 110), aB=(-30, -20), lF=(36, 32), lB=(66, -30), fF=112, fB=60, e='shout'),
     'stop': P(tr=-14, y=100, aF=(70, 60), aB=(-70, -50), lF=(50, 24), lB=(-36, -52), fF=110, fB=50),
     'block': P(tr=-8, y=88, aF=(60, 130), aB=(-60, 20), lF=(46, 8), lB=(-26, -44), fF=95, fB=40, e='pain'),
     'fall': P(rot=-62, x=88, y=120, tr=10, hd=8, aF=(80, 60), aB=(-80, -110), lF=(70, 40), lB=(30, -10), fF=100, e='pain'),
@@ -38,7 +38,7 @@ POSES = {
     'dive0': P(rot=50, x=76, y=94, tr=10, hd=-14, aF=(140, 160), aB=(120, 150), lF=(20, -40), lB=(-20, -40), fF=30, fB=10, e='shout'),
     'dive1': P(rot=84, x=70, y=80, tr=0, hd=-26, aF=(174, 178), aB=(162, 172), lF=(14, -26), lB=(-14, -20), fF=20, fB=10, e='shout'),
     'catch': P(tr=16, y=104, aF=(50, 100), aB=(44, 96), lF=(60, -30), lB=(-6, -70), fF=90, fB=10, e='determined'),
-    'win': P(tr=-6, y=84, hd=-6, aF=(165, 175), aB=(-160, -172), lF=(30, -50), lB=(-14, -40), fF=60, fB=20, e='happy'),
+    'win': P(tr=-6, y=94, up=1, hd=-6, aF=(165, 175), aB=(-160, -172), lF=(30, -50), lB=(-14, -40), fF=60, fB=20, e='happy'),
     'aura': P(tr=0, y=98, aF=(28, 60), aB=(-34, -4), lF=(22, 4), lB=(-22, -10), fF=92, fB=92, e='determined'),
 }
 ORDER = list(POSES)
@@ -47,6 +47,11 @@ ORDER = list(POSES)
 def dirv(a, l):
     r = math.radians(a)
     return (math.sin(r) * l, math.cos(r) * l)
+
+
+def band(c, p, a, w, col):
+    n = dirv(a + 90, w * .92)
+    c.line([(p[0] - n[0], p[1] - n[1]), (p[0] + n[0], p[1] + n[1])], col, 2.2)
 
 
 def add(p, v):
@@ -83,9 +88,7 @@ def figure(p, team, pose):
         c.shape(limb(knee, ank, 5.4 * big, 4.2), s1, L, sh=ss, off=(2, 1))
         mid = add(knee, dirv(a[1], 8))
         c.shape(limb(mid, ank, 6.0 * big, 4.6), s2, L, off=(2, 1))
-        t2 = add(knee, dirv(a[1], 9))
-        t3 = add(knee, dirv(a[1], 11))
-        c.shape(limb(t2, t3, 5.8 * big, 5.8 * big, 3), shade(trim, k), 0, sh=False)
+        band(c, add(knee, dirv(a[1], 8)), a[1], 5.8 * big, shade(trim, k))
         c.shape(limb(add(ank, dirv(foot, -2.5)), toe, 5, 3.8), shade(boot, k), L, off=(1, 1.6))
         c.shape(limb(h, add(h, dirv(a[0], 17)), 9.5 * big, 10 * big, 3), s3, L, off=(2.5, 1))
         return ank
@@ -107,7 +110,7 @@ def figure(p, team, pose):
             c.shape(limb(el, ha, 4.4 * big, 3.4), s1, L, sh=ss, off=(1.5, 1))
             c.shape(limb(ha, add(ha, dirv(a[1], 4)), 4, 3.6), s1, L, sh=ss, off=(1.2, 1))
             c.shape(limb(s, add(s, dirv(a[0], 11)), 6.8 * big, 7.2 * big, 3), cs, L, off=(2, 1))
-            c.shape(limb(add(s, dirv(a[0], 10.5)), add(s, dirv(a[0], 11.5)), 7 * big, 7 * big, 2), shade(trim, k), 0, sh=False)
+            band(c, add(s, dirv(a[0], 13)), a[0], 7 * big, shade(trim, k))
     arm(pose['aB'], True)
     leg(pose['lB'], pose['fB'], True)
     # busto
@@ -125,11 +128,14 @@ def figure(p, team, pose):
         for i, ch in enumerate(n):
             digit(c, T, ch, -5.5 * (len(n) - 1) / 2 * 1.3 + i * 7 + 1.5, -22, trim)
     leg(pose['lF'], pose['fF'], False)
+    if pose.get('up'):
+        arm(pose['aF'], False)
     hp = add(neck, dirv(180 - pose['tr'], 13))
     c.push(hp[0] + 2, hp[1], pose['tr'] * .35 + pose['hd'], .56)
     head(c, look, pose['e'], .8, 1.1)
     c.pop()
-    arm(pose['aF'], False)
+    if not pose.get('up'):
+        arm(pose['aF'], False)
     c.pop()
     return c.out(32)
 

@@ -119,6 +119,21 @@ def front_hair(c, look, L, t):
         c.shape(curve([(-30, -9, 1), (-14 + x, -14), (12 + x, -14), (30, -9, 1), (30, -16, 1), (12 + x, -21), (-14 + x, -21), (-30, -16, 1)]), b, L * .8, off=(1, 1.6))
 
 
+def head_back(c, look, L):
+    """Testa vista da dietro."""
+    sk, h, ec, st, ex = pal(look)
+    c.shape(curve([(-26, -14), (-24, 10), (-8, 28), (8, 28), (24, 10), (26, -14), (0, -34)]), sk, L)
+    if st in ('bald', 'coach'):
+        return
+    front_hair(c, look, L, 0)
+    low = 14 if st in ('buzz', 'short', 'mohawk') else 24
+    c.shape(curve([(-29, -12), (-28, 8), (-15, low), (0, low + 3), (15, low), (28, 8), (29, -12), (0, -30)]), h, 0, sh=shade(h, .34), off=(5, 4))
+    if ex == 'band':
+        c.shape([(-29, -14), (29, -14), (29, -7), (-29, -7)], rgb('#e8443a'), 0)
+    if st in ('ponytail', 'braid', 'long', 'rival'):
+        c.shape(curve([(-9, -14), (9, -14), (12, 20), (0, 44, 1), (-12, 20)]), light(h, .08), L, off=(3, 3))
+
+
 def eye(c, x, y, w, col, expr, L, side):
     """Occhio anni '90: alto, palpebra spessa, iride grande con riflesso."""
     if expr == 'happy':
@@ -146,7 +161,7 @@ def eye(c, x, y, w, col, expr, L, side):
     c.line([(x - s * w * .5, y + h * .85), (x + s * w * .6, y + h * .75)], shade(col, .6), 1)
 
 
-def head(c, look, expr='normal', t=0.35, L=1.0):
+def head(c, look, expr='normal', t=0.35, L=1.0, mini=False):
     sk, h, ec, st, ex = pal(look)
     ss = mix(sk, (170, 60, 70), .34)
     back_hair(c, look, L)
@@ -161,6 +176,9 @@ def head(c, look, expr='normal', t=0.35, L=1.0):
     # ombra della frangia
     if st not in ('buzz', 'bald', 'mohawk'):
         c.shape([(-30, -30), (30, -30), (30, -6), (12, -9), (0, -7), (-12, -9), (-30, -4)], ss, 0, sh=False, clip=fm)
+    if mini:
+        front_hair(c, look, L, t)
+        return
     wl, wr = 7.6 + t * .8, 7.6 - t * 2.2
     xl, xr = -12.5 + x, 11.5 + x * .92
     eye(c, xl, 3, wl, ec, expr, L, -1)
