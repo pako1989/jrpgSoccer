@@ -122,6 +122,12 @@ func wait(t: float) -> void:
 	await get_tree().create_timer(t, false).timeout
 
 
+## Attende un tween anche se e' gia' finito (con un fotogramma lento il segnale andrebbe perso).
+func done(t: Tween) -> void:
+	if t.is_valid() and t.is_running():
+		await t.finished
+
+
 func tw() -> Tween:
 	return create_tween()
 
@@ -280,7 +286,7 @@ func duel(e: Dictionary) -> void:
 	t.tween_property(sa, "position:x", -92.0, 0.42)
 	t.tween_property(b, "position:x", -46.0, 0.42)
 	t.tween_property(sd, "position:x", 96.0, 0.42)
-	await t.finished
+	await done(t)
 	var ac := Color.WHITE
 	if ao["tech"] != "":
 		await cutin(a.id, ao["tech"], a.team == 1)
@@ -338,7 +344,7 @@ func duel(e: Dictionary) -> void:
 				tw().tween_property(sd, "position:x", 20.0, 0.3)
 			t = tw()
 			t.tween_property(b, "position", Vector2(size.x * 0.6, -120), 0.42)
-			await t.finished
+			await done(t)
 			if ao["type"] == "onetwo" and e.get("target"):
 				var mate := _spr(e["target"].id, "kick3", size.x * 0.5, true, GROUND - 20)
 				tw().tween_property(mate, "position:x", size.x * 0.3, 0.15)
@@ -350,14 +356,14 @@ func duel(e: Dictionary) -> void:
 				t.tween_property(b, "position", Vector2(196, GROUND), 0.3)
 				t.tween_property(sa, "position:x", 150.0, 0.32)
 				Snd.play("pass", 1.2)
-				await t.finished
+				await done(t)
 				res = "TRIANGOLO!"
 			else:
 				res = "PASSATA!"
 		else:
 			t = tw()
 			t.tween_property(b, "position", sd.position + Vector2(-22, -44), 0.16)
-			await t.finished
+			await done(t)
 			_pose(sd, "block" if dop["type"] != "tackle" else "stop")
 			b.power = 0
 			Snd.play("tackle")
@@ -457,7 +463,7 @@ func shot(e: Dictionary) -> void:
 		var sb := _spr(q.id, "block", size.x * 0.7, true, GROUND - 6)
 		t = tw()
 		t.tween_property(sb, "position:x", 44.0, 0.2)
-		await t.finished
+		await done(t)
 		hit(0.6)
 		flash(0.5, 0.15)
 		_dust(Vector2(20, 10), col, 16, 200)
@@ -518,7 +524,7 @@ func save(e: Dictionary) -> void:
 	t.tween_property(b, "position", Vector2(gx - 158, ty), 0.3)
 	await wait(0.17)
 	_pose(k, "dive1")
-	await t.finished
+	await done(t)
 	if res == "goal":
 		_pose(k, "fall")
 		t = tw().set_parallel()
@@ -547,7 +553,7 @@ func save(e: Dictionary) -> void:
 			await wait(0.1)
 			_pose(k, "catch")
 			k.position = Vector2(gx - 100, GROUND)
-			b.position = Vector2(gx - 146, GROUND - 40)
+			b.position = Vector2(gx - 150, GROUND - 62)
 			shout("PARATA!", UI.GOLD if mine else UI.RED, 60, -92)
 		else:
 			t = tw().set_parallel()
@@ -605,7 +611,7 @@ func penalty(e: Dictionary) -> void:
 	_run = [s]
 	var t := tw()
 	t.tween_property(s, "position:x", -150.0, 0.55)
-	await t.finished
+	await done(t)
 	_run = []
 	_pose(s, "kick1")
 	await wait(0.18)
@@ -624,7 +630,7 @@ func penalty(e: Dictionary) -> void:
 	await wait(0.13)
 	if e["gk_dir"] != 1:
 		_pose(k, "dive1")
-	await t.finished
+	await done(t)
 	var good: bool = e["ok"] == (e["team"] == 0)
 	b.power = 0
 	if e["ok"]:

@@ -1,6 +1,7 @@
 .godot/
 build/
 *.apk
+*.idsig
 *.keystore
 __pycache__/
 *.log

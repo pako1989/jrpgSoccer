@@ -10,7 +10,7 @@ func _initialize() -> void:
 	var n := 24
 	var t0 := Time.get_ticks_msec()
 	var only := OS.get_cmdline_user_args()
-	for row: Array in [["molo", 1, 1, []], ["tigri", 4, 4, ["tiro_cometa"]], ["lago", 7, 7, ["tiro_cometa", "cometa_gemella"]], ["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]], ["falco", 12, 11, ["tiro_cometa", "cometa_gemella"]]]:
+	for row: Array in [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7, 7, ["tiro_cometa", "cometa_gemella"]], ["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]], ["falco", 12, 11, ["tiro_cometa", "cometa_gemella"]]]:
 		if not only.is_empty() and not row[0] in only:
 			continue
 		game.new_game()

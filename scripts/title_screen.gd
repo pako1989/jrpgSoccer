@@ -14,7 +14,7 @@ func _ready() -> void:
 	_ball.power = 1.0
 	_ball.scale = Vector2(1.4, 1.4)
 	add_child(_ball)
-	for x: Array in [["nico", 0.80, 232, "happy"], ["mira", 0.66, 236, "normal"], ["leo", 0.73, 300, "determined"]]:
+	for x: Array in [["nico", 0.90, 224, "happy"], ["mira", 0.55, 224, "normal"], ["leo", 0.73, 280, "determined"]]:
 		var f := UI.pic(DB.portrait(x[0], x[3]), Vector2(x[2], x[2]))
 		add_child(f)
 		f.anchor_left = x[1]

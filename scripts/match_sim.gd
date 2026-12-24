@@ -9,7 +9,7 @@ const CONTACT := 26.0
 const BOX := 330.0
 const BASE_COST := {"dribble": 4, "pass": 2, "onetwo": 10, "shot": 12, "tackle": 3, "intercept": 3, "block": 4, "save": 4}
 const BASE_LABEL := {"dribble": "Dribbling", "pass": "Passaggio", "onetwo": "Triangolo", "shot": "Tiro",
-	"tackle": "Contrasto", "intercept": "Intercetto", "block": "Blocco"}
+	"tackle": "Contrasto", "intercept": "Intercetto", "block": "Blocco", "save": "Parata"}
 const STAT_OF := {"dribble": "dri", "pass": "pas", "onetwo": "pas", "shot": "tir", "tackle": "con", "intercept": "int", "block": "blo", "save": "par"}
 ## Quanto conta ogni risposta del difensore contro ogni azione.
 const MATCHUP := {
@@ -132,10 +132,10 @@ func _kickoff(t: int) -> void:
 			best = p
 	best.pos = Vector2(W / 2 - dir_of(t) * 6, H / 2)
 	for p: Player in teams[1 - t]:     # gli avversari restano fuori dal cerchio
-		if p.pos.distance_to(Vector2(W / 2, H / 2)) < 150:
-			p.pos.x = W / 2 + dir_of(t) * 150
+		if p.pos.distance_to(Vector2(W / 2, H / 2)) < 200:
+			p.pos.x = W / 2 + dir_of(t) * 200
 	_give(best)
-	_duel_cd = 0.6
+	_duel_cd = 1.8
 	phase = Phase.RUN
 	_emit("kickoff", {"team": t})
 
@@ -370,7 +370,7 @@ func _att_options(p: Player, foe: Player, can_run: bool, front := false) -> Arra
 		if o["type"] == "shot":
 			o["chance"] = shot_chance(p, o["mult"], false)
 		elif foe:
-			o["chance"] = duel_chance(p, o, foe, _duel["def_opt"] if _duel.has("def_opt") and _duel.get("shown", true) else opt(foe, "tackle"))
+			o["chance"] = duel_chance(p, o, foe, opt(foe, "tackle"))
 	if can_run and not foe and not front:
 		out.append({"type": "cancel", "tech": "", "label": "Continua", "cost": 0, "mult": 1.0, "enabled": true})
 	return out
@@ -434,7 +434,7 @@ func duel_chance(a: Player, ao: Dictionary, d: Player, dop: Dictionary) -> float
 
 
 func _dist_factor(d: float) -> float:
-	return clampf(1.22 - (d - 100.0) / 900.0, 0.42, 1.22)
+	return clampf(1.22 - (d - 100.0) / 780.0, 0.32, 1.22)
 
 
 func _save_value(k: Player, mult: float) -> float:

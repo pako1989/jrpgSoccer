@@ -1,0 +1,244 @@
+extends SceneTree
+## Cattura le schermate: xvfb-run godot --path . --script res://tests/shots.gd -- cartella [nomi...]
+
+var out := "/tmp/shots"
+var game: Node
+var db: Node
+
+
+func snap(n: String) -> void:
+	await process_frame
+	await process_frame
+	root.get_texture().get_image().save_png("%s/%s.png" % [out, n])
+
+
+func secs(t: float) -> void:
+	await create_timer(t).timeout
+
+
+func _initialize() -> void:
+	var a := OS.get_cmdline_user_args()
+	if a.size() > 0:
+		out = a[0]
+	var want := a.slice(1)
+	DirAccess.make_dir_recursive_absolute(out)
+	await process_frame
+	game = root.get_node("Game")
+	db = root.get_node("DB")
+	game.save_path = "user://shots.json"
+	game.options["music"] = 0.0
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await secs(1.4)
+	for t in ["title", "options", "story", "hub", "squad", "formation", "training", "match", "duel", "shot", "save", "aerial", "pen", "result"]:
+		if want.is_empty() or t in want:
+			await call("s_" + t, main)
+	quit()
+
+
+func go(main: Control, s: Control) -> Control:
+	main.show_screen(s)
+	await secs(0.8)
+	return s
+
+
+func cls(n: String) -> GDScript:
+	return load("res://scripts/%s.gd" % n)
+
+
+func s_title(_m: Control) -> void:
+	await secs(1.2)
+	await snap("title")
+
+
+func s_options(m: Control) -> void:
+	var p: Control = cls("options_panel").new()
+	m._screen.add_child(p)
+	await snap("options")
+	p.queue_free()
+
+
+func s_story(m: Control) -> void:
+	var s: Control = cls("story_screen").new()
+	s.setup(db.chapters[0]["intro"].slice(6))
+	await go(m, s)
+	for i in 7:
+		s.advance()
+		await process_frame
+	s.advance()
+	await secs(0.3)
+	await snap("story")
+
+
+func s_hub(m: Control) -> void:
+	game.chapter = 1
+	game.stage = "match"
+	game.sessions = 3
+	await go(m, cls("hub_screen").new())
+	await snap("hub")
+
+
+func s_squad(m: Control) -> void:
+	game.roster["leo"]["lv"] = 7
+	game.learn("tiro_cometa")
+	await go(m, cls("squad_screen").new())
+	await snap("squad")
+
+
+func s_formation(m: Control) -> void:
+	var s := await go(m, cls("squad_screen").new())
+	s._set_tab(1)
+	await secs(0.2)
+	await snap("formation")
+
+
+func s_training(m: Control) -> void:
+	game.sessions = 3
+	var s := await go(m, cls("training_screen").new())
+	await snap("training_menu")
+	s._start()
+	await secs(0.5)
+	s.tap()
+	await secs(0.3)
+	await snap("training")
+
+
+func mk(m: Control, team := "falco", tut := false) -> Control:
+	var setup := cls("match_setup")
+	for id: String in game.roster:
+		game.roster[id]["lv"] = 10
+		game.roster[id]["techs"] = db.techs_at(id, 10)
+	game.learn("tiro_cometa")
+	game.learn("cometa_gemella")
+	game.learn("supernova")
+	var v: Control = cls("match_view").new()
+	v.setup(setup.ours(), setup.enemy(team, 12), {"night": team == "falco", "tutorial": tut, "seed": 5})
+	await go(m, v)
+	return v
+
+
+func s_match(m: Control) -> void:
+	var v := await mk(m, "tigri", true)
+	await secs(1.2)
+	await snap("match_tip")
+	for c in v.get_children():
+		if c is Button:
+			c.pressed.emit()
+	await secs(0.3)
+	for c in v.get_children():
+		if c is Button:
+			c.pressed.emit()
+	await secs(0.9)
+	await snap("match_run")
+	v._on_command()
+	await secs(0.3)
+	for c in v.get_children():
+		if c is Button:
+			c.pressed.emit()
+	await secs(0.5)
+	await snap("match_command")
+	var btn: Button = v._panel.find_children("*", "Button", true, false)[0]
+	btn.pressed.emit()
+	await secs(0.5)
+	await snap("match_target")
+	v._quit = true
+
+
+func scene(m: Control, team: String) -> Array:
+	var v := await mk(m, team)
+	v._quit = true
+	await secs(1.5)
+	return [v, v.sim, v._cut]
+
+
+func s_duel(m: Control) -> void:
+	var x := await scene(m, "tigri")
+	var s: Object = x[1]
+	var mira: Object = s.by_id(0, "mira")
+	var o: Object = s.by_id(1, "tig2")
+	s.carrier = mira
+	s._begin_duel(mira, o)
+	x[0]._decide()
+	await secs(0.4)
+	await snap("duel_panel")
+	x[0]._panel.queue_free()
+	x[2].duel({"att": mira, "def": o, "ao": s.opt(mira, "dribble", "passo_fantasma"), "dop": s.opt(o, "tackle"), "win": true, "target": null})
+	await secs(0.9)
+	await snap("duel_cutin")
+	await secs(1.0)
+	await snap("duel_win")
+
+
+func s_shot(m: Control) -> void:
+	var x := await scene(m, "falco")
+	var s: Object = x[1]
+	var leo: Object = s.by_id(0, "leo")
+	x[2].shot({"p": leo, "o": s.opt(leo, "shot", "cometa_gemella"), "aerial": false, "blockers": [{"p": s.by_id(1, "fal3"), "stop": false}], "stopped": null, "dist": 300.0})
+	await secs(0.7)
+	await snap("shot_1")
+	await secs(1.02)
+	await snap("shot_2")
+	await secs(0.5)
+	await snap("shot_3")
+	await secs(0.35)
+	await snap("shot_4")
+	await secs(0.35)
+	await snap("shot_5")
+
+
+func s_save(m: Control) -> void:
+	var x := await scene(m, "falco")
+	var s: Object = x[1]
+	var c: Object = s.by_id(1, "fal10")
+	var d: Object = s.by_id(0, "dario")
+	x[2].shot({"p": c, "o": s.opt(c, "shot", "artiglio_falco"), "aerial": false, "blockers": [], "stopped": null, "dist": 300.0})
+	await secs(3.2)
+	await snap("save_0")
+	x[2].save({"p": c, "o": s.opt(c, "shot", "artiglio_falco"), "gk": d, "ko": s.opt(d, "save", "mani_ferro"), "result": "catch"})
+	await secs(1.55)
+	await snap("save_1")
+	await secs(0.5)
+	await snap("save_2")
+	await secs(1.0)
+	var leo: Object = s.by_id(0, "leo")
+	x[2].shot({"p": leo, "o": s.opt(leo, "shot"), "aerial": false, "blockers": [], "stopped": null, "dist": 300.0})
+	await secs(1.5)
+	x[2].save({"p": leo, "o": s.opt(leo, "shot"), "gk": s.keeper(1), "ko": s.opt(s.keeper(1), "save"), "result": "goal"})
+	await secs(0.85)
+	await snap("goal_1")
+	await secs(1.2)
+	x[2].goal({"p": leo, "team": 0, "minute": 23}, "COMETE 1 - 0 FALCO NERO")
+	await secs(0.6)
+	await snap("goal_2")
+
+
+func s_aerial(m: Control) -> void:
+	var x := await scene(m, "lago")
+	var s: Object = x[1]
+	var n: Object = s.by_id(0, "nico")
+	x[2].shot({"p": n, "o": s.opt(n, "shot", "rovesciata_sole"), "aerial": true, "blockers": [], "stopped": null, "dist": 300.0})
+	await secs(1.72)
+	await snap("aerial_1")
+	await secs(0.35)
+	await snap("aerial_2")
+	await secs(0.4)
+	await snap("aerial_3")
+
+
+func s_pen(m: Control) -> void:
+	var x := await scene(m, "volpi")
+	var s: Object = x[1]
+	x[2].penalty({"p": s.by_id(0, "leo"), "gk": s.keeper(1), "ok": false, "team": 0, "shot_dir": 2, "gk_dir": 2})
+	await secs(1.05)
+	await snap("pen")
+
+
+func s_result(m: Control) -> void:
+	game.new_game()
+	var x := await scene(m, "tigri")
+	x[1].score = [3, 1]
+	x[1].by_id(0, "leo").goals = 2
+	var r: Control = cls("result_screen").new()
+	r.setup(x[1], 5, false)
+	await go(m, r)
+	await snap("result")
