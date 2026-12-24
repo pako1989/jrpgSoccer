@@ -1,0 +1,86 @@
+{
+"_comment": "s = [dribbling, passaggio, tiro, contrasto, intercetto, blocco, velocita, parata, grinta] al livello 1. look = [pelle 0-3, stile capelli, colore capelli, colore occhi, extra]",
+"cometa": {"name": "Comete di Porto Sereno", "short": "COMETE", "shirt": "#f07a20", "trim": "#ffffff", "shorts": "#1d2f6b", "socks": "#f07a20", "gk": "#2f9e5b", "level": 1, "formation": "4-3-3", "players": [
+ {"id":"dario",  "name":"Dario Montesi",  "short":"Dario",  "num":1,  "role":"GK", "s":[8,16,8,10,12,14,14,26,120], "look":[0,"ponytail","#23232f","#3a7a55",""]},
+ {"id":"tino",   "name":"Tino Salvi",     "short":"Tino",   "num":3,  "role":"DF", "s":[17,17,12,18,18,14,25,6,105], "look":[1,"bowl","#c98a3a","#6a4a2a","freckles"]},
+ {"id":"bruno",  "name":"Bruno Rocca",    "short":"Bruno",  "num":4,  "role":"DF", "s":[11,14,16,25,17,27,14,9,130], "look":[1,"buzz","#6b4226","#4a3020","brows"]},
+ {"id":"elia",   "name":"Elia Marchetti", "short":"Elia",   "num":5,  "role":"DF", "s":[13,20,10,17,26,18,17,8,110], "look":[0,"bob","#4b6fae","#36507a","glasses"]},
+ {"id":"sandro", "name":"Sandro Pace",    "short":"Sandro", "num":2,  "role":"DF", "s":[13,15,11,21,18,20,18,7,115], "look":[2,"short","#2b2320","#3b2a1c",""]},
+ {"id":"gemma",  "name":"Gemma Riva",     "short":"Gemma",  "num":6,  "role":"MF", "s":[18,27,16,16,20,13,19,6,120], "look":[0,"bob","#d1453b","#3f8f6a",""]},
+ {"id":"omar",   "name":"Omar Diallo",    "short":"Omar",   "num":8,  "role":"MF", "s":[19,20,17,22,20,17,22,6,145], "look":[3,"curly","#1f1a1c","#5b3a22",""]},
+ {"id":"mira",   "name":"Mira Solari",    "short":"Mira",   "num":7,  "role":"MF", "s":[27,21,18,15,18,10,25,5,115], "look":[1,"braid","#c9cfe2","#7a5bc0",""]},
+ {"id":"pietro", "name":"Pietro Lupi",    "short":"Pietro", "num":11, "role":"FW", "s":[20,17,23,13,13,13,23,6,110], "look":[0,"swept","#7a4bb0","#7a4bb0",""]},
+ {"id":"leo",    "name":"Leo Astori",     "short":"Leo",    "num":10, "role":"FW", "s":[25,22,26,15,16,12,22,6,135], "look":[1,"spiky","#27407e","#2f6fd0","band"]},
+ {"id":"nico",   "name":"Nico Brera",     "short":"Nico",   "num":9,  "role":"FW", "s":[21,18,27,13,13,14,21,6,120], "look":[0,"wavy","#efc24a","#2f8fc0",""]}
+]},
+"molo": {"name": "Gabbiani del Molo", "short": "GABBIANI", "shirt": "#7cc4ee", "trim": "#ffffff", "shorts": "#ffffff", "socks": "#7cc4ee", "gk": "#d9b23a", "level": 1, "formation": "4-4-2", "players": [
+ {"id":"molo1", "name":"Gino Scoglio",   "short":"Scoglio", "num":1,  "role":"GK", "s":[6,12,6,9,10,12,12,21,95], "look":[2,"buzz","#3a2a20","#3b2a1c","brows"]},
+ {"id":"molo2", "name":"Ugo Rete",       "short":"Rete",    "num":2,  "role":"DF", "s":[10,12,9,17,14,17,15,5,90], "look":[1,"short","#7a4a22","#5a3a20",""]},
+ {"id":"molo3", "name":"Remo Ancora",    "short":"Ancora",  "num":3,  "role":"DF", "s":[10,12,9,19,13,19,13,5,95], "look":[2,"mohawk","#23232f","#3b2a1c",""]},
+ {"id":"molo4", "name":"Lino Boa",       "short":"Boa",     "num":4,  "role":"DF", "s":[9,13,8,17,15,18,14,5,90], "look":[0,"bowl","#8f5a2a","#4a6a8a",""]},
+ {"id":"molo5", "name":"Aldo Prua",      "short":"Prua",    "num":5,  "role":"DF", "s":[11,12,9,16,16,16,16,5,90], "look":[1,"curly","#4a3020","#4a3020","freckles"]},
+ {"id":"molo6", "name":"Dino Randa",     "short":"Randa",   "num":6,  "role":"MF", "s":[15,17,13,15,15,12,17,5,95], "look":[2,"short","#c9a050","#4a6a8a",""]},
+ {"id":"molo7", "name":"Marta Onda",     "short":"Onda",    "num":7,  "role":"MF", "s":[18,17,13,13,14,10,20,5,95], "look":[1,"ponytail","#2f7a8a","#2f7a8a",""]},
+ {"id":"molo8", "name":"Berto Molo",     "short":"Molo",    "num":8,  "role":"MF", "s":[14,16,14,16,15,13,16,5,100], "look":[2,"spiky","#6b4226","#4a3020",""]},
+ {"id":"molo9", "name":"Fulvio Vela",    "short":"Vela",    "num":10, "role":"MF", "s":[16,18,15,13,14,11,18,5,100], "look":[0,"wavy","#b06a3a","#3f8f6a",""]},
+ {"id":"molo10","name":"Toni Maroso",    "short":"Maroso",  "num":9,  "role":"FW", "s":[17,14,21,11,10,11,18,5,110], "look":[2,"swept","#e8e2cc","#2f8fc0","scar"]},
+ {"id":"molo11","name":"Zeno Rema",      "short":"Rema",    "num":11, "role":"FW", "s":[17,14,18,11,10,10,19,5,95], "look":[1,"bob","#3a4a6a","#36507a",""]}
+]},
+"tigri": {"name": "Tigri di Ferroalto", "short": "TIGRI", "shirt": "#f2c12e", "trim": "#1c1c22", "shorts": "#1c1c22", "socks": "#f2c12e", "gk": "#8a8f9c", "level": 4, "formation": "4-3-3", "players": [
+ {"id":"tig1", "name":"Ivano Maglio",    "short":"Maglio",  "num":1,  "role":"GK", "s":[6,12,8,12,11,16,12,23,110], "look":[1,"mohawk","#b0402a","#5a3a20","scar"]},
+ {"id":"tig2", "name":"Rocco Incudine",  "short":"Incudine","num":2,  "role":"DF", "s":[10,12,11,23,13,21,13,5,110], "look":[2,"buzz","#23232f","#3b2a1c","brows"]},
+ {"id":"tig3", "name":"Vito Lamiera",    "short":"Lamiera", "num":3,  "role":"DF", "s":[10,12,10,21,14,21,14,5,105], "look":[1,"short","#7a4a22","#4a3020",""]},
+ {"id":"tig4", "name":"Gaspare Tornio",  "short":"Tornio",  "num":4,  "role":"DF", "s":[10,12,12,22,14,23,12,5,110], "look":[0,"buzz","#a8622a","#4a6a8a","brows"]},
+ {"id":"tig5", "name":"Manlio Bullone",  "short":"Bullone", "num":5,  "role":"DF", "s":[12,12,10,20,15,19,16,5,105], "look":[3,"short","#1f1a1c","#3b2a1c",""]},
+ {"id":"tig6", "name":"Ezio Fornace",    "short":"Fornace", "num":6,  "role":"MF", "s":[17,16,17,22,15,16,16,5,110], "look":[1,"spiky","#c0392b","#8a3020",""]},
+ {"id":"tig7", "name":"Carla Scintilla", "short":"Scintilla","num":7, "role":"MF", "s":[20,18,15,19,16,12,20,5,105], "look":[1,"bob","#e07a2a","#6a4a2a",""]},
+ {"id":"tig8", "name":"Orso Pressa",     "short":"Pressa",  "num":8,  "role":"MF", "s":[16,16,16,23,15,18,14,5,115], "look":[2,"curly","#3a2a20","#3b2a1c","brows"]},
+ {"id":"tig9", "name":"Max Lima",        "short":"Lima",    "num":11, "role":"FW", "s":[18,15,20,15,11,12,19,5,105], "look":[0,"swept","#4a4a5a","#4a6a8a",""]},
+ {"id":"tig10","name":"Tancredi Zanna",  "short":"Zanna",   "num":10, "role":"FW", "s":[23,16,27,20,13,15,19,5,135], "look":[2,"wild","#e0a02a","#c07a1a","scar"]},
+ {"id":"tig11","name":"Duilio Martello", "short":"Martello","num":9,  "role":"FW", "s":[17,14,22,16,10,14,16,5,110], "look":[1,"buzz","#2b2320","#3b2a1c","brows"]}
+]},
+"lago": {"name": "Cristalli di Lagoscuro", "short": "CRISTALLI", "shirt": "#6a5bd0", "trim": "#bff0ff", "shorts": "#ffffff", "socks": "#6a5bd0", "gk": "#bfe9f7", "level": 7, "formation": "5-3-2", "players": [
+ {"id":"lag1", "name":"Nevio Brina",     "short":"Brina",   "num":1,  "role":"GK", "s":[8,16,8,12,14,16,16,29,140], "look":[0,"long","#dff4ff","#4ab0e0",""]},
+ {"id":"lag2", "name":"Ada Gelo",        "short":"Gelo",    "num":2,  "role":"DF", "s":[12,16,9,17,21,19,17,5,105], "look":[0,"bob","#9fd0f0","#4a8ac0",""]},
+ {"id":"lag3", "name":"Silvio Nebbia",   "short":"Nebbia",  "num":3,  "role":"DF", "s":[12,16,9,18,22,19,16,5,105], "look":[0,"swept","#b8bccb","#6a7a9a",""]},
+ {"id":"lag4", "name":"Corrado Lastra",  "short":"Lastra",  "num":4,  "role":"DF", "s":[10,14,10,20,19,24,13,5,115], "look":[1,"buzz","#8a93a8","#4a6a8a","brows"]},
+ {"id":"lag5", "name":"Leda Stilla",     "short":"Stilla",  "num":5,  "role":"DF", "s":[12,16,9,17,22,18,17,5,105], "look":[0,"braid","#5a6ac0","#5a6ac0",""]},
+ {"id":"lag6", "name":"Igor Fondale",    "short":"Fondale", "num":6,  "role":"DF", "s":[12,14,10,19,19,21,15,5,105], "look":[0,"short","#35405a","#36507a",""]},
+ {"id":"lag7", "name":"Milo Riflesso",   "short":"Riflesso","num":7,  "role":"MF", "s":[19,20,15,16,20,13,19,5,110], "look":[0,"wavy","#7fd0d8","#2f8f9a","glasses"]},
+ {"id":"lag8", "name":"Vera Corrente",   "short":"Corrente","num":8,  "role":"MF", "s":[18,22,15,16,21,13,19,5,110], "look":[1,"ponytail","#8a5bd0","#7a4bb0",""]},
+ {"id":"lag9", "name":"Tullio Onice",    "short":"Onice",   "num":10, "role":"MF", "s":[20,23,18,16,19,13,18,5,115], "look":[2,"long","#23232f","#4ab0e0",""]},
+ {"id":"lag10","name":"Edda Cristallo",  "short":"Cristallo","num":9, "role":"FW", "s":[21,18,23,13,14,11,21,5,115], "look":[0,"spiky","#bff0ff","#4a8ac0",""]},
+ {"id":"lag11","name":"Fosco Ombra",     "short":"Ombra",   "num":11, "role":"FW", "s":[20,17,22,13,14,11,20,5,110], "look":[0,"bowl","#3a3560","#6a5bd0",""]}
+]},
+"volpi": {"name": "Volpi di Montevento", "short": "VOLPI", "shirt": "#d8342c", "trim": "#fff3dc", "shorts": "#fff3dc", "socks": "#d8342c", "gk": "#e8842a", "level": 10, "formation": "3-5-2", "players": [
+ {"id":"vol1", "name":"Fiamma Tana",     "short":"Tana",    "num":1,  "role":"GK", "s":[10,16,8,12,14,15,20,26,125], "look":[1,"ponytail","#e0702a","#6a4a2a",""]},
+ {"id":"vol2", "name":"Ciro Raffica",    "short":"Raffica", "num":2,  "role":"DF", "s":[15,16,11,19,18,17,22,5,110], "look":[2,"spiky","#8a3020","#5a3a20",""]},
+ {"id":"vol3", "name":"Delio Crinale",   "short":"Crinale", "num":3,  "role":"DF", "s":[13,15,11,21,17,20,19,5,110], "look":[1,"short","#b0602a","#4a3020","brows"]},
+ {"id":"vol4", "name":"Ines Sentiero",   "short":"Sentiero","num":4,  "role":"DF", "s":[15,17,11,18,20,17,22,5,110], "look":[1,"braid","#6b3a22","#3f8f6a","freckles"]},
+ {"id":"vol5", "name":"Gildo Folata",    "short":"Folata",  "num":5,  "role":"MF", "s":[20,19,14,17,18,13,24,5,115], "look":[0,"wavy","#e0702a","#3f8f6a",""]},
+ {"id":"vol6", "name":"Moreno Bosco",    "short":"Bosco",   "num":6,  "role":"MF", "s":[18,19,15,20,18,16,20,5,115], "look":[3,"curly","#2b2320","#3b2a1c",""]},
+ {"id":"vol7", "name":"Lara Astuzia",    "short":"Astuzia", "num":7,  "role":"MF", "s":[24,22,18,16,20,11,25,5,125], "look":[0,"wild","#d8602a","#c07a1a",""]},
+ {"id":"vol8", "name":"Sauro Vetta",     "short":"Vetta",   "num":8,  "role":"MF", "s":[20,20,16,18,18,14,21,5,115], "look":[1,"swept","#4a3020","#4a3020",""]},
+ {"id":"vol9", "name":"Rino Brezza",     "short":"Brezza",  "num":11, "role":"MF", "s":[21,19,15,16,17,12,26,5,115], "look":[1,"bowl","#c98a3a","#6a4a2a","band"]},
+ {"id":"vol10","name":"Luca Volpe",      "short":"L. Volpe","num":10, "role":"FW", "s":[25,20,24,15,16,11,26,5,130], "look":[1,"twinA","#e8842a","#4a8a3a",""]},
+ {"id":"vol11","name":"Lino Volpe",      "short":"T. Volpe","num":9,  "role":"FW", "s":[25,20,24,15,16,11,26,5,130], "look":[1,"twinB","#e8842a","#4a8a3a",""]}
+]},
+"falco": {"name": "Accademia Falco Nero", "short": "FALCO NERO", "shirt": "#23232d", "trim": "#d02440", "shorts": "#23232d", "socks": "#d02440", "gk": "#7a1f3a", "level": 14, "formation": "4-3-3", "players": [
+ {"id":"fal1", "name":"Ottone Bastione", "short":"Bastione","num":1,  "role":"GK", "s":[9,17,10,14,15,18,16,29,150], "look":[1,"swept","#5a5f70","#8a2a3a","brows"]},
+ {"id":"fal2", "name":"Attilio Lama",    "short":"Lama",    "num":2,  "role":"DF", "s":[16,18,13,22,20,20,21,6,120], "look":[0,"short","#23232f","#36507a",""]},
+ {"id":"fal3", "name":"Saverio Torre",   "short":"Torre",   "num":3,  "role":"DF", "s":[13,16,13,24,19,26,17,6,130], "look":[2,"buzz","#1f1a1c","#3b2a1c","brows"]},
+ {"id":"fal4", "name":"Gaia Scudo",      "short":"Scudo",   "num":4,  "role":"DF", "s":[14,18,12,22,23,23,19,6,125], "look":[1,"ponytail","#8a2a3a","#8a2a3a",""]},
+ {"id":"fal5", "name":"Livio Freccia",   "short":"Freccia", "num":5,  "role":"DF", "s":[18,18,13,21,21,18,24,6,120], "look":[0,"spiky","#d8d8e0","#6a7a9a",""]},
+ {"id":"fal6", "name":"Dante Cenere",    "short":"Cenere",  "num":6,  "role":"MF", "s":[21,22,18,22,21,17,21,6,130], "look":[1,"long","#8a8f9c","#6a7a9a",""]},
+ {"id":"fal7", "name":"Selene Notte",    "short":"Notte",   "num":7,  "role":"MF", "s":[24,25,19,19,23,14,23,6,130], "look":[0,"long","#3a2f5a","#8a5bd0",""]},
+ {"id":"fal8", "name":"Bastian Gelso",   "short":"Gelso",   "num":8,  "role":"MF", "s":[21,22,18,24,20,18,20,6,135], "look":[3,"mohawk","#d02440","#3b2a1c",""]},
+ {"id":"fal9", "name":"Yuri Tempesta",   "short":"Tempesta","num":11, "role":"FW", "s":[24,20,25,16,16,13,25,6,125], "look":[0,"wavy","#4a7ac0","#2f6fd0",""]},
+ {"id":"fal10","name":"Riccardo Corvi",  "short":"Corvi",   "num":10, "role":"FW", "s":[28,23,30,19,19,15,25,6,155], "look":[0,"rival","#16161f","#c0203a",""]},
+ {"id":"fal11","name":"Emil Artigli",    "short":"Artigli", "num":9,  "role":"FW", "s":[22,18,26,17,15,15,22,6,125], "look":[2,"wild","#5a2a30","#8a2a3a","scar"]}
+]},
+"_npc": {"players": [
+ {"id":"mister", "name":"Mister Gallo", "short":"Mister Gallo", "look":[1,"coach","#8a8f9c","#4a3020","brows"], "coat":"#2d5a8a"},
+ {"id":"nonna",  "name":"Nonna Ada",    "short":"Nonna Ada",    "look":[0,"bun","#d8d8e0","#4a6a8a","glasses"], "coat":"#8a4a7a"},
+ {"id":"preside","name":"Preside Valli","short":"Preside Valli","look":[0,"bald","#8a8f9c","#36507a","glasses"], "coat":"#4a4a5a"}
+]}
+}
