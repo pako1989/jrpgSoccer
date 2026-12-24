@@ -12,6 +12,11 @@
  {"id":"pietro", "name":"Pietro Lupi",    "short":"Pietro", "num":11, "role":"FW", "s":[20,17,23,13,13,13,23,6,110], "look":[0,"swept","#7a4bb0","#7a4bb0",""]},
  {"id":"leo",    "name":"Leo Astori",     "short":"Leo",    "num":10, "role":"FW", "s":[25,22,26,15,16,12,22,6,135], "look":[1,"spiky","#27407e","#2f6fd0","band"]},
  {"id":"nico",   "name":"Nico Brera",     "short":"Nico",   "num":9,  "role":"FW", "s":[21,18,27,13,13,14,21,6,120], "look":[0,"wavy","#efc24a","#2f8fc0",""]}
+], "bench": [
+ {"id":"sveva",  "name":"Sveva Moro",     "short":"Sveva",  "num":12, "role":"GK", "join":1, "s":[9,17,7,10,14,12,19,24,130], "look":[1,"short","#7a2f4a","#4a8a3a","freckles"]},
+ {"id":"ivo",    "name":"Ivo Tessari",    "short":"Ivo",    "num":13, "role":"DF", "join":1, "s":[12,18,10,19,23,19,20,6,120], "look":[2,"mohawk","#3f7a6a","#3b2a1c",""]},
+ {"id":"delia",  "name":"Delia Conti",    "short":"Delia",  "num":14, "role":"MF", "join":1, "s":[20,24,20,14,17,11,20,5,125], "look":[3,"ponytail","#2b1a20","#5b3a22","band"]},
+ {"id":"febo",   "name":"Febo Santi",     "short":"Febo",   "num":15, "role":"FW", "join":1, "s":[23,16,23,12,12,10,28,5,110], "look":[0,"spiky","#e2703a","#3f8f6a",""]}
 ]},
 "molo": {"name": "Gabbiani del Molo", "short": "GABBIANI", "shirt": "#7cc4ee", "trim": "#ffffff", "shorts": "#ffffff", "socks": "#7cc4ee", "gk": "#d9b23a", "level": 2, "formation": "4-4-2", "players": [
  {"id":"molo1", "name":"Gino Scoglio",   "short":"Scoglio", "num":1,  "role":"GK", "s":[6,12,6,9,10,12,12,21,95], "look":[2,"buzz","#3a2a20","#3b2a1c","brows"]},

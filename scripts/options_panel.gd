@@ -11,20 +11,19 @@ func _ready() -> void:
 	c.add_child(p)
 	var v := UI.vbox(7)
 	p.add_child(v)
-	v.add_child(UI.label("Opzioni", 30, UI.GOLD))
+	var close := UI.button("Chiudi", func() -> void:
+		Game.save_options()
+		queue_free(), Vector2(180, 38))
+	v.add_child(_row("Opzioni", close))
 	for k: Array in [["music", "Musica"], ["sfx", "Effetti"]]:
 		v.add_child(_row(k[1], _volume(k[0])))
+	v.add_child(_row("Difficoltà (dalla prossima partita)", _cycle("difficulty", MatchSetup.DIFF_NAMES)))
 	v.add_child(_row("Durata partita", _cycle("half", ["Breve", "Normale", "Lunga"])))
 	v.add_child(_row("Scene d'azione", _toggle("fast", "Rapide", "Complete")))
 	var h := UI.hbox(8)
 	for k: Array in [["vibrate", "Vibrazione"], ["flash", "Lampi"], ["shake", "Scosse"]]:
 		h.add_child(_toggle(k[0], k[1] + ": sì", k[1] + ": no", 140))
 	v.add_child(h)
-	var b := UI.button("Chiudi", func() -> void:
-		Game.save_options()
-		queue_free(), Vector2(160, 40))
-	b.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	v.add_child(b)
 
 
 func _row(t: String, c: Control) -> Control:

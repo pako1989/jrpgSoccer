@@ -103,5 +103,8 @@ def job(a):
 
 if __name__ == '__main__':
     from concurrent.futures import ProcessPoolExecutor
+    jobs = [(p, t) for k, t in D.items() if k[0] != '_' for p in t['players'] + t.get('bench', [])]
+    if len(sys.argv) > 1:
+        jobs = [j for j in jobs if j[0]['id'] in sys.argv[1:]]
     with ProcessPoolExecutor(4) as ex:
-        list(ex.map(job, [(p, t) for k, t in D.items() if k[0] != '_' for p in t['players']]))
+        list(ex.map(job, jobs))

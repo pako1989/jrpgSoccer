@@ -10,6 +10,9 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **COMANDI:** ferma l'azione per passare o tirare.
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
 - **Grinta (G):** serve per le tecniche speciali. Anche i portieri si stancano a forza di parare.
+- **Tecniche combinate:** servono due giocatori vicini, e tutti e due spendono grinta.
+- **Cambi:** correndo ci si stanca e si rende meno. Dal capitolo 2 ci sono quattro riserve e tre cambi a partita (Pausa o intervallo).
+- **Difficoltà:** Facile, Normale o Difficile, modificabile nelle Opzioni.
 - **Tra le partite:** allenamenti, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico.
 
 ## Aprire il progetto
@@ -33,7 +36,7 @@ Se cambi l'aspetto di un personaggio in `data/teams.json`, rilancia `tools/gen_p
 ```bash
 godot --headless --path . --import
 godot --headless --path . --script res://tests/run_tests.gd
-godot --headless --path . --script res://tests/balance.gd -- falco
+godot --headless --path . --script res://tests/balance.gd -- falco n=24 caso=0.25
 tools/export_apk.sh percorso/della/chiave.keystore
 ```
 

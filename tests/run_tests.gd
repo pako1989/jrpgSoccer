@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "sim", "pens", "layout", "touch", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "sim", "pens", "layout", "touch", "halftime", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -33,7 +33,7 @@ func _initialize() -> void:
 func t_data() -> bool:
 	for k: String in db.teams:
 		var ps: Array = db.teams[k]["players"]
-		for p: Dictionary in ps:
+		for p: Dictionary in ps + db.teams[k].get("bench", []):
 			check(ResourceLoader.exists("res://assets/portraits/%s.png" % p["id"]), "ritratto " + p["id"])
 			if k[0] != "_":
 				check(ResourceLoader.exists("res://assets/field/%s.png" % p["id"]) and ResourceLoader.exists("res://assets/action/%s.png" % p["id"]), "sprite " + p["id"])
@@ -122,6 +122,94 @@ func t_progress() -> bool:
 	for t: String in ["scatto_cometa"]:
 		check(t in game.roster["leo"]["techs"], "tecnica per livello")
 	game.new_game()
+	return true
+
+
+## Un salvataggio della 0.1.0 (senza riserve) si apre e riceve le riserve al livello giusto.
+func t_oldsave() -> bool:
+	game.new_game()
+	var starters: Array = game.order.duplicate()
+	var ros := {}
+	for id: String in starters:
+		ros[id] = {"lv": 9, "xp": 30, "bonus": {"tir": 2}, "techs": []}
+	var old := {"version": 1, "chapter": 3, "stage": "match", "sessions": 2, "formation": "4-4-2", "order": starters,
+		"roster": ros, "wins": 3, "losses": 1, "goals": {"leo": 5}, "tutorial_done": true}
+	check(game.from_dict(JSON.parse_string(JSON.stringify(old))), "salvataggio 0.1.0 accettato")
+	check(game.chapter == 3 and game.formation == "4-4-2" and game.roster["leo"]["lv"] == 9 and game.roster["leo"]["bonus"]["tir"] == 2, "progressi conservati")
+	check(game.bench().size() == 4 and game.order == starters, "riserve aggiunte %s" % [game.bench()])
+	check(game.roster["febo"]["lv"] == 9, "livello delle riserve %d" % game.roster["febo"]["lv"])
+	check("diga_porto" in game.roster["bruno"]["techs"], "tecniche nuove nei salvataggi vecchi")
+	game.order[0] = "sveva"
+	game.order[10] = "febo"
+	check(game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict()))) and game.order[0] == "sveva" and "nico" in game.bench(), "formazione con riserve salvata")
+	game.new_game()
+	check(game.bench().is_empty(), "nessuna riserva nel primo capitolo")
+	game.chapter = 1
+	check(game.bench().size() == 4, "riserve dopo il primo capitolo")
+	game.new_game()
+	return true
+
+
+func t_difficulty() -> bool:
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	var last := 0
+	for i in 3:
+		game.options["difficulty"] = i
+		var v := int(setup.enemy("falco", 12)["players"][9]["stats"]["tir"])
+		check(v > last, "avversari piu' forti a difficolta' %d" % i)
+		last = v
+	game.options["difficulty"] = 1
+	return true
+
+
+func t_subs() -> bool:
+	game.new_game()
+	game.chapter = 1
+	var m := new_sim("tigri", 3, [true, false])
+	var out: Object = m.carrier
+	var febo: Object = m.bench[0].filter(func(p: Object) -> bool: return p.id == "febo")[0]
+	var sveva: Object = m.bench[0].filter(func(p: Object) -> bool: return p.id == "sveva")[0]
+	check(not m.substitute(out, sveva), "un portiere non gioca fuori porta")
+	check(not m.substitute(m.keeper(0), febo), "in porta solo un portiere")
+	check(m.substitute(out, febo) and m.carrier == febo and febo.pos == out.pos and febo.role == out.role, "il cambio eredita palla e posizione")
+	check(not m.substitute(febo, out), "chi esce non rientra")
+	check(m.substitute(m.keeper(0), sveva) and m.keeper(0) == sveva, "cambio del portiere")
+	check(m.substitute(m.teams[0][1], m.bench[0][0]) and m.subs_left(0) == 0, "tre cambi")
+	check(not m.substitute(m.teams[0][2], m.bench[0][0]), "il quarto cambio e' rifiutato")
+	check(m.played(0).size() == 14 and m.teams[0].size() == 11, "giocatori contati")
+	var n := 0
+	while m.phase != 3 and n < 60000:
+		n += 1
+		if m.phase == 2:
+			m.choose(m.decision["options"].filter(func(o: Dictionary) -> bool: return o["enabled"])[0])
+		else:
+			m.tick(1.0 / 30.0)
+		m.events.clear()
+	check(m.phase == 3, "partita con cambi finisce")
+	check(m.teams[0][5].fresh < 0.75 and m.teams[0][5].fresh > 0.1, "energia a fine partita %.2f" % m.teams[0][5].fresh)
+	game.new_game()
+	return true
+
+
+func t_duo() -> bool:
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var nico: Object = m.by_id(0, "nico")
+	leo.techs = ["cometa_gemella"]
+	leo.pos = Vector2(1200, 480)
+	nico.pos = Vector2(1200, 700)
+	check(m._tech_opts(leo, "shot")[0]["enabled"], "combinata disponibile")
+	var gp: float = nico.gp
+	m._begin_shot(leo, m.opt(leo, "shot", "cometa_gemella"), false, null)
+	check(is_equal_approx(nico.gp, gp - 16.0), "il compagno paga una volta la grinta")
+	m.phase = 0
+	leo.gp = leo.gp_max
+	nico.pos = Vector2(200, 480)
+	var o: Dictionary = m._tech_opts(leo, "shot")[0]
+	check(not o["enabled"] and o["note"] == "Nico lontano", "compagno lontano")
+	m.teams[0].erase(nico)
+	check(m._tech_opts(leo, "shot").is_empty(), "compagno fuori dal campo")
 	return true
 
 
@@ -241,6 +329,10 @@ func tap(c: Control) -> void:
 	await touch(at, false)
 
 
+func is_a(n: Node, cls: String) -> bool:
+	return n != null and n.get_script() != null and n.get_script().get_global_name() == cls
+
+
 func press(v: Control, text: String) -> bool:
 	for b: Control in v.find_children("*", "Button", true, false):
 		if not b.is_visible_in_tree() or b.is_queued_for_deletion():
@@ -257,6 +349,7 @@ func press(v: Control, text: String) -> bool:
 ## Tocchi veri sullo schermo: levetta, COMANDI, passaggio, pausa.
 func t_touch() -> bool:
 	game.new_game()
+	game.chapter = 1
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await create_timer(0.6).timeout
@@ -282,6 +375,14 @@ func t_touch() -> bool:
 	check(await press(v, "II"), "pausa")
 	check(await press(v, "Riprendi"), "riprendi")
 	check(not v._busy, "si riparte dopo la pausa")
+	check(await press(v, "II") and await press(v, "Cambi (3)"), "apre i cambi")
+	check(await press(v, "Nico  Att") and await press(v, "Febo  Att") and await press(v, "CAMBIA") and await press(v, "Fatto"), "cambio con i tocchi")
+	while v._busy:
+		await process_frame
+	check(v.sim.by_id(0, "febo") != null and v.sim.by_id(0, "nico") == null and v._spr.size() == 22 and v._spr.has(v.sim.by_id(0, "febo")), "Febo in campo al posto di Nico")
+	await process_frame
+	await process_frame
+	p = v.sim.carrier
 	v.sim._duel_cd = 9.0
 	check(await press(v, "COMANDI"), "pulsante comandi")
 	await create_timer(0.3).timeout
@@ -291,6 +392,41 @@ func t_touch() -> bool:
 	check(await press(v, "PASSA"), "conferma passaggio")
 	await create_timer(0.1).timeout
 	check(v.sim.carrier == null or v.sim.carrier != p, "palla passata")
+	main.queue_free()
+	await process_frame
+	return true
+
+
+## Intervallo senza scelte automatiche: storia, poi cambi, poi si riparte.
+func t_halftime() -> bool:
+	game.new_game()
+	game.chapter = 4
+	game.stage = "match"
+	game.tutorial_done = true
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await create_timer(0.6).timeout
+	main.play_match("falco", 12, false)
+	await create_timer(1.0).timeout
+	var v: Control = main._screen
+	while v._busy:
+		await process_frame
+	v.sim.clock = 44.999
+	v.sim._duel_cd = 9.0
+	var t0 := Time.get_ticks_msec()
+	while not is_a(v._panel, "SubsPanel") and Time.get_ticks_msec() - t0 < 15000:
+		await process_frame
+		for c in v.get_children():
+			if is_a(c, "StoryScreen") and not c.is_queued_for_deletion():
+				c.advance()
+	check(is_a(v._panel, "SubsPanel"), "cambi proposti all'intervallo")
+	check("supernova" in v.sim.by_id(0, "leo").techs, "tecnica dell'intervallo subito in campo")
+	await create_timer(0.2).timeout
+	check(await press(v, "Fatto"), "chiude i cambi")
+	t0 = Time.get_ticks_msec()
+	while v._busy and Time.get_ticks_msec() - t0 < 8000:
+		await process_frame
+	check(not v._busy and v.sim.half == 2, "secondo tempo")
 	main.queue_free()
 	await process_frame
 	return true
