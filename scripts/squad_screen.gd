@@ -50,9 +50,9 @@ func _players() -> void:
 	var list := UI.vbox(4)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(list)
-	for id: String in Game.order:
+	for id: String in Game.order + Game.bench():
 		var p: Dictionary = DB.people[id]
-		var b := UI.button("%d  %s   Lv %d" % [p["num"], p["short"], Game.roster[id]["lv"]], func() -> void:
+		var b := UI.button("%d  %s  Lv %d" % [p["num"], p["short"], Game.roster[id]["lv"]] + ("  R" if not id in Game.order else ""), func() -> void:
 			_sel = id
 			_detail(h), Vector2(196, 38), UI.ORANGE if id == _sel else Color("3a4a8a"))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -111,6 +111,8 @@ func _detail(h: Control) -> void:
 		var ds := UI.label(d.get("desc", ""), 16)
 		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c.add_child(ds)
+		if d.has("duo"):
+			c.add_child(UI.label("Combinata con " + DB.people[d["duo"]]["short"], 16, UI.GOLD))
 	for t: String in DB.techs:
 		var w: Dictionary = DB.techs[t]["who"]
 		if w.has(_sel) and not t in r["techs"]:
@@ -132,23 +134,7 @@ func _formation() -> void:
 	var pos: Array = DB.FORMATIONS[Game.formation]
 	for i in 11:
 		var id: String = Game.order[i]
-		var b := Button.new()
-		b.flat = true
-		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(52, 54)
-		b.size = Vector2(52, 54)
-		var ar := AtlasTexture.new()
-		ar.atlas = DB.tex("field/" + id)
-		ar.region = Rect2(0, 0, 40, 44)
-		var pc := UI.pic(ar, Vector2(40, 44))
-		pc.position = Vector2(6, -4)
-		b.add_child(pc)
-		var l := UI.label(DB.people[id]["short"], 16, UI.GOLD if id == _swap else Color.WHITE, 5)
-		l.position = Vector2(-10, 34)
-		l.size.x = 72
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		b.add_child(l)
-		b.pressed.connect(_tap.bind(id))
+		var b := _figure(id)
 		f.add_child(b)
 		var pl := func() -> void: b.position = Vector2(pos[i][0] / 0.5 * (f.size.x - 50) - 8, pos[i][1] * (f.size.y - 30) - 20).clamp(Vector2(2, 2), f.size - Vector2(54, 56))
 		f.resized.connect(pl)
@@ -156,26 +142,67 @@ func _formation() -> void:
 	var v := UI.vbox(6)
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	h.add_child(v)
+	var fg := GridContainer.new()
+	fg.columns = 2
+	v.add_child(fg)
 	for k: String in DB.FORMATIONS:
-		v.add_child(UI.button(k, func() -> void:
+		fg.add_child(UI.button(k, func() -> void:
 			Game.formation = k
-			_refresh(), Vector2(120, 38), UI.ORANGE if k == Game.formation else Color("3a4a8a")))
+			_refresh(), Vector2(80, 38), UI.ORANGE if k == Game.formation else Color("3a4a8a")))
 	var t := UI.label("Tocca due giocatori per scambiarli di posto." if _swap == "" else "Con chi scambi %s?" % DB.people[_swap]["short"], 18, UI.CREAM, 4)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)
+	if Game.bench().is_empty():
+		return
+	v.add_child(UI.label("Panchina", 20, UI.GOLD, 4))
+	var sc := UI.scroll()
+	sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(sc)
+	var bg := GridContainer.new()
+	bg.columns = 2
+	bg.add_theme_constant_override("h_separation", 24)
+	bg.add_theme_constant_override("v_separation", 6)
+	sc.add_child(bg)
+	for id: String in Game.bench():
+		var b := _figure(id)
+		b.mouse_filter = Control.MOUSE_FILTER_PASS
+		bg.add_child(b)
+
+
+func _figure(id: String) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.custom_minimum_size = Vector2(52, 54)
+	b.size = Vector2(52, 54)
+	var ar := AtlasTexture.new()
+	ar.atlas = DB.tex("field/" + id)
+	ar.region = Rect2(0, 0, 40, 44)
+	var pc := UI.pic(ar, Vector2(40, 44))
+	pc.position = Vector2(6, -4)
+	b.add_child(pc)
+	var l := UI.label(DB.people[id]["short"], 16, UI.GOLD if id == _swap else Color.WHITE, 5)
+	l.position = Vector2(-10, 34)
+	l.size.x = 72
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	b.add_child(l)
+	b.pressed.connect(_tap.bind(id))
+	return b
 
 
 func _tap(id: String) -> void:
 	Snd.play("click")
-	if id == "dario":
-		return            # il portiere resta in porta
 	if _swap == "":
 		_swap = id
+	elif (DB.people[id]["role"] == "GK") != (DB.people[_swap]["role"] == "GK"):
+		_swap = id        # in porta va solo un portiere: ricomincia la scelta da qui
 	else:
 		var a := Game.order.find(_swap)
 		var b := Game.order.find(id)
-		Game.order[a] = id
-		Game.order[b] = _swap
+		if a >= 0:
+			Game.order[a] = id
+		if b >= 0:
+			Game.order[b] = _swap
 		_swap = ""
 	_refresh()
 

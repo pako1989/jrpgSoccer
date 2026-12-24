@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "story", "hub", "squad", "formation", "training", "match", "duel", "shot", "save", "aerial", "pen", "result"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "duel", "shot", "save", "aerial", "pen", "result"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -56,6 +56,58 @@ func s_options(m: Control) -> void:
 	m._screen.add_child(p)
 	await snap("options")
 	p.queue_free()
+
+
+func s_difficulty(m: Control) -> void:
+	var p: Control = cls("difficulty_panel").new()
+	m._screen.add_child(p)
+	await snap("difficulty")
+	p.queue_free()
+
+
+func s_subs(m: Control) -> void:
+	game.new_game()
+	game.chapter = 2
+	var v := await mk(m, "tigri")
+	await secs(1.6)
+	for p: Object in v.sim.teams[0]:
+		p.fresh = randf_range(0.35, 1.0)
+	v._on_pause()
+	await secs(0.2)
+	await snap("subs_pause")
+	for b: Button in v.find_children("*", "Button", true, false):
+		if b.text.begins_with("Cambi"):
+			b.pressed.emit()
+	await secs(0.2)
+	var s: Control = v._panel
+	s._out = v.sim.teams[0][8]
+	s._in = v.sim.bench[0].filter(func(p: Object) -> bool: return p.id == "febo")[0]
+	s._refresh()
+	await snap("subs_pick")
+	s._swap()
+	s.close()
+	await secs(0.5)
+	await snap("subs_done")
+	v._quit = true
+
+
+func s_duo(m: Control) -> void:
+	game.new_game()
+	game.chapter = 2
+	var x := await scene(m, "tigri")
+	var s: Object = x[1]
+	var leo: Object = s.by_id(0, "leo")
+	s.carrier = leo
+	s._begin_duel(leo, s.by_id(1, "tig2"))
+	x[0]._decide()
+	await secs(0.4)
+	await snap("duo_far")
+	s.by_id(0, "nico").pos = leo.pos + Vector2(0, 100)
+	s._begin_duel(leo, s.by_id(1, "tig2"))
+	x[0]._panel.queue_free()
+	x[0]._decide()
+	await secs(0.4)
+	await snap("duo_near")
 
 
 func s_story(m: Control) -> void:
@@ -86,6 +138,7 @@ func s_squad(m: Control) -> void:
 
 
 func s_formation(m: Control) -> void:
+	game.chapter = 2
 	var s := await go(m, cls("squad_screen").new())
 	s._set_tab(1)
 	await secs(0.2)

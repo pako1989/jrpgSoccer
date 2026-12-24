@@ -14,6 +14,10 @@ const TALK := {
 	"pietro": "Datemi un cross e io ci metto la testa.",
 	"sandro": "Ho lucidato i pali. Portano fortuna.",
 	"leo": "Nonno, stiamo arrivando.",
+	"sveva": "Dario è bravo. Ma se si stanca, io sono pronta.",
+	"ivo": "In panchina si vede tutto il campo. Anche dove passeranno la palla.",
+	"delia": "Quando sei stanco, chiedi il cambio. Non è una sconfitta.",
+	"febo": "Mister, entro? Mister? E adesso? Mister?",
 }
 
 
@@ -30,7 +34,8 @@ func _ready() -> void:
 	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	h.add_child(left)
-	var who: String = TALK.keys()[randi() % TALK.size()]
+	var here: Array = TALK.keys().filter(func(id: String) -> bool: return Game.roster.has(id))
+	var who: String = here[randi() % here.size()]
 	var pic := UI.pic(DB.portrait(who, "happy"), Vector2(224, 224))
 	pic.anchor_top = 1.0
 	pic.anchor_bottom = 1.0

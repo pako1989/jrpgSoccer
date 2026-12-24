@@ -45,6 +45,8 @@ var _quit := false
 
 func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	sim.half_seconds = [60.0, 80.0, 110.0][Game.options["half"]]
+	sim.hint_truth = MatchSetup.difficulty()["hint"]
+	sim.ai_tech = MatchSetup.difficulty()["tech"]
 	sim.knockout = opts.get("knockout", false)
 	night = opts.get("night", false)
 	tutorial = opts.get("tutorial", false)
@@ -71,14 +73,7 @@ func _ready() -> void:
 	_world.add_child(_actors)
 	for t in 2:
 		for p: MatchSim.Player in sim.teams[t]:
-			var s := Sprite2D.new()
-			s.texture = DB.tex("field/" + p.id)
-			s.hframes = 8
-			s.vframes = 3
-			s.offset = Vector2(0, -18)
-			_actors.add_child(s)
-			_spr[p] = s
-			_anim[p] = randf() * 4
+			_add_sprite(p)
 	_ball = Sprite2D.new()
 	_ball.texture = DB.tex("ui/ball12")
 	_ball.hframes = 4
@@ -93,6 +88,41 @@ func _ready() -> void:
 	_layout()
 	Snd.crowd(true)
 	_intro.call_deferred()
+
+
+func _add_sprite(p: MatchSim.Player) -> void:
+	var s := Sprite2D.new()
+	s.texture = DB.tex("field/" + p.id)
+	s.hframes = 8
+	s.vframes = 3
+	s.offset = Vector2(0, -18)
+	_actors.add_child(s)
+	_spr[p] = s
+	_anim[p] = randf() * 4
+
+
+## Apre i cambi e poi aggiorna le figure in campo.
+func _subs(title := "Sostituzioni") -> void:
+	var before := sim.off[0].size() as int
+	var p := SubsPanel.new(sim, title)
+	add_child(p)
+	_panel = p
+	await p.closed
+	_panel = null
+	for o: MatchSim.Player in sim.off[0]:
+		if _spr.has(o):
+			_spr[o].queue_free()
+			_spr.erase(o)
+			_anim.erase(o)
+	for q: MatchSim.Player in sim.teams[0]:
+		if not _spr.has(q):
+			_add_sprite(q)
+	if sim.off[0].size() > before:
+		_sync(0.0)
+		var names: Array = []
+		for o: MatchSim.Player in sim.off[0].slice(before):
+			names.append("%s per %s" % [sim.teams[0][o.idx].short, o.short])
+		await _cut.banner("Cambio!", ", ".join(names))
 
 
 func _exit_tree() -> void:
@@ -250,6 +280,11 @@ func _on_pause() -> void:
 	box.add_child(UI.button("Riprendi", func() -> void:
 		pc.queue_free()
 		_busy = false, Vector2(220, 44)))
+	if sim.subs_left(0) > 0:
+		box.add_child(UI.button("Cambi (%d)" % sim.subs_left(0), func() -> void:
+			pc.queue_free()
+			await _subs()
+			_busy = false, Vector2(220, 44), Color("35a86a")))
 	var sp := UI.button("", func() -> void: pass, Vector2(220, 44), Color("3f8fe0"))
 	var upd := func() -> void: sp.text = "Scene: " + ("rapide" if Game.options["fast"] else "complete")
 	upd.call()
@@ -417,6 +452,9 @@ func _play(e: Dictionary) -> void:
 			await _cut.banner("Fine primo tempo", "%d - %d" % [sim.score[0], sim.score[1]])
 			if story_halftime.is_valid():
 				await story_halftime.call(sim)
+				_refresh_techs()
+			if not autoplay and sim.subs_left(0) > 0:
+				await _subs("Intervallo")
 			Snd.play("whistle")
 			_cam = Vector2(800, 480)
 		"penalties":
@@ -430,6 +468,12 @@ func _play(e: Dictionary) -> void:
 		"end":
 			Snd.play("whistle3")
 			await _cut.banner("Fischio finale!", _final_text(), 1.8)
+
+
+## Le tecniche imparate nell'intervallo valgono subito, anche per chi e' in panchina.
+func _refresh_techs() -> void:
+	for p: MatchSim.Player in sim.teams[0] + sim.bench[0]:
+		p.techs = Game.roster[p.id]["techs"].duplicate()
 
 
 func _final_text() -> String:
@@ -551,12 +595,15 @@ func _choose_panel(d: Dictionary) -> Dictionary:
 			parts.append("%d%%" % int(o["chance"] * 100))
 		if o["cost"] > 0:
 			parts.append("G %d" % o["cost"])
+		if o.get("note", "") != "":
+			parts.append(o["note"])
 		if not parts.is_empty():
 			var c2 := UI.CREAM
 			if o.has("chance") and o["enabled"]:
 				c2 = Color("9dffa0") if o["chance"] > 0.6 else (UI.GOLD if o["chance"] > 0.33 else Color("ffb0a0"))
-			var l2 := UI.label("   ".join(parts), 17, c2, 4)
+			var l2 := UI.label(("   " if parts.size() < 3 else "  ").join(parts), 17, c2, 4)
 			l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			l2.clip_text = true
 			bv.add_child(l2)
 		g.add_child(b)
 	root.position.y = 60
