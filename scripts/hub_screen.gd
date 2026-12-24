@@ -81,7 +81,7 @@ func _ready() -> void:
 			var ch2 := UI.hbox(8)
 			cv.add_child(ch2)
 			ch2.add_child(UI.pic(DB.portrait(star, "determined"), Vector2(56, 56)))
-			var l := UI.label("%s\nLivello %d%s" % [t["name"], t["level"], "   Eliminazione diretta" if ch["knockout"] else "   Amichevole"], 19)
+			var l := UI.label("%s\nLiv. %d  %s" % [t["name"], t["level"], DB.styles[ch["opponent"]]["name"]], 19)
 			ch2.add_child(l)
 		v.add_child(UI.button("GIOCA LA PARTITA" if Game.stage == "match" else "CONTINUA LA STORIA", _go, Vector2(316, 44)))
 	v.add_child(UI.button("TORNA ALLA MAPPA", back, Vector2(316, 44), Color("2f8f8a")))

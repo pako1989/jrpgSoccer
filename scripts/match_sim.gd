@@ -20,6 +20,9 @@ const MATCHUP := {
 const HINT_ATT := {"dribble": "Punta dritto l'avversario!", "pass": "Alza la testa: cerca un compagno.", "onetwo": "Scambia uno sguardo con un compagno...", "shot": "Carica la gamba per tirare!"}
 const HINT_DEF := {"tackle": "Si lancia in avanti!", "intercept": "Copre le linee di passaggio.", "block": "Si piazza davanti alla porta."}
 
+## La difesa giusta contro ogni mossa, per le squadre che imparano.
+const ANSWER := {"dribble": "tackle", "pass": "intercept", "shot": "block"}
+
 const MAX_SUBS := 3
 const DUO_RANGE := 480.0      # distanza massima del compagno in una tecnica combinata
 const AREA := Vector2(250, 270)   # profondita' e mezza larghezza dell'area di rigore
@@ -77,6 +80,9 @@ var off: Array = [[], []]         # giocatori usciti
 var hint_truth := 0.78            # quanto spesso l'indizio e' vero
 var ai_tech := 1.0                # quanto l'avversario usa le tecniche
 
+var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
+var used := {"dribble": 0.0, "pass": 0.0, "shot": 0.0}      # mosse del giocatore nei duelli, le ultime contano di piu'
+
 var _duel: Dictionary = {}
 var _shot: Dictionary = {}
 var _pk: Dictionary = {}          # rigore in corso: t = chi tira, p = tiratore, ai_dir, game = in partita (non finale)
@@ -94,6 +100,7 @@ func setup(t0: Dictionary, t1: Dictionary, seed_ := 0) -> void:
 	for t in 2:
 		var d: Dictionary = [t0, t1][t]
 		names[t] = d["short"]
+		style[t] = d.get("style", {})
 		teams[t] = []
 		var f: Array = DB.FORMATIONS[d["formation"]]
 		for i in 11:
@@ -275,7 +282,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 		if not att and carrier and carrier.role != "GK":
 			var c: Array = teams[tm].slice(1).filter(func(p: Player) -> bool: return p.stun <= 0.0)
 			c.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(ball) < b.pos.distance_squared_to(ball))
-			chasers = c.slice(0, 2)
+			chasers = c.slice(0, int(style[tm].get("press", 2)))
 			if human[tm] and not chasers.is_empty():
 				if active_def == null or active_def.stun > 0.0 or active_def.pos.distance_to(ball) > chasers[0].pos.distance_to(ball) + 60.0:
 					active_def = chasers[0]
@@ -289,7 +296,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 			if not att and human[tm] and p == active_def and dir != Vector2.ZERO and carrier:
 				_step(p, p.pos + dir * 60.0, dt, 1.06)
 				continue
-			if p in chasers and (chasers[0] == p or p.pos.distance_to(ball) < 170.0):
+			if p in chasers and (chasers[0] == p or p.pos.distance_to(ball) < float(style[tm].get("reach", 170.0))):
 				var lead := carrier.face * minf(60.0, p.pos.distance_to(ball) * 0.4)
 				_step(p, ball + lead, dt, 1.0)
 				continue
@@ -304,7 +311,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 			else:
 				tx = hx * 0.72 + prog * 0.42 - (0.03 if p.role == "DF" else 0.0)
 				if p.role == "DF":
-					tx = clampf(minf(tx, prog - 0.05), 0.08, 0.5)
+					tx = clampf(minf(tx, prog - 0.05) + float(style[tm].get("line", 0.0)), 0.08, 0.5)
 			var ty := lerpf(p.home.y, ball.y, 0.14 if att else 0.3)
 			_step(p, Vector2(tx * W if tm == 0 else W - tx * W, ty), dt, 0.82)
 
@@ -346,9 +353,9 @@ func _run_carrier(dt: float, dir: Vector2) -> void:
 		_ai_think -= dt
 		if _ai_think <= 0.0:
 			_ai_think = rng.randf_range(0.6, 1.3)
-			if dist < 280.0 and rng.randf() < 0.5:
+			if dist < float(style[p.team].get("far", 280.0)) and rng.randf() < 0.5:
 				_begin_shot(p, _ai_shot(p, false), false, null)
-			elif rng.randf() < 0.22:
+			elif rng.randf() < float(style[p.team].get("pass", 0.22)):
 				_ai_pass(p, false)
 
 
@@ -561,7 +568,8 @@ func _begin_duel(a: Player, d: Player) -> void:
 		for o: Dictionary in ops:
 			if o["type"] != "shot":
 				o["chance"] = duel_chance(a, o, d, opt(d, seen))
-		_ask(a.team, "duel_att", a, d, ops, "%s: %s" % [d.short, HINT_DEF[seen]])
+		var wait := expected()
+		_ask(a.team, "duel_att", a, d, ops, "%s: %s" % [d.short, HINT_DEF[seen] if wait == "" else "Ti ha studiato! Si aspetta un %s." % BASE_LABEL[wait].to_lower()])
 	elif human[d.team]:
 		var truth: String = _duel["att_opt"]["type"]
 		var seen := truth if rng.randf() < hint_truth else ["dribble", "pass", "shot"][rng.randi() % 3] as String
@@ -591,6 +599,7 @@ func _ai_attack(a: Player, d: Player) -> Dictionary:
 	var w := {"dribble": a.st["dri"] * 1.0, "pass": a.st["pas"] * 0.8, "onetwo": a.st["pas"] * 0.3, "shot": 0.0}
 	if dist < 460.0:
 		w["shot"] = a.st["tir"] * (1.6 if dist < 300.0 else 0.8)
+	_lean(w, style[a.team].get("att", {}))
 	var ty := _pick(w)
 	if ty == "shot":
 		return _ai_shot(a, false)
@@ -602,7 +611,39 @@ func _ai_defend(a: Player, d: Player) -> Dictionary:
 	var w := {"tackle": d.st["con"] * 1.0 + a.st["dri"] * 0.5, "intercept": d.st["int"] * 0.6 + a.st["pas"] * 0.3, "block": 0.0}
 	if dist < 460.0:
 		w["block"] = d.st["blo"] * 0.6 + a.st["tir"] * 0.6
+	_lean(w, style[d.team].get("def", {}))
+	var ad := float(style[d.team].get("adapt", 0.0))
+	if ad > 0.0:
+		for k: String in ANSWER:
+			w[ANSWER[k]] *= 1.0 + ad * maxf(0.0, _habit(k) - 0.4)
 	return _ai_tech(d, _pick(w), 0.5)
+
+
+func _lean(w: Dictionary, k: Dictionary) -> void:
+	for t: String in k:
+		w[t] *= float(k[t])
+
+
+## Quota (0-1) di una mossa tra quelle fatte di recente dal giocatore; sotto le cinque mosse non dice niente.
+func _habit(k: String) -> float:
+	var s: float = used["dribble"] + used["pass"] + used["shot"]
+	return used[k] / s if s >= 3.5 else 0.0
+
+
+func _note_move(ty: String) -> void:
+	for k: String in used:
+		used[k] *= 0.88
+	used["pass" if ty == "onetwo" else ty] += 1.0
+
+
+## La mossa che l'avversario si aspetta, o "" se non ti ha ancora capito.
+func expected() -> String:
+	if float(style[1].get("adapt", 0.0)) <= 0.0:
+		return ""
+	for k: String in used:
+		if _habit(k) > 0.6:
+			return k
+	return ""
 
 
 func _pick(w: Dictionary) -> String:
@@ -649,6 +690,7 @@ func choose(o: Dictionary, target: Player = null) -> void:
 	match d["kind"]:
 		"duel_att":
 			_duel["att_opt"] = o
+			_note_move(o["type"])
 			_duel["target"] = target
 			_resolve_duel()
 		"duel_def":
@@ -675,7 +717,7 @@ func choose(o: Dictionary, target: Player = null) -> void:
 func foul_risk(d: Player, o: Dictionary) -> float:
 	if o["type"] != "tackle":
 		return 0.0
-	return 0.09 + 0.09 * (1.0 - d.fresh) + (0.05 if o["tech"] != "" else 0.0)
+	return float(style[d.team].get("rough", 0.0)) + 0.09 + 0.09 * (1.0 - d.fresh) + (0.05 if o["tech"] != "" else 0.0)
 
 
 ## Il punto e' nell'area difesa dalla squadra t?

@@ -11,6 +11,7 @@ const TYPE_COL := {"dribble": Color("3f8fe0"), "pass": Color("35a86a"), "onetwo"
 var sim := MatchSim.new()
 var chapter: Dictionary = {}
 var night := false
+var scout := ""               # squadra avversaria di cui spiegare lo stile
 var tutorial := false
 var autoplay := false         # per i test: sceglie da solo
 var story_halftime := Callable()
@@ -48,6 +49,7 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	sim.hint_truth = MatchSetup.difficulty()["hint"]
 	sim.ai_tech = MatchSetup.difficulty()["tech"]
 	sim.knockout = opts.get("knockout", false)
+	scout = opts.get("scout", "")
 	night = opts.get("night", false)
 	tutorial = opts.get("tutorial", false)
 	sim.setup(t0, t1, opts.get("seed", 0))
@@ -138,6 +140,9 @@ func _intro() -> void:
 	if tutorial:
 		await tip("mister", "La palla è nostra! Trascina il dito sulla metà sinistra dello schermo per guidare chi ha il pallone. Se non tocchi nulla, corre da solo verso la porta.")
 		await tip("mister", "Con COMANDI fermi l'azione quando vuoi, per passare o tirare. Quando un avversario ti raggiunge, si apre il duello.")
+	elif scout != "" and not Game.flags.has("stile_" + scout):      # la prima volta Elia spiega come giocano
+		Game.flags["stile_" + scout] = 1
+		await tip("elia", DB.styles[scout]["tip"])
 	_busy = false
 
 
