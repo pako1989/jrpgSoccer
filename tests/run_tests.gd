@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -254,11 +254,100 @@ func t_duo() -> bool:
 	check(is_equal_approx(nico.gp, gp - 16.0), "il compagno paga una volta la grinta")
 	m.phase = 0
 	leo.gp = leo.gp_max
+	leo.pos = Vector2(1200, 480)
 	nico.pos = Vector2(200, 480)
 	var o: Dictionary = m._tech_opts(leo, "shot")[0]
 	check(not o["enabled"] and o["note"] == "Nico lontano", "compagno lontano")
 	m.teams[0].erase(nico)
 	check(m._tech_opts(leo, "shot").is_empty(), "compagno fuori dal campo")
+	return true
+
+
+func t_rules() -> bool:
+	game.new_game()
+	# fuorigioco: oltre il penultimo difensore, nella meta' campo avversaria e davanti alla palla
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var nico: Object = m.by_id(0, "nico")
+	for o: Object in m.teams[1]:
+		o.pos = Vector2(1300, 100)
+	m.keeper(1).pos = Vector2(1580, 480)
+	leo.pos = Vector2(1000, 480)
+	nico.pos = Vector2(1400, 480)
+	check(m.is_offside(leo, nico), "in fuorigioco")
+	nico.pos.x = 1290
+	check(not m.is_offside(leo, nico), "in linea")
+	nico.pos.x = 1400
+	leo.pos.x = 1450
+	check(not m.is_offside(leo, nico), "dietro la palla")
+	leo.pos.x = 600
+	m.keeper(1).pos.x = 700
+	for o: Object in m.teams[1]:
+		o.pos.x = 700
+	nico.pos.x = 780
+	check(not m.is_offside(leo, nico), "nella propria meta' campo")
+	nico.pos.x = 1400
+	m.events.clear()
+	m._launch_pass(leo, nico, 1.0, null, m.opt(leo, "pass"))
+	check(m.events[0]["type"] == "offside" and m.carrier.team == 1, "palla agli avversari")
+	# fallo fuori e dentro l'area
+	m.phase = 0
+	leo.pos = Vector2(900, 480)
+	m._foul(leo, m.teams[1][3])
+	check(m.decision["kind"] == "freekick" and m.carrier.team == 0, "punizione")
+	check(m.teams[1].all(func(o: Object) -> bool: return o.pos.distance_to(m.carrier.pos) >= 99.0), "distanza dalla punizione")
+	m.phase = 0
+	leo.pos = Vector2(1500, 480)
+	m.events.clear()
+	m._foul(leo, m.teams[1][3])
+	check(m.decision["kind"] == "pen_shoot" and m.events[0]["pen"], "rigore per noi")
+	var sc: int = m.score[0]
+	m._pk["ai_dir"] = 0
+	m.rng.seed = 1
+	m.choose(m.decision["options"][2])
+	var scored: bool = m.events.any(func(e: Dictionary) -> bool: return e["type"] == "goal")
+	check(m.score[0] == sc + int(scored) and m.pens.is_empty() and m.phase != 3, "il rigore in partita non apre la serie finale")
+	m.phase = 0
+	m._foul(m.by_id(1, "tig10"), m.teams[0][3])
+	check(m.decision.get("kind") != "pen_save", "a centrocampo niente rigore")
+	m.phase = 0
+	m.by_id(1, "tig10").pos = Vector2(100, 480)
+	m._foul(m.by_id(1, "tig10"), m.teams[0][3])
+	check(m.decision["kind"] == "pen_save", "rigore contro")
+	# angolo
+	m.phase = 0
+	m._corner(0, 100.0)
+	check(m.decision["kind"] == "corner" and m.carrier.pos.x > 1580 and m.carrier.pos.y < 20, "pallone sulla bandierina")
+	var inside: Array = m.teams[0].filter(func(p: Object) -> bool: return m.in_area(p.pos, 1))
+	check(inside.size() >= 4, "uomini in area %d" % inside.size())
+	m.events.clear()
+	m.choose(m.decision["options"][0], inside[0])
+	check(m.events[0]["type"] == "pass", "dall'angolo non c'e' fuorigioco")
+	return true
+
+
+## Un tocco vero ferma il cursore dell'allenamento.
+func t_training() -> bool:
+	game.new_game()
+	game.sessions = 1
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await create_timer(0.6).timeout
+	main.show_screen(load("res://scripts/training_screen.gd").new())
+	await create_timer(0.8).timeout
+	var s: Control = main._screen
+	check(await press(s, "INIZIA"), "inizia l'allenamento")
+	for i in 3:
+		await create_timer(0.3).timeout
+		check(s._run and s._round == i, "cursore in moto, prova %d" % (i + 1))
+		var at: Vector2 = [Vector2(320, 180), Vector2(60, 60), s._bar.get_global_rect().get_center()][i]
+		await touch(at, true)
+		check(not s._run and s._round == i + 1, "il tocco ferma il cursore, prova %d" % (i + 1))
+		await touch(at, false)
+		await create_timer(0.9).timeout
+	check(await press(s, "Avanti"), "allenamento finito")
+	main.queue_free()
+	await process_frame
 	return true
 
 
