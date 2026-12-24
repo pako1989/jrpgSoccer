@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -895,6 +895,64 @@ func t_reach() -> bool:
 		await process_frame
 	game.new_game()
 	return true
+
+
+## Ogni incarico si finisce anche se lo si riprende a storia conclusa; quelli della nazionale anche subito.
+func t_quests() -> bool:
+	var last: int = db.chapters.size()
+	for q: Dictionary in db.world["quests"]:
+		if q["done"].begins_with("rec_"):       # si fa vincendo amichevoli
+			continue
+		var offers := 0
+		for c in last + 1:
+			for later in 2:
+				game.new_game()
+				for i in c:                       # la storia gia' vissuta, con le prime risposte
+					for st: Dictionary in db.chapters[i]["steps"]:
+						hear(st["lines"])
+				game.chapter = c
+				game.step = 0 if c == last else db.chapters[c]["steps"].size()
+				if not around(q["if"]):
+					continue
+				offers += 1
+				if later:
+					game.chapter = last
+					game.step = 0
+				elif c < game.NATIONAL:               # qualcuno arriva solo nei capitoli dopo
+					continue
+				game.flags["figurine"] = db.world["figurine"].size()
+				check(around(q["done"]), "%s: accettato al capitolo %d, finito al %d" % [q["name"], c + 1, game.chapter + 1])
+		check(offers > 0, "nessuno propone: " + q["name"])
+	game.new_game()
+	return true
+
+
+## Parla con tutti finche' succede qualcosa di nuovo; vero appena la condizione e' soddisfatta.
+func around(goal: String) -> bool:
+	var cls: GDScript = load("res://scripts/map_screen.gd")
+	for turn in 12:
+		if game.cond(goal):
+			return true
+		for p: Dictionary in db.world["people"]:
+			if p["at"].any(func(a: Dictionary) -> bool: return game.cond(a.get("if", ""))) and cls.tells_new(cls.lines_for(p["id"])):
+				hear(cls.lines_for(p["id"]))
+				if game.cond(goal):
+					return true
+		for t: Dictionary in db.world["things"]:
+			if game.cond(t.get("if", "")) and cls.tells_new(t.get("lines", [])):
+				hear(t["lines"])
+	return game.cond(goal)
+
+
+func hear(lines: Array) -> void:
+	for l: Variant in lines:
+		if l is String:
+			if l.begins_with("!"):
+				game.fx_apply([l])
+		elif l.has("opts"):
+			hear(l["opts"][0]["then"])
+		else:
+			hear(l["then"] if game.cond(l["if"]) else l["else"])
 
 
 func flood(m: Control, from: Vector2) -> Dictionary:

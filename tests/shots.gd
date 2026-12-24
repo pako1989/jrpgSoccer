@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -606,3 +606,24 @@ func s_cards(m: Control) -> void:
 	v._decide()
 	await secs(0.5)
 	await snap("rimessa")
+
+
+## Incarichi della nazionale: fumetti sulla mappa, targhe, pietre, foto e diario.
+func s_quests(m: Control) -> void:
+	game.new_game()
+	for f in ["riccardo", "foto", "toni", "tancredi", "edda", "lara", "saverio", "tar1", "let1", "pie1"]:
+		game.flags[f] = 1
+	await at(m, 12, 0, "porto", 330, 600)
+	await snap("quest_porto")
+	await at(m, 12, 0, "scuola", 200, 600)
+	await snap("quest_scuola")
+	await at(m, 12, 0, "scuola", 960, 650)
+	await snap("quest_targa")
+	var s := await at(m, 12, 0, "paese", 860, 640)
+	await snap("quest_paese")
+	s._diary()
+	await secs(0.3)
+	await snap("quest_diario")
+	game.flags["fot2"] = 1
+	await at(m, 14, 0, "casa", 240, 150)
+	await snap("quest_casa")

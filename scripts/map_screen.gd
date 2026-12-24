@@ -72,6 +72,7 @@ var _solids: Array[Rect2] = []
 var _things: Array = []
 var _figs: Dictionary = {}    # chiave -> nodo
 var _map: Dictionary = {}
+var _asks: Array = []          # persone e cose con qualcosa di nuovo per un incarico
 var _target: Dictionary = {}  # {pos, exit} dove porta la storia in questa zona
 var _near: Variant = null     # Walker o cosa con cui si puo' interagire
 var _busy := false
@@ -239,6 +240,8 @@ func refresh() -> void:
 			if t.has("img"):
 				o["node"] = _prop(t["img"], o["pos"])
 			_things.append(o)
+	_asks = people.filter(func(w: Walker) -> bool: return not w.story and tells_new(lines_for(w.id)))
+	_asks += _things.filter(func(o: Dictionary) -> bool: return tells_new(o.get("lines", [])))
 	_solids.clear()
 	for r: Array in _map["solids"]:
 		_solids.append(Rect2(r[0], r[1], r[2], r[3]))
@@ -477,6 +480,21 @@ static func lines_for(id: String) -> Array:
 	return []
 
 
+## Vero se queste battute possono cominciare o portare avanti un incarico.
+static func tells_new(lines: Array) -> bool:
+	for l: Variant in lines:
+		if l is String:
+			if l.begins_with("!flag:") and Game.num(l.substr(6)) == 0:
+				return true
+		elif l.has("opts"):
+			for o: Dictionary in l["opts"]:
+				if tells_new(o["then"]):
+					return true
+		elif tells_new(l["then"] if Game.cond(l["if"]) else l["else"]):
+			return true
+	return false
+
+
 func talk(lines: Array) -> void:
 	if lines.is_empty():
 		return
@@ -592,6 +610,16 @@ func _draw_marks() -> void:
 		var s := 2.0 + 3.0 * absf(sin(_time * 4.0))
 		_marks.draw_line(p - Vector2(s, 0), p + Vector2(s, 0), Color.WHITE, 1.2)
 		_marks.draw_line(p - Vector2(0, s), p + Vector2(0, s), Color.WHITE, 1.2)
+	for t: Dictionary in _things:
+		if t.has("stone"):
+			var c := Color(t["stone"])
+			for k: Array in [[Vector2(0, 1), 6.5, Color(0, 0, 0, 0.35)], [Vector2.ZERO, 6.0, c.darkened(0.35)], [Vector2(-0.8, -1), 4.6, c]]:
+				_marks.draw_set_transform(t["pos"] + k[0], 0, Vector2(1, 0.7))
+				_marks.draw_circle(Vector2.ZERO, k[1], k[2])
+			_marks.draw_set_transform(Vector2.ZERO)
+	for o: Variant in _asks:
+		var p: Vector2 = o["pos"] + Vector2(0, -52 if o.has("img") else -22 if o.has("stone") else -34) if o is Dictionary else o.position + Vector2(0, -50)
+		_exclaim(_marks, p + Vector2(0, sin(_time * 3.0) * 1.5))
 	if light() == "night":
 		for q: Array in _map["props"]:
 			if q[0] == "lampione":
@@ -600,6 +628,16 @@ func _draw_marks() -> void:
 	if _target.is_empty():
 		return
 	_arrow(_marks, _target["pos"] + Vector2(0, sin(_time * 5.0) * 3.0), Vector2.DOWN, 9.0)
+
+
+## Fumetto con il punto esclamativo: qui c'e' un incarico.
+func _exclaim(c: CanvasItem, p: Vector2) -> void:
+	for k: Array in [[8.5, Color("1e1628")], [7.0, UI.CREAM]]:
+		var r: float = k[0]
+		c.draw_circle(p, r, k[1])
+		c.draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.45, r * 0.8), p + Vector2(r * 0.45, r * 0.8), p + Vector2(0, r * 1.5)]), k[1])
+	c.draw_line(p + Vector2(0, -4.5), p + Vector2(0, 1), Color("e0503a"), 2.4)
+	c.draw_circle(p + Vector2(0, 4), 1.4, Color("e0503a"))
 
 
 func _arrow(c: CanvasItem, p: Vector2, d: Vector2, s: float) -> void:
