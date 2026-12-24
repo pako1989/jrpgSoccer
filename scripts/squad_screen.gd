@@ -45,7 +45,7 @@ func _players() -> void:
 	var h := UI.hbox(8)
 	_body.add_child(UI.full(h))
 	var sc := UI.scroll()
-	sc.custom_minimum_size.x = 214
+	sc.custom_minimum_size.x = 204
 	h.add_child(sc)
 	var list := UI.vbox(4)
 	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -54,7 +54,7 @@ func _players() -> void:
 		var p: Dictionary = DB.people[id]
 		var b := UI.button("%d  %s  Lv %d" % [p["num"], p["short"], Game.roster[id]["lv"]] + ("  R" if not id in Game.order else ""), func() -> void:
 			_sel = id
-			_detail(h), Vector2(196, 38), UI.ORANGE if id == _sel else Color("3a4a8a"))
+			_detail(h), Vector2(184, 38), UI.ORANGE if id == _sel else Color("3a4a8a"))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		b.set_meta("id", id)
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
@@ -127,7 +127,11 @@ func _formation() -> void:
 	f.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	h.add_child(f)
 	f.draw.connect(func() -> void:
-		f.draw_rect(Rect2(Vector2.ZERO, f.size), Color("2f7f3c"))
+		var grass := DB.art("bg_hd/pitch")
+		if grass:  # un pezzo di prato senza righe
+			f.draw_texture_rect_region(grass, Rect2(Vector2.ZERO, f.size), Rect2(645, 210, 525, 525 * f.size.y / f.size.x), Color(0.88, 0.88, 0.88))
+		else:
+			f.draw_rect(Rect2(Vector2.ZERO, f.size), Color("2f7f3c"))
 		f.draw_rect(Rect2(Vector2.ZERO, f.size), Color(1, 1, 1, 0.7), false, 2)
 		f.draw_line(Vector2(f.size.x - 14, 0), Vector2(f.size.x - 14, f.size.y), Color(1, 1, 1, 0.7), 2)
 		f.draw_rect(Rect2(0, f.size.y * 0.22, 90, f.size.y * 0.56), Color(1, 1, 1, 0.7), false, 2))

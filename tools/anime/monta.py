@@ -29,6 +29,7 @@ def piccoli_():
         if os.path.exists(f) and newer(f,A+f'field_hd/{k}.webp'): save(foglio(k),f'field_hd/{k}.webp',92)
 def sfondi():
     for f in glob.glob('bgs/*.png'):
+        if 'map_' in f: continue
         o='bg_hd/'+os.path.basename(f)[:-4]+'.webp'
         if newer(f,A+o): save(Image.open(f).convert('RGB'),o,92)
 def corpi_():
@@ -41,6 +42,12 @@ def corpi_():
         n=os.path.basename(f)[:-4];im,d=work(n);d['e']=GA.POSES[n.replace('gk_','')]['e'];P[n]=d
         save(im.resize((1320,630),Image.LANCZOS),f'bodies/{n}.webp')
     json.dump(P,open(G+'data/bodies.json','w'),indent=0)
+def speciali():
+    # scelte.txt: 'tecnica seme' per riga, solo i disegni gia' controllati
+    for l in open('scelte.txt').read().split('\n'):
+        if not l.strip(): continue
+        t,n=l.split();f=f'spec/{t}_{n}.png'
+        if newer(f,A+f'specials/{t}.webp'): save(Image.open(f).convert('RGB'),f'specials/{t}.webp',90)
 if __name__=='__main__':
     w=sys.argv[1:] or ['persone','sfondi']
     for x in w: globals()[x]()

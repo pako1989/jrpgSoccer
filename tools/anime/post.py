@@ -22,7 +22,7 @@ process/fix_alpha_border=true
 detect_3d/compress_to=0
 '''
 def save(im,rel,q=95):
-    f='/home/user/jrpgsoccer/assets/'+rel;os.makedirs(os.path.dirname(f),exist_ok=True);im.save(f,quality=q,method=6)
+    f='/home/user/jrpgsoccer/assets/'+rel;os.makedirs(os.path.dirname(f),exist_ok=True);im.save(f+'.tmp','WEBP',quality=q,method=6);os.replace(f+'.tmp',f)
     if not os.path.exists(f+'.import'): open(f+'.import','w').write(IMP%rel)
 def box(base,frac=.44):
     """Quadrato con il viso sempre della stessa misura e alla stessa altezza."""

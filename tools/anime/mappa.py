@@ -128,7 +128,7 @@ FOGLI={ # foglio: (scala, righe di oggetti, soggetto)
 'mercato':(4.5,[['banco1','banco2'],['palloni','cassa','gatto','cono']],'market stalls with fruit and striped awning, cart of soccer balls, wooden crate, orange cat, traffic cone'),
 'interni2':(4.6,[['letto','tavolo'],['gatto','cassa','foto']],'bed seen from above with blue blanket and white pillow, wooden dining table with plates of bread, red table runner, sitting orange cat, wooden crate')}
 FORZA={'interni2':.62}
-NO={('interni','letto'),('interni','tavolo'),('interni','lavagna'),('mercato','gatto'),('mercato','cassa'),('verde','cassa')} # disegni usciti sbagliati
+NO={('interni2','gatto'),('interni2','cassa'),('interni2','foto'),('interni','letto'),('interni','tavolo'),('interni','lavagna'),('mercato','gatto'),('mercato','cassa'),('verde','cassa')} # disegni usciti sbagliati
 def foglio(k):
     s,righe,_=FOGLI[k];W,H=1216,832;pos=[]
     hs=[max(Image.open(G0+n+'.png').height for n in r)/6*s for r in righe];gy=(H-sum(hs))/(len(righe)+1);y=gy
