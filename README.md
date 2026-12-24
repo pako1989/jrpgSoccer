@@ -17,7 +17,9 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi). Mancano cartellini e rimesse laterali.
 - **Difficoltà:** Facile, Normale o Difficile, modificabile nelle Opzioni.
-- **Tra le partite:** allenamenti, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico.
+- **Allenamenti:** sei minigiochi diversi (tiri, slalom, passaggi, muro, corsa, parate). Più punti fai, più crescono le statistiche.
+- **Negozio di Gino:** le partite danno monete. Scarpini, protezioni e portafortuna migliorano chi li indossa.
+- **Tra le partite:** allenamenti, negozio, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico.
 
 ## Aprire il progetto
 
@@ -30,6 +32,8 @@ Apri `project.godot` con Godot 4.8 e premi F5. Sul PC il mouse fa da dito e le f
 | `data/` | squadre, tecniche e storia in JSON, modificabili senza toccare il codice |
 | `data/story.json` | capitoli: `steps` (tappe sulla mappa), `pre`, intervallo, `outro` |
 | `data/world.json` | persone, dialoghi, oggetti e incarichi della mappa, con le condizioni di `Game.cond()` |
+| `data/items.json` | oggetti del negozio: prezzo, capitolo da cui si vendono, bonus |
+| `scripts/drill.gd` | i sei minigiochi dell'allenamento |
 | `data/map.json` | geometria delle zone, generata da `tools/gen_map.py`: non modificarla a mano |
 | `scripts/map_screen.gd`, `scripts/story_screen.gd` | mappa e dialoghi con scelte ed effetti |
 | `scripts/match_sim.gd` | regole della partita, senza grafica |

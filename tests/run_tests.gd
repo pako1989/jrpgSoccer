@@ -31,6 +31,10 @@ func _initialize() -> void:
 
 
 func t_data() -> bool:
+	for d in ["field_hd", "portraits_hd", "heads", "bodies", "map_hd", "bg_hd", "ui_hd", "specials"]:      # un'importazione interrotta lascia immagini che non si aprono
+		for n in DirAccess.get_files_at("res://assets/" + d):
+			if n.ends_with(".webp"):
+				check(load("res://assets/%s/%s" % [d, n]) is Texture2D, "immagine %s/%s" % [d, n])
 	for k: String in db.teams:
 		var ps: Array = db.teams[k]["players"]
 		for p: Dictionary in ps + db.teams[k].get("bench", []):

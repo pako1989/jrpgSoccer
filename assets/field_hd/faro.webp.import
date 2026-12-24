@@ -2,12 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d3r206sqjmaq4"
-valid=false
+uid="uid://dpaqfosmcph8k"
+path="res://.godot/imported/faro.webp-9fd2bd47ea641f0e01daf3ce33fe1e7d.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/field_hd/faro.webp"
+dest_files=["res://.godot/imported/faro.webp-9fd2bd47ea641f0e01daf3ce33fe1e7d.ctex"]
 
 [params]
 
