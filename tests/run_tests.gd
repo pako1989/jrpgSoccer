@@ -110,13 +110,13 @@ func check_lines(lines: Array) -> void:
 		else:
 			var s: PackedStringArray = l.split("|", true, 2)
 			check(s.size() == 3 and (s[0] == "" or db.people.has(s[0])) and s[1] in db.EXPR, "riga: " + l)
-			var f: Font = load("res://assets/fonts/Jersey10-Regular.ttf")
+			var f: Font = load("res://assets/fonts/CometaSans.ttf")
 			var h: float = f.get_multiline_string_size(s[-1], HORIZONTAL_ALIGNMENT_LEFT, 578, 25).y      # riquadro a 640x360
 			check(h <= f.get_height(25) * 3 + 1, "battuta troppo lunga: " + l)
 
 
 func t_text() -> bool:
-	var f: Font = load("res://assets/fonts/Jersey10-Regular.ttf")
+	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
 	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json"]:
 		all += FileAccess.get_file_as_string(p)

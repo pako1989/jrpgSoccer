@@ -32,7 +32,7 @@ static func theme() -> Theme:
 	if _theme:
 		return _theme
 	var t := Theme.new()
-	t.default_font = load("res://assets/fonts/Jersey10-Regular.ttf")
+	t.default_font = load("res://assets/fonts/CometaSans.ttf")
 	t.default_font_size = 20
 	var n := box(ORANGE, Color("ffd9a0"), 2)
 	n.shadow_color = Color("00000066")

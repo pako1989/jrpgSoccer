@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://caft28hvuefix"
-path="res://.godot/imported/Jersey10-Regular.ttf-200460e514ca6d2634756f713ee1b38e.fontdata"
+uid="uid://xwporxogrckb"
+path="res://.godot/imported/CometaSans.ttf-a53c8382f7496de2c400cbd52659a89b.fontdata"
 
 [deps]
 
-source_file="res://assets/fonts/Jersey10-Regular.ttf"
-dest_files=["res://.godot/imported/Jersey10-Regular.ttf-200460e514ca6d2634756f713ee1b38e.fontdata"]
+source_file="res://assets/fonts/CometaSans.ttf"
+dest_files=["res://.godot/imported/CometaSans.ttf-a53c8382f7496de2c400cbd52659a89b.fontdata"]
 
 [params]
 

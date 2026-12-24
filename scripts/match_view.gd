@@ -77,8 +77,10 @@ func _ready() -> void:
 		for p: MatchSim.Player in sim.teams[t]:
 			_add_sprite(p)
 	_ball = Sprite2D.new()
-	_ball.texture = DB.tex("ui/ball12")
-	_ball.hframes = 4
+	_ball.texture = DB.art("ui_hd/ball12")
+	_ball.hframes = 8
+	_ball.scale = Vector2.ONE * 12.0 / _ball.texture.get_height()
+	_ball.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_actors.add_child(_ball)
 	_build_hud()
 	_cut = Cutscene.new()
@@ -381,13 +383,13 @@ func _sync(d: float) -> void:
 			f = 1 + int(_anim[p]) % 4
 		s.frame_coords.x = f
 	_ball.position = sim.ball + Vector2(0, 0.5)
-	_ball.offset = Vector2(0, -5 - sim.ball_h)
+	_ball.offset = Vector2(0, -5 - sim.ball_h) / _ball.scale
 	if not _busy:
-		_ball.frame = int(_t * 12) % 4
+		_ball.frame = int(_t * 20) % 8
 	_cam = _cam.lerp(sim.ball + (sim.carrier.face * 50 if sim.carrier else Vector2.ZERO), minf(1.0, d * 5) if d > 0 else 1.0)
 	var hs := size / 2
 	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - M, MatchSim.H + M - hs.y))
-	_world.position = (hs - c).round()
+	_world.position = hs - c
 	_marks.queue_redraw()
 	_radar.queue_redraw()
 	_clock.text = "%d'" % int(sim.clock)

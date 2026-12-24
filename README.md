@@ -51,4 +51,5 @@ Per aggiornare un'app già installata bisogna firmare sempre con la stessa chiav
 
 ## Crediti
 
-Carattere Jersey 10, licenza SIL Open Font (`assets/fonts/OFL.txt`).
+Carattere Cometa Sans, derivato da Fredoka (condensato, peso 600), licenza SIL Open Font (`assets/fonts/OFL-Fredoka.txt`).
+Ritratti, sfondi e illustrazioni generati con Animagine XL 4.0 Opt (licenza CreativeML Open RAIL++-M) dagli script in `tools/anime/`.
