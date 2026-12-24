@@ -463,10 +463,10 @@ func _play(e: Dictionary) -> void:
 			Snd.play("whistle")
 			var line := "%s su %s" % [e["def"].short, e["att"].short]
 			if e["pen"]:
-				await _cut.banner("Rigore!", "Fallo in area di " + line, 1.6)
+				await _scene("specials/arbitro", "Rigore!", "Fallo in area di " + line, 1.8)
 				await _tip_once("rigore", "Rigore! Scegli l'angolo. L'indizio sull'avversario è giusto più spesso di quanto sbagli.")
 			else:
-				await _cut.banner("Fallo!", line)
+				await _scene("specials/arbitro", "Fallo!", line)
 				if e["att"].team == 0:
 					await _tip_once("punizione", "Punizione per noi! Vicino alla porta puoi tirare sopra la barriera, da lontano conviene passare.")
 				else:
@@ -474,7 +474,7 @@ func _play(e: Dictionary) -> void:
 			_snap()
 		"corner":
 			Snd.play("whistle")
-			await _cut.banner("Calcio d'angolo", sim.names[e["team"]])
+			await _scene("ui_hd/bandierina", "Calcio d'angolo", sim.names[e["team"]])
 			if e["team"] == 0:
 				await _tip_once("angolo", "Angolo! Scegli un compagno in area: se la palla arriva, può tirare al volo o di testa.")
 			_snap()
@@ -501,6 +501,28 @@ func _play(e: Dictionary) -> void:
 func _refresh_techs() -> void:
 	for p: MatchSim.Player in sim.teams[0] + sim.bench[0]:
 		p.techs = Game.roster[p.id]["techs"].duplicate()
+
+
+## Annuncio con un'immagine: a tutto schermo se e' orizzontale, appoggiata a sinistra se e' una figura.
+func _scene(art: String, text: String, sub: String, t := 1.4) -> void:
+	var pic := TextureRect.new()
+	pic.texture = DB.art(art)
+	pic.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	if pic.texture and pic.texture.get_width() > pic.texture.get_height():
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		UI.full(pic)
+		_cut._text.position.y = size.y * 0.24            # le scritte lasciano libero il volto
+	else:
+		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		pic.size = Vector2(size.y * 0.45, size.y * 0.9)
+		pic.position = Vector2(size.x * 0.02, size.y * 0.08)
+	_cut.add_child(pic)
+	_cut.move_child(pic, _cut._text.get_index())      # sotto le scritte
+	await _cut.banner(text, sub, t)
+	_cut._text.position.y = 0.0
+	pic.queue_free()
 
 
 ## Spiega una regola la prima volta che capita, anche in partite diverse.
@@ -631,7 +653,7 @@ func _choose_panel(d: Dictionary) -> Dictionary:
 		l.clip_text = true
 		bv.add_child(l)
 		var parts: Array = []
-		if o.has("chance"):
+		if o.has("chance") and (o["enabled"] or o.get("note", "") == ""):      # se manca il compagno conta solo il motivo
 			parts.append("%d%%" % int(o["chance"] * 100))
 		if o["cost"] > 0:
 			parts.append("G %d" % o["cost"])

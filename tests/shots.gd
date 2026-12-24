@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "rules", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -157,6 +157,18 @@ func s_rules(m: Control) -> void:
 	await secs(0.5)
 	await snap("rules_defend")
 	v._quit = true
+
+
+func s_scenes(m: Control) -> void:
+	var x := await scene(m, "tigri")
+	var v: Control = x[0]
+	v._scene("specials/arbitro", "Fallo!", "Lamiera su Leo")
+	await secs(0.6)
+	await snap("scene_foul")
+	await secs(1.2)
+	v._scene("ui_hd/bandierina", "Calcio d'angolo", "COMETE")
+	await secs(0.6)
+	await snap("scene_corner")
 
 
 func s_story(m: Control) -> void:
