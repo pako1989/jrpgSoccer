@@ -128,7 +128,7 @@ static func pic(tex: Texture2D, size: Vector2) -> TextureRect:
 	t.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# Le illustrazioni vanno sfumate quando cambiano misura, la pixel art no.
 	t.draw.connect(func() -> void:
-		var hd := t.texture is AtlasTexture and (t.texture as AtlasTexture).region.size.x > 300.0
+		var hd := t.texture is AtlasTexture and (t.texture as AtlasTexture).region.size.x > 180.0
 		var f := CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS if hd else CanvasItem.TEXTURE_FILTER_PARENT_NODE
 		if t.texture_filter != f:
 			t.texture_filter = f)

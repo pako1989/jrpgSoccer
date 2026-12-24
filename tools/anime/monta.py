@@ -21,7 +21,12 @@ def persone():
             if newer(f,A+o):
                 b=b or box(Image.open(s));save(cutout(Image.open(f).convert('RGB')).crop(b).resize((640,640),Image.LANCZOS),o)
             o=f'heads/{k}_{e}.webp'
-            if auto.P[k].get('role') and e!='shock' and newer(f,A+o): save(head(f,s).resize((256,256),Image.LANCZOS),o)
+            if e!='shock' and (e=='normal' or auto.P[k].get('role')) and newer(f,A+o): save(head(f,s).resize((256,256),Image.LANCZOS),o)
+def piccoli_():
+    from piccoli import foglio
+    for k in auto.P:
+        f=A+f'heads/{k}_normal.webp'
+        if os.path.exists(f) and newer(f,A+f'field_hd/{k}.webp'): save(foglio(k),f'field_hd/{k}.webp',92)
 def sfondi():
     for f in glob.glob('bgs/*.png'):
         o='bg_hd/'+os.path.basename(f)[:-4]+'.webp'

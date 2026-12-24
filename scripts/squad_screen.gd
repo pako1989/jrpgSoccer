@@ -176,10 +176,13 @@ func _figure(id: String) -> Button:
 	b.custom_minimum_size = Vector2(52, 54)
 	b.size = Vector2(52, 54)
 	var ar := AtlasTexture.new()
-	ar.atlas = DB.tex("field/" + id)
-	ar.region = Rect2(0, 0, 40, 44)
-	var pc := UI.pic(ar, Vector2(40, 44))
-	pc.position = Vector2(6, -4)
+	var hd := DB.art("field_hd/" + id)
+	ar.atlas = hd if hd else DB.tex("field/" + id)
+	ar.region = Rect2(0, hd.get_height() / 3.0, hd.get_width() / 8.0, hd.get_height() / 3.0) if hd else Rect2(0, 0, 40, 44)
+	var pc := UI.pic(ar, Vector2(48, 52) if hd else Vector2(40, 44))
+	pc.position = Vector2(2, -12) if hd else Vector2(6, -4)
+	if hd:
+		pc.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	b.add_child(pc)
 	var l := UI.label(DB.people[id]["short"], 16, UI.GOLD if id == _swap else Color.WHITE, 5)
 	l.position = Vector2(-10, 34)

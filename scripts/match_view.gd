@@ -62,6 +62,8 @@ func _ready() -> void:
 	pitch.texture = DB.tex("bg/pitch")
 	pitch.centered = false
 	pitch.position = Vector2(-M, -M)
+	pitch.scale = Vector2.ONE * 1840.0 / pitch.texture.get_width()
+	pitch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if night:
 		pitch.modulate = Color(0.72, 0.76, 0.98)
 	_world.add_child(pitch)
@@ -92,10 +94,7 @@ func _ready() -> void:
 
 func _add_sprite(p: MatchSim.Player) -> void:
 	var s := Sprite2D.new()
-	s.texture = DB.tex("field/" + p.id)
-	s.hframes = 8
-	s.vframes = 3
-	s.offset = Vector2(0, -18)
+	DB.dress(s, p.id, Vector2(0, -18))
 	_actors.add_child(s)
 	_spr[p] = s
 	_anim[p] = randf() * 4

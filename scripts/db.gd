@@ -90,6 +90,22 @@ func portrait(id: String, expr := "normal") -> AtlasTexture:
 	return a
 
 
+## Veste uno sprite piccolo (8 colonne, 3 righe). L'offset e' in unita' di gioco, riferito alla cella 40x44.
+func dress(s: Sprite2D, id: String, off: Vector2) -> void:
+	var hd := art("field_hd/" + id)
+	s.texture = hd if hd else tex("field/" + id)
+	s.hframes = 8
+	s.vframes = 3
+	if hd:
+		# cella HD: 48x52 unita', con 8 unita' in piu' sopra la testa
+		var k := hd.get_width() / 8.0 / 48.0
+		s.scale = Vector2.ONE / k
+		s.offset = (off + Vector2(0, -4)) * k
+		s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	else:
+		s.offset = off
+
+
 func action(id: String, pose: String) -> AtlasTexture:
 	var i := maxi(0, action_order.find(pose))
 	var a := AtlasTexture.new()

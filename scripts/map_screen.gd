@@ -25,10 +25,7 @@ class Walker extends Node2D:
 		position = at
 		home = at
 		spr = Sprite2D.new()
-		spr.texture = DB.tex("field/" + who)
-		spr.hframes = 8
-		spr.vframes = 3
-		spr.offset = Vector2(0, -CELL.y / 2 + 3)
+		DB.dress(spr, who, Vector2(0, -CELL.y / 2 + 3))
 		add_child(spr)
 		face(facing)
 
