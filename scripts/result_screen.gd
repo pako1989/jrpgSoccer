@@ -67,7 +67,7 @@ func _ready() -> void:
 	var pv := UI.vbox(0)
 	pc.add_child(pv)
 	pv.add_child(UI.label("Migliore in campo", 18, UI.GOLD))
-	pv.add_child(UI.pic(DB.portrait(best["p"].id, "happy" if _won else "determined"), Vector2(92, 92)))
+	pv.add_child(UI.pic(DB.portrait(best["p"].id, "happy" if _won else "determined"), Vector2(84, 84)))
 	pv.add_child(UI.label(best["p"].short, 22))
 	pv.add_child(UI.label("Gol %d  Duelli %d%s" % [best["p"].goals, best["p"].duels, "  Parate %d" % best["p"].saves if best["p"].role == "GK" else ""], 16))
 	for k: Array in [["Tiri", _stats[0]], ["Falli", _stats[1]], ["Cartellini", _stats[2]], ["Angoli", _stats[3]], ["Fuorigioco", _stats[4]]]:
