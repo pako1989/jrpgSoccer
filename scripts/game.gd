@@ -1,0 +1,170 @@
+extends Node
+## Stato della partita salvata: capitolo, livelli, tecniche, modulo, opzioni.
+
+const VERSION := 1
+var save_path := "user://save.json"
+
+var chapter := 0            # capitolo da giocare (5 = storia finita)
+var stage := "intro"        # intro | match : cosa fare nel capitolo
+var sessions := 0           # allenamenti disponibili
+var formation := "4-3-3"
+var order: Array = []       # id dei titolari, nell'ordine delle posizioni del modulo
+var roster: Dictionary = {} # id -> {lv, xp, bonus, techs}
+var wins := 0
+var losses := 0
+var goals: Dictionary = {}
+var tutorial_done := false
+var options := {"music": 0.7, "sfx": 0.9, "half": 1, "fast": false, "vibrate": true, "flash": true, "shake": true}
+
+
+func _ready() -> void:
+	new_game()
+	load_options()
+
+
+func new_game() -> void:
+	chapter = 0
+	stage = "intro"
+	sessions = 0
+	formation = "4-3-3"
+	order = []
+	roster = {}
+	wins = 0
+	losses = 0
+	goals = {}
+	tutorial_done = false
+	for p: Dictionary in DB.teams["cometa"]["players"]:
+		order.append(p["id"])
+		roster[p["id"]] = {"lv": 1, "xp": 0, "bonus": {}, "techs": DB.techs_at(p["id"], 1)}
+
+
+func finished() -> bool:
+	return chapter >= DB.chapters.size()
+
+
+func stats(id: String) -> Dictionary:
+	return DB.stats_at(id, roster[id]["lv"], roster[id]["bonus"])
+
+
+func learn(t: String) -> bool:
+	for id: String in DB.techs[t]["who"]:
+		if roster.has(id) and not t in roster[id]["techs"]:
+			roster[id]["techs"].append(t)
+			return true
+	return false
+
+
+## Aggiunge esperienza; restituisce {levels, techs} guadagnati.
+func add_xp(id: String, amount: int) -> Dictionary:
+	var r: Dictionary = roster[id]
+	var res := {"levels": 0, "techs": []}
+	r["xp"] += amount
+	while r["lv"] < DB.MAX_LEVEL and r["xp"] >= DB.xp_next(r["lv"]):
+		r["xp"] -= DB.xp_next(r["lv"])
+		r["lv"] += 1
+		res["levels"] += 1
+		for t in DB.techs_at(id, r["lv"]):
+			if not t in r["techs"]:
+				r["techs"].append(t)
+				res["techs"].append(t)
+	if r["lv"] >= DB.MAX_LEVEL:
+		r["xp"] = 0
+	return res
+
+
+func add_bonus(id: String, stat: String, v: int) -> void:
+	var b: Dictionary = roster[id]["bonus"]
+	b[stat] = int(b.get(stat, 0)) + v
+
+
+func avg_level() -> float:
+	var s := 0.0
+	for id: String in roster:
+		s += roster[id]["lv"]
+	return s / roster.size()
+
+
+## Esperienza per una partita: di base circa tre livelli contro un avversario pari grado.
+func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
+	var x := 240.0 + 60.0 * enemy_level
+	if not won:
+		x *= 0.45
+	if friendly:
+		x *= 0.6
+	return int(x)
+
+
+func to_dict() -> Dictionary:
+	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "order": order,
+		"roster": roster, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done}
+
+
+func from_dict(d: Dictionary) -> bool:
+	if int(d.get("version", 0)) != VERSION or not d.get("roster") is Dictionary or not d.get("order") is Array:
+		return false
+	new_game()
+	chapter = clampi(int(d.get("chapter", 0)), 0, DB.chapters.size())
+	stage = str(d.get("stage", "intro"))
+	sessions = int(d.get("sessions", 0))
+	formation = d["formation"] if DB.FORMATIONS.has(d.get("formation")) else "4-3-3"
+	wins = int(d.get("wins", 0))
+	losses = int(d.get("losses", 0))
+	goals = d.get("goals", {})
+	tutorial_done = bool(d.get("tutorial_done", false))
+	for id: String in roster:
+		var r: Variant = d["roster"].get(id)
+		if r is Dictionary:
+			roster[id]["lv"] = clampi(int(r.get("lv", 1)), 1, DB.MAX_LEVEL)
+			roster[id]["xp"] = int(r.get("xp", 0))
+			for k: String in r.get("bonus", {}):
+				roster[id]["bonus"][k] = int(r["bonus"][k])
+			for t: String in r.get("techs", []):
+				if DB.techs.has(t) and not t in roster[id]["techs"]:
+					roster[id]["techs"].append(t)
+	var o: Array = d["order"]
+	if o.size() == 11 and o.all(func(i: Variant) -> bool: return roster.has(i)) and o[0] == "dario":
+		order = o
+	return true
+
+
+func save_game() -> void:
+	var tmp := save_path + ".tmp"
+	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	if f == null:
+		push_warning("Salvataggio non riuscito: %s" % FileAccess.get_open_error())
+		return
+	f.store_string(JSON.stringify(to_dict()))
+	f.close()
+	DirAccess.rename_absolute(tmp, save_path)
+
+
+func has_save() -> bool:
+	return FileAccess.file_exists(save_path)
+
+
+func load_game() -> bool:
+	if not has_save():
+		return false
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	return d is Dictionary and from_dict(d)
+
+
+func save_options() -> void:
+	var c := ConfigFile.new()
+	for k: String in options:
+		c.set_value("opzioni", k, options[k])
+	c.save("user://options.cfg")
+
+
+func load_options() -> void:
+	var c := ConfigFile.new()
+	if c.load("user://options.cfg") == OK:
+		for k: String in options:
+			var v: Variant = c.get_value("opzioni", k, options[k])
+			if typeof(v) == typeof(options[k]):
+				options[k] = v
+
+
+func vibrate(ms: int) -> void:
+	if options["vibrate"] and OS.has_feature("mobile"):
+		Input.vibrate_handheld(ms)

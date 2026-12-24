@@ -1,0 +1,120 @@
+class_name HubScreen
+extends Control
+## Menu tra una partita e l'altra.
+
+const TALK := {
+	"nico": "Dopo l'allenamento, gara di tiri. Chi perde offre il gelato!",
+	"mira": "Quando un avversario copre i passaggi, è il momento di dribblarlo.",
+	"bruno": "Se il tiro è forte, mettimi davanti alla porta. Ci penso io.",
+	"elia": "Più un portiere para, più si stanca. È matematica.",
+	"gemma": "Un passaggio in area apre il tiro al volo. Pensaci!",
+	"omar": "La grinta si recupera correndo. Strano, ma funziona.",
+	"tino": "Correre è bellissimo. Correre con la palla di più!",
+	"dario": "La Presa è elegante. La Respinta è sicura. Io scelgo secondo il tiro.",
+	"pietro": "Datemi un cross e io ci metto la testa.",
+	"sandro": "Ho lucidato i pali. Portano fortuna.",
+	"leo": "Nonno, stiamo arrivando.",
+}
+
+
+func _ready() -> void:
+	Snd.music("hub")
+	add_child(UI.bg("bg/school_day"))
+	var sf := UI.safe(self)
+	var m := UI.margin(14 + int(sf.x), 10, 14 + int(sf.y), 10)
+	add_child(UI.full(m))
+	var h := UI.hbox(12)
+	m.add_child(h)
+	# a sinistra: compagno che parla
+	var left := Control.new()
+	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	left.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	h.add_child(left)
+	var who: String = TALK.keys()[randi() % TALK.size()]
+	var pic := UI.pic(DB.portrait(who, "happy"), Vector2(224, 224))
+	pic.anchor_top = 1.0
+	pic.anchor_bottom = 1.0
+	pic.offset_top = -214
+	pic.offset_bottom = 10
+	pic.offset_right = 224
+	left.add_child(pic)
+	var b := PanelContainer.new()
+	b.anchor_right = 1.0
+	b.offset_top = 38
+	left.add_child(b)
+	var bl := UI.label("%s: %s" % [DB.people[who]["short"], TALK[who]], 20)
+	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_child(bl)
+	left.add_child(UI.label("COMETE  Liv. medio %.1f   V %d  P %d" % [Game.avg_level(), Game.wins, Game.losses], 22, Color.WHITE, 6))
+	# a destra: menu
+	var v := UI.vbox(7)
+	v.custom_minimum_size.x = 316
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(v)
+	if Game.finished():
+		var e := PanelContainer.new()
+		v.add_child(e)
+		var el := UI.label("Campioni della Coppa dei Due Mari!\nOgni squadra chiede la rivincita.", 22, UI.GOLD)
+		el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		e.add_child(el)
+	else:
+		var ch: Dictionary = DB.chapters[Game.chapter]
+		var t: Dictionary = DB.teams[ch["opponent"]]
+		var c := PanelContainer.new()
+		v.add_child(c)
+		var cv := UI.vbox(2)
+		c.add_child(cv)
+		cv.add_child(UI.label("Capitolo %d: %s" % [Game.chapter + 1, ch["title"]], 22, UI.GOLD))
+		if Game.stage == "match":
+			var star: Dictionary = t["players"].filter(func(p: Dictionary) -> bool: return not DB.techs_at(p["id"], int(t["level"])).is_empty())[0]
+			var ch2 := UI.hbox(8)
+			cv.add_child(ch2)
+			ch2.add_child(UI.pic(DB.portrait(star["id"], "determined"), Vector2(56, 56)))
+			var l := UI.label("%s\nLivello %d%s" % [t["name"], t["level"], "   Eliminazione diretta" if ch["knockout"] else "   Amichevole"], 19)
+			ch2.add_child(l)
+		v.add_child(UI.button("GIOCA LA PARTITA" if Game.stage == "match" else "CONTINUA LA STORIA", _go, Vector2(316, 52)))
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 7)
+	g.add_theme_constant_override("v_separation", 7)
+	v.add_child(g)
+	var main := get_parent()
+	var tr := UI.button("Allenamento (%d)" % Game.sessions, func() -> void: main.show_screen(TrainingScreen.new()), Vector2(154, 46), Color("35a86a"))
+	tr.disabled = Game.sessions <= 0
+	g.add_child(tr)
+	g.add_child(UI.button("Squadra", func() -> void: main.show_screen(SquadScreen.new()), Vector2(154, 46), Color("3f6fc0")))
+	var fr := UI.button("Amichevole", _friendly, Vector2(154, 46), Color("8a5bd0"))
+	fr.disabled = Game.chapter == 0
+	g.add_child(fr)
+	g.add_child(UI.button("Opzioni", func() -> void: add_child(OptionsPanel.new()), Vector2(154, 46), Color("5a648c")))
+	v.add_child(UI.button("Torna al titolo", back, Vector2(154, 34), Color("5a648c")))
+
+
+func _go() -> void:
+	get_parent().story()
+
+
+func _friendly() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.1, 0.75)
+	add_child(UI.full(dim))
+	var c := CenterContainer.new()
+	dim.add_child(UI.full(c))
+	var p := PanelContainer.new()
+	c.add_child(p)
+	var v := UI.vbox(7)
+	p.add_child(v)
+	v.add_child(UI.label("Amichevole: dà esperienza e un allenamento", 22, UI.GOLD))
+	for i in mini(Game.chapter, DB.chapters.size()):
+		var id: String = DB.chapters[i]["opponent"]
+		var t: Dictionary = DB.teams[id]
+		# gli avversari gia' battuti crescono con la squadra
+		var lv := maxi(int(t["level"]), int(Game.avg_level()) + (2 if Game.finished() else 0))
+		var b := UI.button("%s   Liv. %d" % [t["name"], lv], func() -> void: get_parent().play_match(id, lv, true), Vector2(380, 40), Color(t["shirt"]).darkened(0.25))
+		v.add_child(b)
+	v.add_child(UI.button("Indietro", dim.queue_free, Vector2(380, 36), Color("5a648c")))
+
+
+func back() -> void:
+	Game.save_game()
+	get_parent().title()

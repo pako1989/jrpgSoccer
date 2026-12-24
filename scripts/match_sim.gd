@@ -1,0 +1,891 @@
+class_name MatchSim
+extends RefCounted
+## Regole della partita, senza grafica: la vista chiama tick(), legge gli eventi e risponde alle decisioni.
+## La squadra 0 attacca sempre verso destra.
+
+const W := 1600.0
+const H := 960.0
+const CONTACT := 26.0
+const BOX := 330.0
+const BASE_COST := {"dribble": 4, "pass": 2, "onetwo": 10, "shot": 12, "tackle": 3, "intercept": 3, "block": 4, "save": 4}
+const BASE_LABEL := {"dribble": "Dribbling", "pass": "Passaggio", "onetwo": "Triangolo", "shot": "Tiro",
+	"tackle": "Contrasto", "intercept": "Intercetto", "block": "Blocco"}
+const STAT_OF := {"dribble": "dri", "pass": "pas", "onetwo": "pas", "shot": "tir", "tackle": "con", "intercept": "int", "block": "blo", "save": "par"}
+## Quanto conta ogni risposta del difensore contro ogni azione.
+const MATCHUP := {
+	"dribble": {"tackle": 1.08, "intercept": 0.62, "block": 0.68},
+	"pass": {"tackle": 0.42, "intercept": 1.0, "block": 0.55},
+	"onetwo": {"tackle": 0.5, "intercept": 0.95, "block": 0.6},
+}
+const HINT_ATT := {"dribble": "Punta dritto l'avversario!", "pass": "Alza la testa: cerca un compagno.", "onetwo": "Scambia uno sguardo con un compagno...", "shot": "Carica la gamba per tirare!"}
+const HINT_DEF := {"tackle": "Si lancia in avanti!", "intercept": "Copre le linee di passaggio.", "block": "Si piazza davanti alla porta."}
+
+enum Phase { RUN, FLIGHT, DECIDE, DONE }
+
+
+class Player:
+	var team := 0
+	var idx := 0
+	var id := ""
+	var role := ""
+	var short := ""
+	var pos := Vector2.ZERO
+	var home := Vector2.ZERO
+	var face := Vector2.RIGHT
+	var moving := false
+	var stun := 0.0
+	var gp := 100.0
+	var gp_max := 100.0
+	var st: Dictionary = {}
+	var techs: Array = []
+	var goals := 0
+	var duels := 0
+	var saves := 0
+
+
+var teams: Array = [[], []]
+var names: Array = ["", ""]
+var human: Array = [true, false]
+var score: Array = [0, 0]
+var clock := 0.0              # minuti di gioco 0-90
+var half := 1
+var half_seconds := 80.0
+var knockout := false
+var phase := Phase.RUN
+var carrier: Player
+var ball := Vector2(W / 2, H / 2)
+var ball_h := 0.0
+var events: Array = []
+var decision: Dictionary = {}
+var active_def: Player        # difensore guidato dal giocatore
+var rng := RandomNumberGenerator.new()
+var shots: Array = [0, 0]
+var possession: Array = [0.0, 0.0]
+var pens: Dictionary = {}
+
+var _duel: Dictionary = {}
+var _shot: Dictionary = {}
+var _flight: Dictionary = {}
+var _duel_cd := 0.0
+var _ai_think := 0.0
+var _protect := 0.0
+
+
+func setup(t0: Dictionary, t1: Dictionary, seed_ := 0) -> void:
+	if seed_ == 0:
+		rng.randomize()
+	else:
+		rng.seed = seed_
+	for t in 2:
+		var d: Dictionary = [t0, t1][t]
+		names[t] = d["short"]
+		teams[t] = []
+		var f: Array = DB.FORMATIONS[d["formation"]]
+		for i in 11:
+			var src: Dictionary = d["players"][i]
+			var p := Player.new()
+			p.team = t
+			p.idx = i
+			p.id = src["id"]
+			p.short = DB.people[p.id]["short"]
+			p.role = "GK" if i == 0 else ("DF" if f[i][0] < 0.25 else ("MF" if f[i][0] < 0.44 else "FW"))
+			p.st = src["stats"]
+			p.techs = src["techs"]
+			p.gp_max = p.st["gri"]
+			p.gp = p.gp_max
+			p.home = Vector2(f[i][0] * W, f[i][1] * H)
+			if t == 1:
+				p.home = Vector2(W - p.home.x, H - p.home.y)
+			teams[t].append(p)
+	_kickoff(0)
+
+
+func goal_of(t: int) -> Vector2:      # porta che la squadra t attacca
+	return Vector2(W if t == 0 else 0.0, H / 2)
+
+
+func dir_of(t: int) -> float:
+	return 1.0 if t == 0 else -1.0
+
+
+func keeper(t: int) -> Player:
+	return teams[t][0]
+
+
+func _emit(type: String, d: Dictionary = {}) -> void:
+	d["type"] = type
+	events.append(d)
+
+
+# ---------------------------------------------------------------- movimento
+
+func _kickoff(t: int) -> void:
+	for tm in 2:
+		for p: Player in teams[tm]:
+			p.pos = p.home
+			p.stun = 0.0
+			p.face = Vector2(dir_of(tm), 0)
+			p.moving = false
+	var best: Player = teams[t][10]
+	for p: Player in teams[t]:
+		if p.role == "FW" and absf(p.home.y - H / 2) < absf(best.home.y - H / 2):
+			best = p
+	best.pos = Vector2(W / 2 - dir_of(t) * 6, H / 2)
+	for p: Player in teams[1 - t]:     # gli avversari restano fuori dal cerchio
+		if p.pos.distance_to(Vector2(W / 2, H / 2)) < 150:
+			p.pos.x = W / 2 + dir_of(t) * 150
+	_give(best)
+	_duel_cd = 0.6
+	phase = Phase.RUN
+	_emit("kickoff", {"team": t})
+
+
+func _give(p: Player) -> void:
+	carrier = p
+	ball = p.pos
+	ball_h = 0.0
+	_ai_think = rng.randf_range(0.5, 1.2)
+	_protect = 0.0
+
+
+func speed(p: Player) -> float:
+	var v := 74.0 + 46.0 * (1.0 - exp(-p.st["vel"] / 26.0))
+	if p == carrier:
+		v *= 0.93
+	return v * (0.88 + 0.12 * p.gp / p.gp_max)
+
+
+## Avanza la simulazione. dir = comando del giocatore (zero = automatico).
+func tick(dt: float, dir := Vector2.ZERO) -> void:
+	if phase == Phase.DECIDE or phase == Phase.DONE:
+		return
+	clock += dt * 45.0 / half_seconds
+	_duel_cd -= dt
+	for tm in 2:
+		for p: Player in teams[tm]:
+			p.stun = maxf(0.0, p.stun - dt)
+			p.gp = minf(p.gp_max, p.gp + dt * 0.9)
+			p.moving = false
+	if phase == Phase.FLIGHT:
+		_tick_flight(dt)
+	if phase == Phase.RUN and clock >= 45.0 * half:
+		_end_half()
+		return
+	if phase == Phase.DECIDE or phase == Phase.DONE:
+		return
+	var owner_team := carrier.team if carrier else int(_flight.get("team", 0))
+	possession[owner_team] += dt
+	_move_teams(dt, dir, owner_team)
+	if phase == Phase.RUN and carrier:
+		_run_carrier(dt, dir)
+
+
+func _step(p: Player, target: Vector2, dt: float, k := 1.0) -> void:
+	if p.stun > 0.0:
+		return
+	var d := target - p.pos
+	var l := d.length()
+	if l < 3.0:
+		return
+	var s := minf(l, speed(p) * k * dt)
+	p.pos += d / l * s
+	p.pos = p.pos.clamp(Vector2(4, 4), Vector2(W - 4, H - 4))
+	p.face = d / l
+	p.moving = true
+
+
+func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
+	for tm in 2:
+		var att := tm == owner_team
+		var d := dir_of(tm)
+		var prog := (ball.x if tm == 0 else W - ball.x) / W      # 0 = propria porta
+		var chasers: Array = []
+		if not att and carrier and carrier.role != "GK":
+			var c: Array = teams[tm].slice(1).filter(func(p: Player) -> bool: return p.stun <= 0.0)
+			c.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(ball) < b.pos.distance_squared_to(ball))
+			chasers = c.slice(0, 2)
+			if human[tm] and not chasers.is_empty():
+				if active_def == null or active_def.stun > 0.0 or active_def.pos.distance_to(ball) > chasers[0].pos.distance_to(ball) + 60.0:
+					active_def = chasers[0]
+		for p: Player in teams[tm]:
+			if p == carrier or p == _flight.get("to"):
+				continue
+			if p.role == "GK":
+				var gy := clampf(ball.y, H / 2 - 70, H / 2 + 70)
+				_step(p, Vector2(W / 2 - d * (W / 2 - 22 - 30 * (1.0 - clampf(prog * 2, 0, 1)) * 0.3), gy), dt, 0.8)
+				continue
+			if not att and human[tm] and p == active_def and dir != Vector2.ZERO and carrier:
+				_step(p, p.pos + dir * 60.0, dt, 1.06)
+				continue
+			if p in chasers and (chasers[0] == p or p.pos.distance_to(ball) < 170.0):
+				var lead := carrier.face * minf(60.0, p.pos.distance_to(ball) * 0.4)
+				_step(p, ball + lead, dt, 1.0)
+				continue
+			var hx := (p.home.x if tm == 0 else W - p.home.x) / W
+			var tx: float
+			if att:
+				tx = hx + prog * 0.52 + (0.10 if p.role == "FW" else 0.0) - 0.04
+				if p.role == "DF":
+					tx = minf(tx, 0.56)
+				tx = minf(tx, 0.93)
+			else:
+				tx = hx * 0.72 + prog * 0.42 - (0.03 if p.role == "DF" else 0.0)
+				if p.role == "DF":
+					tx = clampf(minf(tx, prog - 0.05), 0.08, 0.5)
+			var ty := lerpf(p.home.y, ball.y, 0.14 if att else 0.3)
+			_step(p, Vector2(tx * W if tm == 0 else W - tx * W, ty), dt, 0.82)
+
+
+func _run_carrier(dt: float, dir: Vector2) -> void:
+	var p := carrier
+	var g := goal_of(p.team)
+	if p.role == "GK":
+		_keeper_ball()
+		return
+	if human[p.team] and dir != Vector2.ZERO:
+		_step(p, p.pos + dir * 60.0, dt)
+	else:
+		var aim := g
+		if absf(g.x - p.pos.x) > 420.0:
+			aim = Vector2(g.x, lerpf(p.pos.y, H / 2, 0.25))
+		var v := (aim - p.pos).normalized()
+		for o: Player in teams[1 - p.team]:          # scarta un po' gli avversari vicini
+			var q := p.pos - o.pos
+			if o.stun <= 0.0 and q.length() < 110.0 and o.role != "GK":
+				v += Vector2(0, signf(q.y if absf(q.y) > 4 else (H / 2 - p.pos.y))) * (110.0 - q.length()) / 160.0
+		_step(p, p.pos + v.normalized() * 60.0, dt)
+	ball = p.pos + p.face * 9.0
+	var dist := p.pos.distance_to(g)
+	if dist < 120.0 or absf(g.x - p.pos.x) < 30.0:
+		if human[p.team]:
+			_ask(p.team, "free", p, keeper(1 - p.team), _att_options(p, null, dist > 260.0, true), "Sei davanti alla porta! Che fai?")
+		elif dist < 300.0:
+			_begin_shot(p, _ai_shot(p, false), false, null)
+		else:
+			_ai_pass(p, true)
+		return
+	if _duel_cd <= 0.0:
+		for o: Player in teams[1 - p.team]:
+			if o.stun <= 0.0 and o.role != "GK" and o.pos.distance_to(p.pos) < CONTACT:
+				_begin_duel(p, o)
+				return
+	if not human[p.team]:
+		_ai_think -= dt
+		if _ai_think <= 0.0:
+			_ai_think = rng.randf_range(0.6, 1.3)
+			if dist < 280.0 and rng.randf() < 0.5:
+				_begin_shot(p, _ai_shot(p, false), false, null)
+			elif rng.randf() < 0.22:
+				_ai_pass(p, false)
+
+
+func _tick_flight(dt: float) -> void:
+	var f := _flight
+	f["t"] += dt / f["dur"]
+	var k: float = minf(1.0, f["t"])
+	ball = (f["a"] as Vector2).lerp(f["b"], k)
+	ball_h = sin(k * PI) * f["arc"]
+	var to: Player = f["to"]
+	if to:
+		to.stun = 0.0
+		_step(to, f["b"], dt, 1.6)
+	if k < 1.0:
+		return
+	if to == null:
+		to = _nearest(ball)
+	_flight = {}
+	to.pos = to.pos.lerp(ball, 0.7)
+	_give(to)
+	phase = Phase.RUN
+	_duel_cd = 0.9
+	if f["kind"] == "pass" and to.team == f["team"] and to.role != "GK":
+		var d := to.pos.distance_to(goal_of(to.team))
+		if d < BOX:
+			if human[to.team]:
+				_ask(to.team, "aerial", to, keeper(1 - to.team), _aerial_options(to), "La palla arriva in area!")
+			elif rng.randf() < 0.5:
+				_begin_shot(to, _ai_shot(to, true), true, null)
+
+
+func _nearest(at: Vector2) -> Player:
+	var best: Player
+	var bd := 1e9
+	for tm in 2:
+		for p: Player in teams[tm]:
+			var d := p.pos.distance_to(at) + p.stun * 60.0
+			if d < bd:
+				bd = d
+				best = p
+	return best
+
+
+# ---------------------------------------------------------------- decisioni
+
+func _ask(side: int, kind: String, actor: Player, foe: Player, options: Array, hint: String) -> void:
+	phase = Phase.DECIDE
+	decision = {"side": side, "kind": kind, "actor": actor, "foe": foe, "options": options, "hint": hint}
+
+
+func opt(p: Player, type: String, tech := "") -> Dictionary:
+	if tech == "":
+		return {"type": type, "tech": "", "label": BASE_LABEL.get(type, type), "cost": BASE_COST.get(type, 0), "mult": 1.0, "enabled": true}
+	var t: Dictionary = DB.techs[tech]
+	return {"type": type, "tech": tech, "label": t["name"], "cost": int(t["cost"]), "mult": float(t["mult"]), "enabled": p.gp >= t["cost"]}
+
+
+func _tech_opts(p: Player, type: String, air := false) -> Array:
+	var out: Array = []
+	for t: String in p.techs:
+		var d: Dictionary = DB.techs[t]
+		if d["type"] != type or (d.get("air", false) and not air):
+			continue
+		if d.has("duo"):
+			var mate := by_id(p.team, d["duo"])
+			if mate == null or mate.stun > 0.0:
+				continue
+		out.append(opt(p, type, t))
+	return out
+
+
+func by_id(team: int, id: String) -> Player:
+	for p: Player in teams[team]:
+		if p.id == id:
+			return p
+	return null
+
+
+func _att_options(p: Player, foe: Player, can_run: bool, front := false) -> Array:
+	var out: Array = []
+	if foe:
+		out.append(opt(p, "dribble"))
+	out.append(opt(p, "pass"))
+	if foe:
+		out.append(opt(p, "onetwo"))
+	out.append(opt(p, "shot"))
+	if foe:
+		out.append_array(_tech_opts(p, "dribble"))
+		out.append_array(_tech_opts(p, "pass"))
+	out.append_array(_tech_opts(p, "shot"))
+	for o: Dictionary in out:
+		if o["type"] == "shot":
+			o["chance"] = shot_chance(p, o["mult"], false)
+		elif foe:
+			o["chance"] = duel_chance(p, o, foe, _duel["def_opt"] if _duel.has("def_opt") and _duel.get("shown", true) else opt(foe, "tackle"))
+	if can_run and not foe and not front:
+		out.append({"type": "cancel", "tech": "", "label": "Continua", "cost": 0, "mult": 1.0, "enabled": true})
+	return out
+
+
+func _aerial_options(p: Player) -> Array:
+	var v := opt(p, "shot")
+	v["label"] = "Tiro al volo"
+	var h := opt(p, "shot")
+	h["label"] = "Colpo di testa"
+	h["head"] = true
+	h["cost"] = 8
+	h["mult"] = 0.92
+	var out: Array = [v, h]
+	out.append_array(_tech_opts(p, "shot", true))
+	for o: Dictionary in out:
+		o["chance"] = shot_chance(p, o["mult"], true)
+	out.append({"type": "cancel", "tech": "", "label": "Controlla", "cost": 0, "mult": 1.0, "enabled": true})
+	return out
+
+
+func can_command() -> bool:
+	return phase == Phase.RUN and carrier != null and human[carrier.team] and carrier.role != "GK"
+
+
+## Il giocatore apre il menu comandi durante la corsa.
+func open_command() -> void:
+	if can_command():
+		_ask(carrier.team, "free", carrier, null, _att_options(carrier, null, true), "Che cosa fai?")
+
+
+func _keeper_ball() -> void:
+	var p := carrier
+	if human[p.team]:
+		_ask(p.team, "gk_ball", p, null, [opt(p, "pass")], "Rinvio del portiere: scegli un compagno.")
+	else:
+		_ai_pass(p, true)
+
+
+func pay(p: Player, o: Dictionary) -> float:
+	var c: float = o["cost"]
+	var tired := p.gp < c
+	p.gp = maxf(0.0, p.gp - c)
+	return 0.75 if tired else 1.0
+
+
+func _odds(a: float, b: float, k := 3.0) -> float:
+	var r := pow(maxf(a, 0.1) / maxf(b, 0.1), k)
+	return r / (1.0 + r)
+
+
+## Probabilita' che l'attaccante superi il difensore con le due scelte date.
+func duel_chance(a: Player, ao: Dictionary, d: Player, dop: Dictionary) -> float:
+	if ao["type"] == "shot":
+		return 1.0
+	var va: float = a.st[STAT_OF[ao["type"]]] * ao["mult"]
+	if ao["type"] == "onetwo":
+		va *= 1.18
+	var vd: float = d.st[STAT_OF[dop["type"]]] * dop["mult"] * MATCHUP[ao["type"]][dop["type"]]
+	return clampf(_odds(va, vd), 0.05, 0.96)
+
+
+func _dist_factor(d: float) -> float:
+	return clampf(1.22 - (d - 100.0) / 900.0, 0.42, 1.22)
+
+
+func _save_value(k: Player, mult: float) -> float:
+	return k.st["par"] * 1.22 * mult * (0.72 + 0.28 * k.gp / k.gp_max)
+
+
+## Stima della probabilita' di segnare, mostrata nel menu.
+func shot_chance(p: Player, mult: float, aerial: bool) -> float:
+	var d := p.pos.distance_to(goal_of(p.team))
+	var pw: float = p.st["tir"] * mult * _dist_factor(d) * (1.12 if aerial else 1.0)
+	for b in _blockers(p, null):
+		pw *= 0.93
+	return clampf(1.0 - _odds(_save_value(keeper(1 - p.team), 1.1), pw, 4.0), 0.02, 0.97)
+
+
+# ---------------------------------------------------------------- duelli
+
+func _begin_duel(a: Player, d: Player) -> void:
+	a.face = (d.pos - a.pos).normalized() if a.pos != d.pos else a.face
+	d.face = -a.face
+	_duel = {"att": a, "def": d}
+	if not human[a.team]:
+		_duel["att_opt"] = _ai_attack(a, d)
+	if not human[d.team]:
+		_duel["def_opt"] = _ai_defend(a, d)
+	if human[a.team]:
+		var truth: String = _duel["def_opt"]["type"]
+		var seen := truth if rng.randf() < 0.78 else ["tackle", "intercept", "block"][rng.randi() % 3] as String
+		var ops := _att_options(a, d, false)
+		for o: Dictionary in ops:
+			if o["type"] != "shot":
+				o["chance"] = duel_chance(a, o, d, opt(d, seen))
+		_ask(a.team, "duel_att", a, d, ops, "%s: %s" % [d.short, HINT_DEF[seen]])
+	elif human[d.team]:
+		var truth: String = _duel["att_opt"]["type"]
+		var seen := truth if rng.randf() < 0.78 else ["dribble", "pass", "shot"][rng.randi() % 3] as String
+		var ops: Array = []
+		for ty: String in ["tackle", "intercept", "block"]:
+			ops.append(opt(d, ty))
+		for ty: String in ["tackle", "intercept", "block"]:
+			ops.append_array(_tech_opts(d, ty))
+		for o: Dictionary in ops:
+			if seen == "shot":
+				o["chance"] = _block_chance(a, d, o) if o["type"] == "block" else 0.0
+			else:
+				o["chance"] = 1.0 - duel_chance(a, opt(a, seen), d, o)
+		_ask(d.team, "duel_def", d, a, ops, "%s: %s" % [a.short, HINT_ATT[seen]])
+	else:
+		_resolve_duel()
+
+
+func _block_chance(a: Player, d: Player, o: Dictionary) -> float:
+	return _odds(d.st["blo"] * 0.95 * o["mult"], a.st["tir"] * 1.1)
+
+
+func _ai_attack(a: Player, d: Player) -> Dictionary:
+	var dist := a.pos.distance_to(goal_of(a.team))
+	var w := {"dribble": a.st["dri"] * 1.0, "pass": a.st["pas"] * 0.8, "onetwo": a.st["pas"] * 0.3, "shot": 0.0}
+	if dist < 460.0:
+		w["shot"] = a.st["tir"] * (1.6 if dist < 300.0 else 0.8)
+	var ty := _pick(w)
+	if ty == "shot":
+		return _ai_shot(a, false)
+	return _ai_tech(a, ty, 0.45)
+
+
+func _ai_defend(a: Player, d: Player) -> Dictionary:
+	var dist := a.pos.distance_to(goal_of(a.team))
+	var w := {"tackle": d.st["con"] * 1.0 + a.st["dri"] * 0.5, "intercept": d.st["int"] * 0.6 + a.st["pas"] * 0.3, "block": 0.0}
+	if dist < 460.0:
+		w["block"] = d.st["blo"] * 0.6 + a.st["tir"] * 0.6
+	return _ai_tech(d, _pick(w), 0.5)
+
+
+func _pick(w: Dictionary) -> String:
+	var s := 0.0
+	for k: String in w:
+		s += w[k]
+	var r := rng.randf() * s
+	for k: String in w:
+		r -= w[k]
+		if r <= 0.0:
+			return k
+	return w.keys()[0]
+
+
+func _ai_tech(p: Player, ty: String, prob: float) -> Dictionary:
+	var t := _tech_opts(p, ty).filter(func(o: Dictionary) -> bool: return o["enabled"])
+	if not t.is_empty() and rng.randf() < prob:
+		return t[rng.randi() % t.size()]
+	return opt(p, ty)
+
+
+func _ai_shot(p: Player, air: bool) -> Dictionary:
+	var t := _tech_opts(p, "shot", air).filter(func(o: Dictionary) -> bool: return o["enabled"])
+	if not t.is_empty() and rng.randf() < 0.7:
+		return t[rng.randi() % t.size()]
+	var o := opt(p, "shot")
+	if air:
+		o["label"] = "Tiro al volo"
+	return o
+
+
+## Risposta a una decisione. target serve per i passaggi.
+func choose(o: Dictionary, target: Player = null) -> void:
+	if phase != Phase.DECIDE:
+		return
+	var d := decision
+	decision = {}
+	phase = Phase.RUN
+	var p: Player = d["actor"]
+	match d["kind"]:
+		"duel_att":
+			_duel["att_opt"] = o
+			_duel["target"] = target
+			_resolve_duel()
+		"duel_def":
+			_duel["def_opt"] = o
+			_resolve_duel()
+		"free", "aerial", "gk_ball":
+			if o["type"] == "shot":
+				_begin_shot(p, o, d["kind"] == "aerial", null)
+			elif o["type"] == "pass":
+				var k := pay(p, o)
+				_launch_pass(p, target if target else _best_target(p), o["mult"] * k, null, o)
+			else:
+				_duel_cd = 0.3
+		"keeper":
+			_finish_shot(o)
+		"pen_shoot", "pen_save":
+			_pen_resolve(int(o["dir"]))
+
+
+func _resolve_duel() -> void:
+	var a: Player = _duel["att"]
+	var d: Player = _duel["def"]
+	var ao: Dictionary = _duel["att_opt"]
+	var dop: Dictionary = _duel["def_opt"]
+	var target: Player = _duel.get("target")
+	_duel = {}
+	_duel_cd = 2.4
+	var ka := pay(a, ao)
+	var kd := pay(d, dop)
+	if ao["type"] == "shot":
+		_emit("duel", {"att": a, "def": d, "ao": ao, "dop": dop, "win": true, "shot": true})
+		_begin_shot(a, ao, false, d if dop["type"] == "block" else null, dop["mult"] * kd, ka)
+		if dop["type"] != "block":
+			d.stun = 1.0
+		return
+	var chance := duel_chance(a, {"type": ao["type"], "mult": ao["mult"] * ka}, d, {"type": dop["type"], "mult": dop["mult"] * kd})
+	var win := rng.randf() < chance
+	if ao["type"] == "onetwo":
+		target = _partner(a)
+	elif ao["type"] == "pass" and target == null:
+		target = _best_target(a)
+	_emit("duel", {"att": a, "def": d, "ao": ao, "dop": dop, "win": win, "shot": false, "target": target})
+	if win:
+		a.duels += 1
+		d.stun = 1.7
+		match ao["type"]:
+			"dribble":
+				a.pos += Vector2(dir_of(a.team), 0) * 34.0
+				ball = a.pos
+			"onetwo":
+				a.pos += Vector2(dir_of(a.team) * 105.0, 0)
+				a.pos = a.pos.clamp(Vector2(20, 20), Vector2(W - 60, H - 20))
+				ball = a.pos
+			"pass":
+				_launch_pass(a, target, ao["mult"] * ka, d, ao)
+	else:
+		d.duels += 1
+		a.stun = 1.5
+		d.pos = a.pos + (d.pos - a.pos) * 0.4
+		_give(d)
+		_duel_cd = 2.0
+
+
+# ---------------------------------------------------------------- passaggi
+
+func _partner(p: Player) -> Player:
+	var best: Player
+	var bd := 1e9
+	for q: Player in teams[p.team]:
+		if q != p and q.role != "GK" and q.pos.distance_to(p.pos) < bd:
+			bd = q.pos.distance_to(p.pos)
+			best = q
+	return best
+
+
+## Rischio (0-1) che il passaggio venga intercettato.
+func pass_risk(p: Player, to: Player, mult := 1.0, skip: Player = null) -> float:
+	var ok := 1.0
+	for o: Player in teams[1 - p.team]:
+		if o == skip or o.stun > 0.0 or o.role == "GK":
+			continue
+		ok *= 1.0 - _cut(p, to, o, mult)
+	return 1.0 - ok
+
+
+func _cut(p: Player, to: Player, o: Player, mult: float) -> float:
+	var ab := to.pos - p.pos
+	var l := ab.length()
+	if l < 1.0:
+		return 0.0
+	var t := (o.pos - p.pos).dot(ab) / (l * l)
+	if t < 0.08 or t > 1.02:
+		return 0.0
+	var off := (o.pos - (p.pos + ab * t)).length()
+	var reach := 24.0 + 26.0 * t * minf(1.0, l / 500.0)
+	if off > reach:
+		return 0.0
+	return 0.62 * _odds(o.st["int"], p.st["pas"] * mult, 2.0) * (1.0 - off / reach * 0.6)
+
+
+func _best_target(p: Player) -> Player:
+	var best: Player
+	var bs := -1e9
+	for q: Player in teams[p.team]:
+		if q == p or q.role == "GK":
+			continue
+		var l := q.pos.distance_to(p.pos)
+		var gain := (q.pos.x - p.pos.x) * dir_of(p.team)
+		var s := gain * 0.45 - pass_risk(p, q) * 420.0 - absf(l - 220.0) * 0.45 + rng.randf() * 90.0
+		if q.pos.distance_to(goal_of(p.team)) < BOX:
+			s += 90.0
+		if s > bs:
+			bs = s
+			best = q
+	return best
+
+
+func _ai_pass(p: Player, force: bool) -> void:
+	var t := _best_target(p)
+	if t == null or (not force and pass_risk(p, t) > 0.4):
+		return
+	var o := opt(p, "pass")
+	_launch_pass(p, t, pay(p, o), null, o)
+
+
+func _launch_pass(p: Player, to: Player, mult: float, skip: Player, o: Dictionary) -> void:
+	if p.role == "GK":
+		mult *= 1.5
+	var cut: Player
+	var cutters: Array = teams[1 - p.team].filter(func(q: Player) -> bool: return q != skip and q.stun <= 0.0 and q.role != "GK")
+	cutters.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(p.pos) < b.pos.distance_squared_to(p.pos))
+	for q: Player in cutters:
+		if rng.randf() < _cut(p, to, q, mult):
+			cut = q
+			break
+	var dest := cut if cut else to
+	var b := dest.pos
+	if cut == null:
+		b += Vector2(dir_of(p.team) * 26.0, 0)
+		b = b.clamp(Vector2(20, 20), Vector2(W - 20, H - 20))
+	var l := p.pos.distance_to(b)
+	_flight = {"a": p.pos, "b": b, "t": 0.0, "dur": maxf(0.3, l / (430.0 + 60.0 * mult)), "arc": minf(60.0, l * 0.12), "to": dest, "team": p.team, "kind": "pass"}
+	phase = Phase.FLIGHT
+	carrier = null
+	p.stun = 0.3
+	_emit("pass", {"from": p, "to": to, "cut": cut, "opt": o})
+
+
+# ---------------------------------------------------------------- tiri
+
+func _blockers(p: Player, skip: Player) -> Array:
+	var g := goal_of(p.team)
+	var ab := g - p.pos
+	var l := ab.length()
+	var out: Array = []
+	for o: Player in teams[1 - p.team]:
+		if o == skip or o.stun > 0.0 or o.role == "GK":
+			continue
+		var t := (o.pos - p.pos).dot(ab) / maxf(1.0, l * l)
+		if t > 0.05 and t < 0.92 and (o.pos - (p.pos + ab * t)).length() < 30.0:
+			out.append(o)
+	out.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(p.pos) < b.pos.distance_squared_to(p.pos))
+	return out.slice(0, 2)
+
+
+func _begin_shot(p: Player, o: Dictionary, aerial: bool, active: Player, active_mult := 1.0, paid := -1.0) -> void:
+	var k := paid if paid > 0.0 else pay(p, o)
+	if o["tech"] != "" and DB.techs[o["tech"]].has("duo"):
+		var mate := by_id(p.team, DB.techs[o["tech"]]["duo"])
+		if mate:
+			mate.gp = maxf(0.0, mate.gp - 16.0)
+	shots[p.team] += 1
+	var dist := p.pos.distance_to(goal_of(p.team))
+	var pw: float = p.st["tir"] * o["mult"] * k * _dist_factor(dist) * (1.12 if aerial else 1.0) * rng.randf_range(0.94, 1.06)
+	var bl: Array = []
+	var list := _blockers(p, active)
+	if active:
+		list.push_front(active)
+	var stopped: Player
+	for b: Player in list:
+		var bv: float = b.st["blo"] * (0.95 * active_mult if b == active else 0.55)
+		var hit := rng.randf() < _odds(bv, pw)
+		bl.append({"p": b, "stop": hit})
+		b.stun = 1.4
+		if hit:
+			stopped = b
+			b.duels += 1
+			break
+		pw *= 0.86 if b == active else 0.93
+	p.stun = 0.6
+	carrier = null
+	_shot = {"p": p, "o": o, "pw": pw, "aerial": aerial}
+	_emit("shot", {"p": p, "o": o, "aerial": aerial, "blockers": bl, "stopped": stopped, "dist": dist})
+	if stopped:
+		_shot = {}
+		_loose(stopped.pos, 60.0)
+		return
+	var gk := keeper(1 - p.team)
+	if human[gk.team]:
+		var c := opt(gk, "save")
+		c["label"] = "Presa"
+		var r := opt(gk, "save")
+		r["label"] = "Respinta"
+		r["punch"] = true
+		r["mult"] = 1.14
+		r["cost"] = 6
+		var ops: Array = [c, r]
+		ops.append_array(_tech_opts(gk, "save"))
+		for q: Dictionary in ops:
+			q["chance"] = _odds(_save_value(gk, q["mult"]), pw, 4.0)
+		_ask(gk.team, "keeper", gk, p, ops, "%s tira! Come pari?" % p.short)
+	else:
+		var t := _tech_opts(gk, "save").filter(func(q: Dictionary) -> bool: return q["enabled"])
+		var c := opt(gk, "save")
+		if not t.is_empty() and pw > gk.st["par"] * 0.8 and rng.randf() < 0.75:
+			c = t[rng.randi() % t.size()]
+		elif rng.randf() < 0.5:
+			c["punch"] = true
+			c["mult"] = 1.14
+		_finish_shot(c)
+
+
+func _finish_shot(ko: Dictionary) -> void:
+	var p: Player = _shot["p"]
+	var pw: float = _shot["pw"]
+	var o: Dictionary = _shot["o"]
+	_shot = {}
+	var gk := keeper(1 - p.team)
+	var v := _save_value(gk, ko["mult"])
+	pay(gk, ko)
+	gk.gp = maxf(0.0, gk.gp - minf(14.0, pw * 0.14))       # parare stanca
+	var saved := rng.randf() < _odds(v, pw, 4.0)
+	var res := "goal"
+	if saved:
+		gk.saves += 1
+		res = "punch" if ko.get("punch", false) else "catch"
+	_emit("save", {"p": p, "o": o, "gk": gk, "ko": ko, "result": res})
+	if res == "goal":
+		score[p.team] += 1
+		p.goals += 1
+		_emit("goal", {"p": p, "team": p.team, "minute": int(clock) + 1})
+		_kickoff(1 - p.team)
+	elif res == "catch":
+		_give(gk)
+		phase = Phase.RUN
+	else:
+		_loose(gk.pos + Vector2(dir_of(gk.team) * rng.randf_range(90, 190), rng.randf_range(-190, 190)), 20.0)
+
+
+func _loose(at: Vector2, spread: float) -> void:
+	var b := at + Vector2(rng.randf_range(-spread, spread), rng.randf_range(-spread, spread))
+	b = b.clamp(Vector2(30, 30), Vector2(W - 30, H - 30))
+	_flight = {"a": at, "b": b, "t": 0.0, "dur": 0.55, "arc": 40.0, "to": null, "team": 0 if at.x < W / 2 else 1, "kind": "loose"}
+	ball = at
+	carrier = null
+	phase = Phase.FLIGHT
+
+
+# ---------------------------------------------------------------- fine tempo e rigori
+
+func _end_half() -> void:
+	if half == 1:
+		half = 2
+		clock = 45.0
+		for tm in 2:
+			for p: Player in teams[tm]:
+				p.gp = minf(p.gp_max, p.gp + p.gp_max * 0.4)
+		_emit("halftime")
+		_kickoff(1)
+		return
+	clock = 90.0
+	if knockout and score[0] == score[1]:
+		_emit("penalties")
+		pens = {"n": [0, 0], "s": [0, 0], "turn": 0, "log": [[], []]}
+		_pen_ask()
+		return
+	phase = Phase.DONE
+	_emit("end")
+
+
+func _pen_taker(t: int) -> Player:
+	var l: Array = teams[t].slice(1)
+	l.sort_custom(func(a: Player, b: Player) -> bool: return a.st["tir"] > b.st["tir"])
+	return l[pens["n"][t] % l.size()]
+
+
+func _pen_ask() -> void:
+	var t: int = pens["turn"]
+	var p := _pen_taker(t)
+	var gk := keeper(1 - t)
+	pens["p"] = p
+	pens["ai_dir"] = rng.randi() % 3
+	var seen: int = pens["ai_dir"] if rng.randf() < 0.6 else rng.randi() % 3
+	var w: String = ["a sinistra", "al centro", "a destra"][seen]
+	var ops: Array = []
+	for i in 3:
+		ops.append({"type": "pen", "tech": "", "label": ["Sinistra", "Centro", "Destra"][i], "dir": i, "cost": 0, "mult": 1.0, "enabled": true})
+	if human[t]:
+		_ask(t, "pen_shoot", p, gk, ops, "%s sembra sbilanciarsi %s." % [gk.short, w])
+	elif human[1 - t]:
+		_ask(1 - t, "pen_save", gk, p, ops, "%s guarda %s..." % [p.short, w])
+	else:
+		_pen_resolve(rng.randi() % 3)
+
+
+func _pen_resolve(dir: int) -> void:
+	var t: int = pens["turn"]
+	var p: Player = pens["p"]
+	var gk := keeper(1 - t)
+	var same: bool = dir == pens["ai_dir"]
+	var pr := 0.95 if not same else 0.55 * _odds(p.st["tir"], gk.st["par"], 2.0)
+	var ok := rng.randf() < pr
+	pens["n"][t] += 1
+	if ok:
+		pens["s"][t] += 1
+	(pens["log"][t] as Array).append(ok)
+	var shot_dir: int = dir if human[t] else pens["ai_dir"]
+	var gk_dir: int = pens["ai_dir"] if human[t] else dir
+	_emit("pen", {"p": p, "gk": gk, "ok": ok, "team": t, "shot_dir": shot_dir, "gk_dir": gk_dir})
+	pens["turn"] = 1 - t
+	var n: Array = pens["n"]
+	var s: Array = pens["s"]
+	var over := false
+	if n[0] <= 5 and n[1] <= 5:
+		over = s[0] > s[1] + (5 - n[1]) or s[1] > s[0] + (5 - n[0])
+	if n[0] >= 5 and n[0] == n[1] and s[0] != s[1]:
+		over = true
+	if over:
+		phase = Phase.DONE
+		_emit("end")
+	else:
+		_pen_ask()
+
+
+func winner() -> int:      # -1 pareggio
+	if score[0] != score[1]:
+		return 0 if score[0] > score[1] else 1
+	if not pens.is_empty() and pens["s"][0] != pens["s"][1]:
+		return 0 if pens["s"][0] > pens["s"][1] else 1
+	return -1

@@ -1,0 +1,96 @@
+class_name ResultScreen
+extends Control
+## Risultato, esperienza, livelli e tecniche imparate.
+
+signal done
+var _rows: Array = []
+var _title := ""
+var _sub := ""
+var _won := false
+var _friendly := false
+
+
+func setup(sim: MatchSim, level: int, friendly: bool) -> void:
+	_won = sim.winner() == 0
+	_friendly = friendly
+	_title = "VITTORIA!" if _won else ("PAREGGIO" if sim.winner() < 0 else "SCONFITTA")
+	_sub = "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]]
+	if not sim.pens.is_empty():
+		_sub += "  (%d - %d rig.)" % [sim.pens["s"][0], sim.pens["s"][1]]
+	var base := Game.match_xp(level, _won, friendly)
+	for p: MatchSim.Player in sim.teams[0]:
+		var xp := base + p.goals * 25 + p.duels * 5 + p.saves * 10
+		Game.goals[p.id] = int(Game.goals.get(p.id, 0)) + p.goals
+		var before: int = Game.roster[p.id]["lv"]
+		var r := Game.add_xp(p.id, xp)
+		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "v": p.goals * 3 + p.duels + p.saves * 1.5})
+
+
+func _ready() -> void:
+	Snd.music("win" if _won else "sad")
+	add_child(UI.bg("bg/stadium_day", 0.45))
+	var sf := UI.safe(self)
+	var m := UI.margin(14 + int(sf.x), 6, 14 + int(sf.y), 8)
+	add_child(UI.full(m))
+	var v := UI.vbox(4)
+	m.add_child(v)
+	var h := UI.hbox(16)
+	v.add_child(h)
+	h.add_child(UI.label(_title, 46, UI.GOLD if _won else UI.CREAM, 10))
+	var s := UI.label(_sub, 24, Color.WHITE, 6)
+	s.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(s)
+	var best: Dictionary = _rows[0]
+	for r: Dictionary in _rows:
+		if r["v"] > best["v"]:
+			best = r
+	var body := UI.hbox(10)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(body)
+	var pc := PanelContainer.new()
+	body.add_child(pc)
+	var pv := UI.vbox(0)
+	pc.add_child(pv)
+	pv.add_child(UI.label("Migliore in campo", 18, UI.GOLD))
+	pv.add_child(UI.pic(DB.portrait(best["p"].id, "happy" if _won else "determined"), Vector2(112, 112)))
+	pv.add_child(UI.label(best["p"].short, 22))
+	pv.add_child(UI.label("Gol %d  Duelli %d%s" % [best["p"].goals, best["p"].duels, "  Parate %d" % best["p"].saves if best["p"].role == "GK" else ""], 16))
+	var sc := UI.scroll()
+	sc.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(sc)
+	var g := UI.vbox(3)
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sc.add_child(g)
+	_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["techs"].size() * 100 + a["v"] > b["techs"].size() * 100 + b["v"])
+	for r: Dictionary in _rows:
+		var p: MatchSim.Player = r["p"]
+		var box := PanelContainer.new()
+		box.add_theme_stylebox_override("panel", UI.box(Color("16224fe0"), Color.TRANSPARENT, 0, 3, 8))
+		box.mouse_filter = Control.MOUSE_FILTER_PASS
+		g.add_child(box)
+		var hb := UI.hbox(8)
+		box.add_child(hb)
+		var n := UI.label(p.short, 20)
+		n.custom_minimum_size.x = 64
+		hb.add_child(n)
+		var x := UI.label("+%d esp." % r["xp"], 18, Color("7ac0ff"))
+		x.custom_minimum_size.x = 82
+		hb.add_child(x)
+		hb.add_child(UI.label("Lv %d" % r["to"] if r["to"] == r["from"] else "Lv %d > %d" % [r["from"], r["to"]], 20, UI.GOLD if r["to"] > r["from"] else UI.CREAM))
+		for t: String in r["techs"]:
+			hb.add_child(UI.label(DB.techs[t]["name"] + "!", 20, UI.GREEN))
+	var foot := UI.hbox(12)
+	v.add_child(foot)
+	var note := "Hai guadagnato %s." % ("3 allenamenti" if _won and not _friendly else "un allenamento")
+	if not _won and not _friendly:
+		note += " Allenati e riprova: la rivincita ti aspetta."
+	var nl := UI.label(note, 20, Color.WHITE, 5)
+	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	foot.add_child(nl)
+	foot.add_child(UI.button("Avanti", back, Vector2(150, 44)))
+	if _rows.any(func(r: Dictionary) -> bool: return r["to"] > r["from"]):
+		Snd.play("levelup")
+
+
+func back() -> void:
+	done.emit()

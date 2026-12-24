@@ -1,0 +1,663 @@
+class_name MatchView
+extends Control
+## Schermata della partita: campo, comandi touch, menu dei duelli, scene d'azione.
+
+signal finished(sim: MatchSim)
+
+const M := 120.0          # margine del campo nella texture
+const TYPE_COL := {"dribble": Color("3f8fe0"), "pass": Color("35a86a"), "onetwo": Color("2f9aa8"), "shot": Color("e0503a"),
+	"tackle": Color("e0503a"), "intercept": Color("3f8fe0"), "block": Color("b07a3a"), "save": Color("35a86a"), "cancel": Color("5a648c"), "pen": Color("f07a20")}
+
+var sim := MatchSim.new()
+var chapter: Dictionary = {}
+var night := false
+var tutorial := false
+var autoplay := false         # per i test: sceglie da solo
+var story_halftime := Callable()
+
+var _world: Node2D
+var _actors: Node2D
+var _marks: Node2D
+var _spr := {}
+var _anim := {}
+var _ball: Sprite2D
+var _shadow: Node2D
+var _hud: Control
+var _score: Label
+var _clock: Label
+var _radar: Control
+var _name: Label
+var _gp: ProgressBar
+var _cmd: Button
+var _pause: Button
+var _cut: Cutscene
+var _panel: Control
+var _busy := true
+var _joy_id := -99
+var _joy_from := Vector2.ZERO
+var _joy := Vector2.ZERO
+var _joy_node: Control
+var _cam := Vector2(800, 480)
+var _seen := {}
+var _t := 0.0
+var _quit := false
+
+
+func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
+	sim.half_seconds = [60.0, 80.0, 110.0][Game.options["half"]]
+	sim.knockout = opts.get("knockout", false)
+	night = opts.get("night", false)
+	tutorial = opts.get("tutorial", false)
+	sim.setup(t0, t1, opts.get("seed", 0))
+
+
+func _ready() -> void:
+	UI.full(self)
+	clip_contents = true
+	_world = Node2D.new()
+	add_child(_world)
+	var pitch := Sprite2D.new()
+	pitch.texture = DB.tex("bg/pitch")
+	pitch.centered = false
+	pitch.position = Vector2(-M, -M)
+	if night:
+		pitch.modulate = Color(0.72, 0.76, 0.98)
+	_world.add_child(pitch)
+	_marks = Node2D.new()
+	_marks.draw.connect(_draw_marks)
+	_world.add_child(_marks)
+	_actors = Node2D.new()
+	_actors.y_sort_enabled = true
+	_world.add_child(_actors)
+	for t in 2:
+		for p: MatchSim.Player in sim.teams[t]:
+			var s := Sprite2D.new()
+			s.texture = DB.tex("field/" + p.id)
+			s.hframes = 8
+			s.vframes = 3
+			s.offset = Vector2(0, -18)
+			_actors.add_child(s)
+			_spr[p] = s
+			_anim[p] = randf() * 4
+	_ball = Sprite2D.new()
+	_ball.texture = DB.tex("ui/ball12")
+	_ball.hframes = 4
+	_actors.add_child(_ball)
+	_build_hud()
+	_cut = Cutscene.new()
+	_cut.night = night
+	add_child(_cut)
+	_cam = sim.ball
+	_sync(0.0)
+	resized.connect(_layout)
+	_layout()
+	Snd.crowd(true)
+	_intro.call_deferred()
+
+
+func _exit_tree() -> void:
+	Engine.time_scale = 1.0
+	Snd.crowd(false)
+
+
+func _intro() -> void:
+	Snd.play("whistle")
+	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Calcio d'inizio!")
+	sim.events = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] != "kickoff")
+	if tutorial:
+		await tip("mister", "La palla è nostra! Trascina il dito sulla metà sinistra dello schermo per guidare chi ha il pallone. Se non tocchi nulla, corre da solo verso la porta.")
+		await tip("mister", "Con COMANDI fermi l'azione quando vuoi, per passare o tirare. Quando un avversario ti raggiunge, si apre il duello.")
+	_busy = false
+
+
+# ---------------------------------------------------------------- interfaccia
+
+func _build_hud() -> void:
+	_hud = Control.new()
+	_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(UI.full(_hud))
+	var top := PanelContainer.new()
+	top.name = "Top"
+	top.add_theme_stylebox_override("panel", UI.box(Color("101840e0"), UI.CREAM, 2, 4, 10))
+	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var h := UI.hbox(10)
+	_clock = UI.label("0'", 20, UI.GOLD)
+	_clock.custom_minimum_size.x = 30
+	_score = UI.label("", 22)
+	h.add_child(_clock)
+	h.add_child(_score)
+	top.add_child(h)
+	_hud.add_child(top)
+	_radar = Control.new()
+	_radar.custom_minimum_size = Vector2(128, 77)
+	_radar.size = Vector2(128, 77)
+	_radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_radar.draw.connect(_draw_radar)
+	_hud.add_child(_radar)
+	_name = UI.label("", 20, Color.WHITE, 6)
+	_hud.add_child(_name)
+	_gp = UI.bar(100, 100, UI.GOLD, Vector2(110, 8))
+	_gp.size = Vector2(110, 8)
+	_hud.add_child(_gp)
+	_cmd = UI.button("COMANDI", _on_command, Vector2(118, 58))
+	_cmd.add_theme_font_size_override("font_size", 26)
+	_cmd.size = Vector2(118, 58)
+	_hud.add_child(_cmd)
+	_pause = UI.button("II", _on_pause, Vector2(40, 34), Color("5a648c"))
+	_pause.size = Vector2(40, 34)
+	_hud.add_child(_pause)
+	_joy_node = Control.new()
+	_joy_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_joy_node.draw.connect(_draw_joy)
+	_hud.add_child(_joy_node)
+
+
+func _layout() -> void:
+	var sf := UI.safe(self)
+	var top: Control = _hud.get_node("Top")
+	top.reset_size()
+	top.position = Vector2((size.x - top.get_combined_minimum_size().x) / 2, 6)
+	_radar.position = Vector2((size.x - 128) / 2, size.y - 84)
+	_name.position = Vector2(10 + sf.x, 4)
+	_gp.position = Vector2(10 + sf.x, 28)
+	_cmd.position = Vector2(size.x - 130 - sf.y, size.y - 72)
+	_pause.position = Vector2(size.x - 50 - sf.y, 8)
+
+
+func _draw_marks() -> void:
+	for p: MatchSim.Player in _spr:
+		_marks.draw_set_transform(p.pos + Vector2(0, 2), 0, Vector2(1, 0.45))
+		_marks.draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.28))
+		if p == _focus():
+			_marks.draw_arc(Vector2.ZERO, 17 + sin(_t * 8) * 1.5, 0, TAU, 20, UI.GOLD, 4)
+		elif p == sim.carrier:
+			_marks.draw_arc(Vector2.ZERO, 16, 0, TAU, 20, UI.RED, 3)
+	_marks.draw_set_transform(sim.ball + Vector2(0, 2), 0, Vector2(1, 0.5))
+	_marks.draw_circle(Vector2.ZERO, 6, Color(0, 0, 0, 0.3))
+	_marks.draw_set_transform(Vector2.ZERO)
+
+
+func _focus() -> MatchSim.Player:
+	if sim.carrier and sim.carrier.team == 0:
+		return sim.carrier
+	return sim.active_def if sim.carrier else null
+
+
+func _draw_radar() -> void:
+	var r := Rect2(Vector2.ZERO, _radar.size)
+	_radar.draw_rect(r, Color(0.06, 0.2, 0.1, 0.78))
+	_radar.draw_rect(r, Color(1, 1, 1, 0.7), false, 1.0)
+	_radar.draw_line(Vector2(64, 0), Vector2(64, 77), Color(1, 1, 1, 0.4))
+	_radar.draw_rect(Rect2(0, 17, 20, 43), Color(1, 1, 1, 0.4), false, 1.0)
+	_radar.draw_rect(Rect2(108, 17, 20, 43), Color(1, 1, 1, 0.4), false, 1.0)
+	for t in 2:
+		var col := UI.ORANGE if t == 0 else Color("7ac0ff")
+		for p: MatchSim.Player in sim.teams[t]:
+			_radar.draw_rect(Rect2((p.pos * 0.08).round() - Vector2(2, 2), Vector2(4, 4)), col)
+	_radar.draw_rect(Rect2((sim.ball * 0.08).round() - Vector2(2, 2), Vector2(4, 4)), Color.WHITE)
+
+
+func _draw_joy() -> void:
+	if _joy_id == -99:
+		return
+	_joy_node.draw_circle(_joy_from, 44, Color(1, 1, 1, 0.14))
+	_joy_node.draw_arc(_joy_from, 44, 0, TAU, 28, Color(1, 1, 1, 0.5), 2)
+	_joy_node.draw_circle(_joy_from + _joy * 34, 17, Color(1, 0.7, 0.3, 0.75))
+
+
+func _gui_input(e: InputEvent) -> void:
+	if _busy:
+		return
+	if e is InputEventScreenTouch:
+		if e.pressed and e.position.x < size.x * 0.62 and _joy_id == -99:
+			_joy_id = e.index
+			_joy_from = e.position
+			_joy = Vector2.ZERO
+		elif not e.pressed and e.index == _joy_id:
+			_release_joy()
+	elif e is InputEventScreenDrag and e.index == _joy_id:
+		var d: Vector2 = (e.position - _joy_from) / 44.0
+		_joy = d.limit_length(1.0)
+	_joy_node.queue_redraw()
+
+
+func _release_joy() -> void:
+	_joy_id = -99
+	_joy = Vector2.ZERO
+	_joy_node.queue_redraw()
+
+
+func _input(e: InputEvent) -> void:       # il rilascio puo' avvenire sopra un altro controllo
+	if e is InputEventScreenTouch and not e.pressed and e.index == _joy_id:
+		_release_joy()
+
+
+func _on_command() -> void:
+	if not _busy and sim.can_command():
+		sim.open_command()
+
+
+func _on_pause() -> void:
+	if _busy or _panel:
+		return
+	_busy = true
+	_release_joy()
+	var box := UI.vbox(10)
+	var pc := _modal(box)
+	var ttl := UI.label("PAUSA", 36, UI.GOLD)
+	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	box.add_child(ttl)
+	box.add_child(UI.button("Riprendi", func() -> void:
+		pc.queue_free()
+		_busy = false, Vector2(220, 44)))
+	var sp := UI.button("", func() -> void: pass, Vector2(220, 44), Color("3f8fe0"))
+	var upd := func() -> void: sp.text = "Scene: " + ("rapide" if Game.options["fast"] else "complete")
+	upd.call()
+	sp.pressed.connect(func() -> void:
+		Game.options["fast"] = not Game.options["fast"]
+		Game.save_options()
+		upd.call())
+	box.add_child(sp)
+	box.add_child(UI.button("Abbandona partita", func() -> void:
+		pc.queue_free()
+		_quit = true
+		finished.emit(null), Vector2(220, 44), Color("a83a3a")))
+
+
+func _modal(content: Control) -> Control:
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.1, 0.6)
+	add_child(UI.full(dim))
+	var c := CenterContainer.new()
+	dim.add_child(UI.full(c))
+	var p := PanelContainer.new()
+	c.add_child(p)
+	p.add_child(content)
+	return dim
+
+
+func back() -> void:
+	_on_pause()
+
+
+## Suggerimento del mister; si chiude con un tocco.
+func tip(who: String, text: String) -> void:
+	if autoplay:
+		return
+	var dim := Button.new()
+	dim.flat = true
+	dim.focus_mode = Control.FOCUS_NONE
+	dim.add_theme_stylebox_override("normal", UI.box(Color(0.02, 0.03, 0.1, 0.45), Color.TRANSPARENT, 0, 0, 0))
+	add_child(UI.full(dim))
+	var p := PanelContainer.new()
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dim.add_child(p)
+	var h := UI.hbox(12)
+	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(h)
+	h.add_child(UI.pic(DB.portrait(who, "happy"), Vector2(84, 84)))
+	var l := UI.label(text, 22)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 440
+	l.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(l)
+	p.reset_size()
+	p.position = Vector2((size.x - 560) / 2, 60)
+	await dim.pressed
+	Snd.play("click")
+	dim.queue_free()
+
+
+# ---------------------------------------------------------------- ciclo di gioco
+
+func _process(d: float) -> void:
+	_t += d
+	if not _busy and not _quit:
+		var left := minf(d, 0.1)
+		while left > 0.0 and sim.events.is_empty() and sim.phase != MatchSim.Phase.DECIDE and sim.phase != MatchSim.Phase.DONE:
+			var st := minf(left, 1.0 / 60.0)
+			sim.tick(st, _joy if _joy.length() > 0.25 else _keys())
+			left -= st
+		if not sim.events.is_empty() or sim.phase == MatchSim.Phase.DECIDE or sim.phase == MatchSim.Phase.DONE:
+			_drain()
+	_sync(d)
+
+
+func _keys() -> Vector2:
+	return Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+
+
+func _sync(d: float) -> void:
+	for p: MatchSim.Player in _spr:
+		var s: Sprite2D = _spr[p]
+		s.position = p.pos
+		if absf(p.face.x) >= absf(p.face.y) * 0.8:
+			s.frame_coords.y = 0
+			s.flip_h = p.face.x < 0
+		else:
+			s.frame_coords.y = 1 if p.face.y > 0 else 2
+			s.flip_h = false
+		var f := 0
+		if p.stun > 0.7:
+			f = 7 if p.stun < 1.4 else 6
+		elif p.stun > 0.0 and p.role != "GK":
+			f = 0
+		elif p.moving and not _busy:
+			_anim[p] += d * 9.0
+			f = 1 + int(_anim[p]) % 4
+		s.frame_coords.x = f
+	_ball.position = sim.ball + Vector2(0, 0.5)
+	_ball.offset = Vector2(0, -5 - sim.ball_h)
+	if not _busy:
+		_ball.frame = int(_t * 12) % 4
+	_cam = _cam.lerp(sim.ball + (sim.carrier.face * 50 if sim.carrier else Vector2.ZERO), minf(1.0, d * 5) if d > 0 else 1.0)
+	var hs := size / 2
+	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - M, MatchSim.H + M - hs.y))
+	_world.position = (hs - c).round()
+	_marks.queue_redraw()
+	_radar.queue_redraw()
+	_clock.text = "%d'" % int(sim.clock)
+	_score.text = "%s  %d - %d  %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]]
+	var fo := _focus()
+	_name.visible = fo != null
+	_gp.visible = fo != null
+	if fo:
+		_name.text = fo.short
+		_gp.max_value = fo.gp_max
+		_gp.value = fo.gp
+	_cmd.visible = not _busy and sim.can_command()
+
+
+func _drain() -> void:
+	_busy = true
+	_release_joy()
+	while not sim.events.is_empty():
+		var e: Dictionary = sim.events.pop_front()
+		await _play(e)
+		if _quit or not is_inside_tree():
+			return
+	if sim.phase == MatchSim.Phase.DONE:
+		_cut.end()
+		finished.emit(sim)
+		return
+	if sim.phase == MatchSim.Phase.DECIDE:
+		await _decide()
+		if _quit or not is_inside_tree():
+			return
+		if not sim.events.is_empty() or sim.phase == MatchSim.Phase.DECIDE:
+			_drain()
+			return
+	_cut.end()
+	_busy = false
+
+
+func _play(e: Dictionary) -> void:
+	match e["type"]:
+		"duel":
+			if not e["shot"]:
+				await _cut.duel(e)
+		"shot":
+			await _cut.shot(e)
+		"save":
+			await _cut.save(e)
+		"goal":
+			var ours: bool = e["team"] == 0
+			await _cut.goal(e, "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
+			if ours:
+				Game.vibrate(120)
+			_cam = Vector2(800, 480)
+		"pass":
+			Snd.play("pass")
+			if e["opt"]["tech"] != "":
+				_cut.begin(1.0 if e["from"].team == 0 else -1.0)
+				await _cut.cutin(e["from"].id, e["opt"]["tech"], e["from"].team == 1)
+				_cut.end()
+		"halftime":
+			Snd.play("whistle")
+			await _cut.banner("Fine primo tempo", "%d - %d" % [sim.score[0], sim.score[1]])
+			if story_halftime.is_valid():
+				await story_halftime.call(sim)
+			Snd.play("whistle")
+			_cam = Vector2(800, 480)
+		"penalties":
+			Snd.play("whistle3")
+			await _cut.banner("Calci di rigore!", "%d - %d al novantesimo" % [sim.score[0], sim.score[1]], 1.8)
+			if tutorial or not _seen.has("pen"):
+				_seen["pen"] = true
+				await tip("mister", "Scegli l'angolo. L'indizio sull'avversario è giusto più spesso di quanto sbagli!")
+		"pen":
+			await _cut.penalty(e)
+		"end":
+			Snd.play("whistle3")
+			await _cut.banner("Fischio finale!", _final_text(), 1.8)
+
+
+func _final_text() -> String:
+	var s := "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]]
+	if not sim.pens.is_empty():
+		s += "  (%d - %d ai rigori)" % [sim.pens["s"][0], sim.pens["s"][1]]
+	return s
+
+
+# ---------------------------------------------------------------- decisioni
+
+func _decide() -> void:
+	var d := sim.decision
+	if autoplay:
+		var en: Array = d["options"].filter(func(o: Dictionary) -> bool: return o["enabled"])
+		await get_tree().create_timer(0.05).timeout
+		sim.choose(en[randi() % en.size()])
+		return
+	if tutorial and not _seen.has(d["kind"]):
+		_seen[d["kind"]] = true
+		match d["kind"]:
+			"duel_att":
+				await tip("mister", "Duello! Guarda l'indizio sull'avversario: se si lancia, passa. Se copre i passaggi, dribbla. La percentuale stima la riuscita, ma l'indizio a volte inganna.")
+			"duel_def":
+				await tip("mister", "Adesso difendi: Contrasto contro il dribbling, Intercetto contro il passaggio, Blocco contro il tiro.")
+			"keeper":
+				await tip("mister", "Tocca a Dario! La Presa tiene la palla, la Respinta è più sicura ma la lascia vagante. Le tecniche costano GRINTA.")
+			"aerial":
+				await tip("mister", "Palla in area! Un tiro al volo è più potente. Certe tecniche si possono usare solo così.")
+	var picked := {}
+	while picked.is_empty():
+		picked = await _choose_panel(d)
+		if picked["type"] == "pass":
+			var target := await _pick_target(d["actor"], picked, d["foe"], d["kind"] != "gk_ball")
+			if target == null:
+				picked = {}
+				continue
+			sim.choose(picked, target)
+			return
+	sim.choose(picked)
+
+
+func _side_card(p: MatchSim.Player, expr: String, flip: bool) -> Control:
+	var v := UI.vbox(0)
+	v.custom_minimum_size.x = 100
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var f := UI.pic(DB.portrait(p.id, expr), Vector2(100, 100))
+	f.flip_h = flip
+	v.add_child(f)
+	var l := UI.label(p.short, 20, Color.WHITE, 5)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	v.add_child(UI.bar(p.gp, p.gp_max, UI.GOLD, Vector2(96, 8)))
+	var g := UI.label("Grinta %d" % int(p.gp), 16, UI.GOLD)
+	g.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(g)
+	return v
+
+
+func _choose_panel(d: Dictionary) -> Dictionary:
+	var sf := UI.safe(self)
+	var root := Control.new()
+	root.name = "Decisione"
+	add_child(UI.full(root))
+	_panel = root
+	var bgp := Panel.new()
+	bgp.add_theme_stylebox_override("panel", UI.box(Color("101840ee"), UI.CREAM, 2, 0, 0))
+	root.add_child(bgp)
+	var opts: Array = d["options"]
+	var cols := 3
+	var rows := ceili(opts.size() / float(cols))
+	var ph := maxf(168.0, 48.0 + rows * 50.0)
+	bgp.position = Vector2(-4, size.y - ph)
+	bgp.size = Vector2(size.x + 8, ph + 6)
+	var h := UI.hbox(10)
+	h.position = Vector2(8 + sf.x, size.y - ph + 6)
+	h.size = Vector2(size.x - 16 - sf.x - sf.y, ph - 10)
+	root.add_child(h)
+	h.add_child(_side_card(d["actor"], "determined", false))
+	var v := UI.vbox(6)
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(v)
+	var hint := UI.label(d["hint"], 22, UI.GOLD)
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.clip_text = true
+	v.add_child(hint)
+	var g := GridContainer.new()
+	g.columns = cols
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 4)
+	v.add_child(g)
+	if d["foe"]:
+		h.add_child(_side_card(d["foe"], "determined", true))
+	var res := [{}]
+	var done := [false]
+	for o: Dictionary in opts:
+		var b := UI.button("", func() -> void:
+			res[0] = o
+			done[0] = true, Vector2(100, 46), TYPE_COL.get(o["type"], UI.ORANGE))
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.disabled = not o["enabled"]
+		if o["tech"] != "":
+			var c := Color(DB.techs[o["tech"]]["color"])
+			for k in ["normal", "hover"]:
+				var sb: StyleBoxFlat = b.get_theme_stylebox(k).duplicate()
+				sb.border_color = c
+				sb.set_border_width_all(3)
+				b.add_theme_stylebox_override(k, sb)
+		var bv := UI.vbox(-6)
+		bv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bv.alignment = BoxContainer.ALIGNMENT_CENTER
+		b.add_child(UI.full(bv))
+		var l := UI.label(o["label"], 20, Color.WHITE if o["enabled"] else Color("a0a8c8"), 4)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.clip_text = true
+		bv.add_child(l)
+		var parts: Array = []
+		if o.has("chance"):
+			parts.append("%d%%" % int(o["chance"] * 100))
+		if o["cost"] > 0:
+			parts.append("G %d" % o["cost"])
+		if not parts.is_empty():
+			var c2 := UI.CREAM
+			if o.has("chance") and o["enabled"]:
+				c2 = Color("9dffa0") if o["chance"] > 0.6 else (UI.GOLD if o["chance"] > 0.33 else Color("ffb0a0"))
+			var l2 := UI.label("   ".join(parts), 17, c2, 4)
+			l2.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			bv.add_child(l2)
+		g.add_child(b)
+	root.position.y = 60
+	root.modulate.a = 0
+	var t := create_tween().set_parallel()
+	t.tween_property(root, "position:y", 0.0, 0.15).set_ease(Tween.EASE_OUT)
+	t.tween_property(root, "modulate:a", 1.0, 0.12)
+	while not done[0]:
+		await get_tree().process_frame
+	_panel = null
+	root.queue_free()
+	return res[0]
+
+
+## Mappa tattica: tocca un compagno per scegliere, tocca di nuovo per passare.
+func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, can_cancel: bool) -> MatchSim.Player:
+	var root := ColorRect.new()
+	root.color = Color(0.03, 0.05, 0.15, 0.9)
+	add_child(UI.full(root))
+	_panel = root
+	var field := Control.new()
+	var fs := Vector2(minf(size.x - 40, 500), 0)
+	fs.y = minf(fs.x * 0.6, size.y - 74)
+	fs.x = fs.y / 0.6
+	var k := fs.x / MatchSim.W
+	field.size = fs
+	field.position = Vector2((size.x - fs.x) / 2 - 62, 40)
+	root.add_child(field)
+	var ttl := UI.label("A chi la passi?", 24, UI.GOLD)
+	ttl.position = Vector2(field.position.x, 6)
+	root.add_child(ttl)
+	var sel: Array = [null]
+	var risk := {}
+	for p: MatchSim.Player in sim.teams[0]:
+		if p != from and p.role != "GK":
+			risk[p] = sim.pass_risk(from, p, o["mult"] * (1.5 if from.role == "GK" else 1.0), foe)
+	sel[0] = sim._best_target(from)
+	var side := UI.vbox(6)
+	side.position = Vector2(field.position.x + fs.x + 10, 40)
+	root.add_child(side)
+	var face := UI.pic(null, Vector2(112, 112))
+	side.add_child(face)
+	var nm := UI.label("", 22, Color.WHITE)
+	side.add_child(nm)
+	var rk := UI.label("", 18)
+	side.add_child(rk)
+	var done := [0]
+	side.add_child(UI.button("PASSA", func() -> void: done[0] = 1, Vector2(114, 46), TYPE_COL["pass"]))
+	if can_cancel:
+		side.add_child(UI.button("Indietro", func() -> void: done[0] = 2, Vector2(114, 34), Color("5a648c")))
+	var rcol := func(r: float) -> Color: return UI.GREEN if r < 0.15 else (UI.GOLD if r < 0.35 else UI.RED)
+	var upd := func() -> void:
+		var p: MatchSim.Player = sel[0]
+		face.texture = DB.portrait(p.id, "happy")
+		nm.text = p.short
+		var r: float = risk[p]
+		rk.text = "Rischio %d%%" % int(r * 100)
+		rk.add_theme_color_override("font_color", rcol.call(r))
+		field.queue_redraw()
+	field.draw.connect(func() -> void:
+		field.draw_rect(Rect2(Vector2.ZERO, fs), Color("2f7f3c"))
+		for i in range(0, 16, 2):
+			field.draw_rect(Rect2(i * fs.x / 16, 0, fs.x / 16, fs.y), Color("358a43"))
+		var wh := Color(1, 1, 1, 0.75)
+		field.draw_rect(Rect2(Vector2.ZERO, fs), wh, false, 2)
+		field.draw_line(Vector2(fs.x / 2, 0), Vector2(fs.x / 2, fs.y), wh, 2)
+		field.draw_arc(fs / 2, 130 * k, 0, TAU, 32, wh, 2)
+		for x: float in [0.0, MatchSim.W - 250]:
+			field.draw_rect(Rect2(x * k, 210 * k, 250 * k, 540 * k), wh, false, 2)
+		var s: MatchSim.Player = sel[0]
+		field.draw_line(from.pos * k, s.pos * k, rcol.call(risk[s]), 4)
+		for p: MatchSim.Player in sim.teams[1]:
+			field.draw_circle(p.pos * k, 6, Color("16224f"))
+			field.draw_circle(p.pos * k, 4.5, Color("7ac0ff") if p.stun <= 0 else Color("50607a"))
+		for p: MatchSim.Player in risk:
+			if p == s:
+				field.draw_circle(p.pos * k, 14, Color.WHITE)
+			field.draw_circle(p.pos * k, 11, Color("16224f"))
+			field.draw_circle(p.pos * k, 9.5, UI.ORANGE)
+			var num := str(int(DB.people[p.id]["num"]))
+			field.draw_string(UI.theme().default_font, p.pos * k + Vector2(-9, 6), num, HORIZONTAL_ALIGNMENT_CENTER, 18, 18, Color.WHITE)
+		field.draw_circle(from.pos * k, 8, Color.WHITE)
+		field.draw_circle(from.pos * k, 5, Color("16224f")))
+	field.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			var best: MatchSim.Player
+			var bd := 48.0
+			for p: MatchSim.Player in risk:
+				var dd: float = (p.pos * k).distance_to(e.position)
+				if dd < bd:
+					bd = dd
+					best = p
+			if best:
+				Snd.play("click")
+				if best == sel[0] and bd < 26.0:
+					done[0] = 1
+				sel[0] = best
+				upd.call())
+	upd.call()
+	while done[0] == 0:
+		await get_tree().process_frame
+	_panel = null
+	root.queue_free()
+	return sel[0] if done[0] == 1 else null

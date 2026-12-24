@@ -13,7 +13,7 @@
  {"id":"leo",    "name":"Leo Astori",     "short":"Leo",    "num":10, "role":"FW", "s":[25,22,26,15,16,12,22,6,135], "look":[1,"spiky","#27407e","#2f6fd0","band"]},
  {"id":"nico",   "name":"Nico Brera",     "short":"Nico",   "num":9,  "role":"FW", "s":[21,18,27,13,13,14,21,6,120], "look":[0,"wavy","#efc24a","#2f8fc0",""]}
 ]},
-"molo": {"name": "Gabbiani del Molo", "short": "GABBIANI", "shirt": "#7cc4ee", "trim": "#ffffff", "shorts": "#ffffff", "socks": "#7cc4ee", "gk": "#d9b23a", "level": 1, "formation": "4-4-2", "players": [
+"molo": {"name": "Gabbiani del Molo", "short": "GABBIANI", "shirt": "#7cc4ee", "trim": "#ffffff", "shorts": "#ffffff", "socks": "#7cc4ee", "gk": "#d9b23a", "level": 2, "formation": "4-4-2", "players": [
  {"id":"molo1", "name":"Gino Scoglio",   "short":"Scoglio", "num":1,  "role":"GK", "s":[6,12,6,9,10,12,12,21,95], "look":[2,"buzz","#3a2a20","#3b2a1c","brows"]},
  {"id":"molo2", "name":"Ugo Rete",       "short":"Rete",    "num":2,  "role":"DF", "s":[10,12,9,17,14,17,15,5,90], "look":[1,"short","#7a4a22","#5a3a20",""]},
  {"id":"molo3", "name":"Remo Ancora",    "short":"Ancora",  "num":3,  "role":"DF", "s":[10,12,9,19,13,19,13,5,95], "look":[2,"mohawk","#23232f","#3b2a1c",""]},
@@ -26,7 +26,7 @@
  {"id":"molo10","name":"Toni Maroso",    "short":"Maroso",  "num":9,  "role":"FW", "s":[17,14,21,11,10,11,18,5,110], "look":[2,"swept","#e8e2cc","#2f8fc0","scar"]},
  {"id":"molo11","name":"Zeno Rema",      "short":"Rema",    "num":11, "role":"FW", "s":[17,14,18,11,10,10,19,5,95], "look":[1,"bob","#3a4a6a","#36507a",""]}
 ]},
-"tigri": {"name": "Tigri di Ferroalto", "short": "TIGRI", "shirt": "#f2c12e", "trim": "#1c1c22", "shorts": "#1c1c22", "socks": "#f2c12e", "gk": "#8a8f9c", "level": 4, "formation": "4-3-3", "players": [
+"tigri": {"name": "Tigri di Ferroalto", "short": "TIGRI", "shirt": "#f2c12e", "trim": "#1c1c22", "shorts": "#1c1c22", "socks": "#f2c12e", "gk": "#8a8f9c", "level": 5, "formation": "4-3-3", "players": [
  {"id":"tig1", "name":"Ivano Maglio",    "short":"Maglio",  "num":1,  "role":"GK", "s":[6,12,8,12,11,16,12,23,110], "look":[1,"mohawk","#b0402a","#5a3a20","scar"]},
  {"id":"tig2", "name":"Rocco Incudine",  "short":"Incudine","num":2,  "role":"DF", "s":[10,12,11,23,13,21,13,5,110], "look":[2,"buzz","#23232f","#3b2a1c","brows"]},
  {"id":"tig3", "name":"Vito Lamiera",    "short":"Lamiera", "num":3,  "role":"DF", "s":[10,12,10,21,14,21,14,5,105], "look":[1,"short","#7a4a22","#4a3020",""]},
@@ -52,7 +52,7 @@
  {"id":"lag10","name":"Edda Cristallo",  "short":"Cristallo","num":9, "role":"FW", "s":[21,18,23,13,14,11,21,5,115], "look":[0,"spiky","#bff0ff","#4a8ac0",""]},
  {"id":"lag11","name":"Fosco Ombra",     "short":"Ombra",   "num":11, "role":"FW", "s":[20,17,22,13,14,11,20,5,110], "look":[0,"bowl","#3a3560","#6a5bd0",""]}
 ]},
-"volpi": {"name": "Volpi di Montevento", "short": "VOLPI", "shirt": "#d8342c", "trim": "#fff3dc", "shorts": "#fff3dc", "socks": "#d8342c", "gk": "#e8842a", "level": 10, "formation": "3-5-2", "players": [
+"volpi": {"name": "Volpi di Montevento", "short": "VOLPI", "shirt": "#d8342c", "trim": "#fff3dc", "shorts": "#fff3dc", "socks": "#d8342c", "gk": "#e8842a", "level": 9, "formation": "3-5-2", "players": [
  {"id":"vol1", "name":"Fiamma Tana",     "short":"Tana",    "num":1,  "role":"GK", "s":[10,16,8,12,14,15,20,26,125], "look":[1,"ponytail","#e0702a","#6a4a2a",""]},
  {"id":"vol2", "name":"Ciro Raffica",    "short":"Raffica", "num":2,  "role":"DF", "s":[15,16,11,19,18,17,22,5,110], "look":[2,"spiky","#8a3020","#5a3a20",""]},
  {"id":"vol3", "name":"Delio Crinale",   "short":"Crinale", "num":3,  "role":"DF", "s":[13,15,11,21,17,20,19,5,110], "look":[1,"short","#b0602a","#4a3020","brows"]},
@@ -65,7 +65,7 @@
  {"id":"vol10","name":"Luca Volpe",      "short":"L. Volpe","num":10, "role":"FW", "s":[25,20,24,15,16,11,26,5,130], "look":[1,"twinA","#e8842a","#4a8a3a",""]},
  {"id":"vol11","name":"Lino Volpe",      "short":"T. Volpe","num":9,  "role":"FW", "s":[25,20,24,15,16,11,26,5,130], "look":[1,"twinB","#e8842a","#4a8a3a",""]}
 ]},
-"falco": {"name": "Accademia Falco Nero", "short": "FALCO NERO", "shirt": "#23232d", "trim": "#d02440", "shorts": "#23232d", "socks": "#d02440", "gk": "#7a1f3a", "level": 14, "formation": "4-3-3", "players": [
+"falco": {"name": "Accademia Falco Nero", "short": "FALCO NERO", "shirt": "#23232d", "trim": "#d02440", "shorts": "#23232d", "socks": "#d02440", "gk": "#7a1f3a", "level": 12, "formation": "4-3-3", "players": [
  {"id":"fal1", "name":"Ottone Bastione", "short":"Bastione","num":1,  "role":"GK", "s":[9,17,10,14,15,18,16,29,150], "look":[1,"swept","#5a5f70","#8a2a3a","brows"]},
  {"id":"fal2", "name":"Attilio Lama",    "short":"Lama",    "num":2,  "role":"DF", "s":[16,18,13,22,20,20,21,6,120], "look":[0,"short","#23232f","#36507a",""]},
  {"id":"fal3", "name":"Saverio Torre",   "short":"Torre",   "num":3,  "role":"DF", "s":[13,16,13,24,19,26,17,6,130], "look":[2,"buzz","#1f1a1c","#3b2a1c","brows"]},
