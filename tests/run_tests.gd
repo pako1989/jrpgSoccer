@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "sim", "pens", "layout", "touch", "map", "choices", "reach", "halftime", "national", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -38,9 +38,9 @@ func t_data() -> bool:
 	for k: String in db.teams:
 		var ps: Array = db.teams[k]["players"]
 		for p: Dictionary in ps + db.teams[k].get("bench", []):
-			check(ResourceLoader.exists("res://assets/portraits/%s.png" % p["id"]), "ritratto " + p["id"])
+			check(ResourceLoader.exists("res://assets/portraits/%s.png" % db.face(p["id"])), "ritratto " + p["id"])
 			if k[0] != "_":
-				check(ResourceLoader.exists("res://assets/field/%s.png" % p["id"]) and ResourceLoader.exists("res://assets/action/%s.png" % p["id"]), "sprite " + p["id"])
+				check(ResourceLoader.exists("res://assets/field/%s.png" % db.face(p["id"])) and ResourceLoader.exists("res://assets/action/%s.png" % db.face(p["id"])), "sprite " + p["id"])
 				check(p["s"].size() == 9, "statistiche " + p["id"])
 		if k[0] != "_":
 			check(ps.size() == 11 and ps[0]["role"] == "GK", "rosa " + k)
@@ -67,9 +67,12 @@ func t_data() -> bool:
 			check_lines(st.get("lines", []))
 			if st.has("who"):
 				check(db.people.has(st["who"]) and db.map.has(st["area"]), "tappa " + st["goal"])
-				check(ResourceLoader.exists("res://assets/field/%s.png" % st["who"]), "sprite sulla mappa " + st["who"])
+				check(ResourceLoader.exists("res://assets/field/%s.png" % db.face(st["who"])), "sprite sulla mappa " + st["who"])
+	for k: String in db.joins:
+		check(db.teams.has(k), "rivincita " + k)
+		check_lines(db.joins[k])
 	for p: Dictionary in db.world["people"]:
-		check(db.people.has(p["id"]) and ResourceLoader.exists("res://assets/field/%s.png" % p["id"]), "abitante " + p["id"])
+		check(db.people.has(p["id"]) and ResourceLoader.exists("res://assets/field/%s.png" % db.face(p["id"])), "abitante " + p["id"])
 		for a: Dictionary in p["at"]:
 			check(db.map.has(a["area"]), "zona di " + p["id"])
 		for l: Dictionary in p["say"]:
@@ -922,7 +925,7 @@ func t_story() -> bool:
 	await create_timer(0.8, true, false, true).timeout
 	main.story()
 	var fixed := {}
-	while not game.finished() and Time.get_ticks_msec() - t0 < 280000:
+	while not game.finished() and Time.get_ticks_msec() - t0 < 420000:
 		Engine.time_scale = 60.0
 		await process_frame
 		if main._busy or not is_instance_valid(main._screen):
@@ -948,10 +951,68 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
-	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari"]:
+	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari", "prisma_aurora"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
+	for x: Array in [["tancredi", "zanna_mare"], ["lara", "volpe_ghiaccio"], ["saverio", "muro_due_mari"]]:
+		check(game.roster.has(x[0]) and x[1] in game.roster[x[0]]["techs"], "%s con %s" % x)
 	check(seen.has("MatchView") and seen.has("ResultScreen") and seen.has("MapScreen") and game.roster.has("riccardo"), "schermate viste %s" % [seen.keys()])
 	print("  storia completa in %d s, vittorie %d" % [(Time.get_ticks_msec() - t0) / 1000, game.wins])
 	main.queue_free()
 	await process_frame
+	return true
+
+
+## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+func t_national() -> bool:
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	game.new_game()
+	game.flags["riccardo"] = 1
+	game.chapter = 9
+	check(game.away() and not game.national() and game.club()["short"] == "COMETE" and game.at_stake("molo").is_empty(), "prima della nazionale")
+	# un salvataggio finito con la 0.8.0 continua con la nazionale
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	d["chapter"] = 10
+	d["step"] = 0
+	check(game.from_dict(d) and game.national() and not game.finished() and not game.away(), "chi aveva finito va avanti")
+	check(game.club()["short"] == "DUE MARI" and game.num("fine") == 1 and game.num("fine2") == 0, "nome della nazionale")
+	check(game.rival_level(db.chapters[10]) == 28 and game.rival_level(db.chapters[11]) == 30, "livello degli avversari")
+	check(not game.roster.has("toni") and game.at_stake("lago").size() == 1 and game.at_stake("volpi").size() == 2 and game.at_stake("eclissi").is_empty(), "chi e' in palio")
+	game.fx_apply(["!flag:toni", "!flag:tancredi", "!flag:edda", "!flag:lara", "!flag:saverio"])
+	check(game.roster.has("toni") and game.roster.has("saverio") and not game.roster.has("nevio"), "convocati della storia")
+	for k: String in db.joins:
+		game.flags["rec_" + k] = 1
+		check(game.at_stake(k).is_empty(), "gia' convinti " + k)
+	game.recruit()
+	check(game.roster.size() == 27, "rosa completa %d" % game.roster.size())
+	for id: String in game.roster:
+		check(db.sheet(id, true) and db.sheet(id, true) != db.sheet(id), "divisa della nazionale per " + id)
+		check(not db.people[id].has("art") or not game.roster[id]["techs"].is_empty(), "tecniche di " + id)
+	# contro la vecchia squadra i convocati giocano dall'altra parte
+	game.order[8] = "toni"
+	game.order[0] = "nevio"
+	for team in ["molo", "lago", "eclissi"]:
+		var o: Dictionary = setup.ours(team)
+		var ids: Array = (o["players"] + o["bench"]).map(func(p: Dictionary) -> String: return p["id"])
+		var uniq := {}
+		for i: String in ids:
+			uniq[i] = 1
+		check(o["players"].size() == 11 and uniq.size() == ids.size(), "undici diversi contro " + team)
+		check(db.people[ids[0]]["role"] == "GK", "portiere contro " + team)
+		check(("toni" in ids) == (team != "molo") and ("nevio" in ids) == (team != "lago"), "convocati contro " + team)
+	var d2: Variant = JSON.parse_string(JSON.stringify(game.to_dict()))
+	check(game.from_dict(d2) and game.roster.size() == 27 and game.order[8] == "toni", "nazionale salvata")
+	# la panchina lunga sta nel pannello dei cambi
+	var m: Object = load("res://scripts/match_sim.gd").new()
+	m.setup(setup.ours("eclissi"), setup.enemy("corallo", 30), 1)
+	var sp: Control = load("res://scripts/subs_panel.gd").new(m)
+	sp.size = Vector2(640, 360)
+	root.add_child(sp)
+	sp._out = m.teams[0][9]
+	sp._in = m.bench[0][0]
+	sp._refresh()
+	await process_frame
+	await process_frame
+	check(sp._box.get_combined_minimum_size().y <= 348, "cambi dentro lo schermo %d" % sp._box.get_combined_minimum_size().y)
+	sp.queue_free()
+	game.new_game()
 	return true

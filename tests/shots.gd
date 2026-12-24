@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -507,3 +507,51 @@ func s_world(m: Control) -> void:
 	game.step = 9
 	await go(m, cls("hub_screen").new())
 	await snap("hub_new")
+
+
+## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_national(m: Control) -> void:
+	game.new_game()
+	game.flags["riccardo"] = 1
+	game.flags["sa_camminare"] = 1
+	game.chapter = 10
+	game.fx_apply(["!flag:toni", "!flag:tancredi", "!flag:edda", "!flag:lara", "!flag:saverio"])
+	for i: Array in [[6, "lara"], [8, "edda"], [10, "tancredi"], [4, "saverio"]]:
+		game.order[i[0]] = i[1]
+	m._from_menu = true
+	game.chapter = 11
+	game.stage = "match"
+	var s := await go(m, cls("hub_screen").new())
+	await snap("naz_hub")
+	s._friendly()
+	await secs(0.2)
+	await snap("naz_amichevoli")
+	s = await go(m, cls("squad_screen").new())
+	s._set_tab(1)
+	await secs(0.2)
+	await snap("naz_formazione")
+	await at(m, 11, 1, "scuola", 300, 600)
+	await secs(0.4)
+	await snap("naz_scuola")
+	await at(m, 11, 0, "porto", 600, 500)
+	await secs(0.4)
+	await snap("naz_porto")
+	var st: Control = cls("story_screen").new()
+	st.setup(db.chapters[10]["steps"][3]["lines"])
+	await go(m, st)
+	await secs(1.0)
+	await snap("naz_dialogo")
+	var v := await mk(m, "corallo")
+	await secs(4.0)
+	await snap("naz_partita")
+	v._subs()
+	await secs(0.3)
+	v._panel._out = v.sim.teams[0][9]
+	v._panel._refresh()
+	await secs(0.2)
+	await snap("naz_cambi")
+	v._panel.close()
+	var x := await scene(m, "corallo")
+	x[2].goal({"p": x[1].teams[0][10], "team": 0, "minute": 23}, "DUE MARI 1 - 0 CORALLO")
+	await secs(0.8)
+	await snap("naz_gol")

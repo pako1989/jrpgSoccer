@@ -2,7 +2,7 @@
 
 JRPG di calcio in stile anime, fatto con Godot 4.8 per Android. Personaggi, storia, grafica e musica sono originali.
 
-Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nella Coppa dei Due Mari, poi al Torneo delle Stelle: dieci capitoli, dieci avversari e una mappa da esplorare.
+Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nella Coppa dei Due Mari, poi al Torneo delle Stelle e infine al mondiale giovanile con la nazionale: quindici capitoli, quattordici avversari e una mappa da esplorare.
 
 ## Come si gioca
 
@@ -13,6 +13,7 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
 - **Grinta (G):** serve per le tecniche speciali. Anche i portieri si stancano a forza di parare.
 - **Tecniche combinate:** servono due giocatori vicini, e tutti e due spendono grinta.
+- **Nazionale:** dal capitolo 11 i vecchi rivali giocano con te. Altri si uniscono se vinci un'amichevole contro la loro squadra (Menu, Amichevole: i nomi con il +).
 - **Cambi:** correndo ci si stanca e si rende meno. Dal capitolo 2 ci sono quattro riserve e tre cambi a partita (Pausa o intervallo).
 - **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi). Mancano cartellini e rimesse laterali.
@@ -32,7 +33,8 @@ Apri `project.godot` con Godot 4.8 e premi F5. Sul PC il mouse fa da dito e le f
 | Cartella | Contenuto |
 |---|---|
 | `data/` | squadre, tecniche e storia in JSON, modificabili senza toccare il codice |
-| `data/story.json` | capitoli: `steps` (tappe sulla mappa), `pre`, intervallo, `outro` |
+| `data/story.json` | capitoli: `steps` (tappe sulla mappa), `pre`, intervallo, `outro`; `joins` = scene di chi entra in nazionale |
+| `data/teams.json` | nella panchina delle Comete: `join` = capitolo, `flag` = condizione, `art` = giocatore di cui usa i disegni. Divise della nazionale: `tools/anime/nazionale.py` |
 | `data/world.json` | persone, dialoghi, oggetti e incarichi della mappa, con le condizioni di `Game.cond()` |
 | `data/styles.json` | come gioca ogni squadra guidata dal computer |
 | `data/items.json` | oggetti del negozio: prezzo, capitolo da cui si vendono, bonus |
