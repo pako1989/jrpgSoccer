@@ -7,6 +7,7 @@ import numpy as np,cv2
 from PIL import Image,ImageDraw,ImageFilter
 import pix,gen_map as G
 G0='/home/user/gen/mappa/'
+PAD=12 # margine trasparente a sinistra, a destra e sopra, in pixel di gioco (vedi _prop in map_screen.gd)
 K=2
 def nz(w,h,s,seed):
     q=np.random.RandomState(seed).rand(int(h/s)+3,int(w/s)+3).astype('float32');return cv2.resize(q,(w,h),interpolation=cv2.INTER_CUBIC)-.5
@@ -138,7 +139,10 @@ def foglio(k):
 def job(k):
     im=Image.new('RGB',(1216,832),(214,218,224))
     for n,x,y,w,h in foglio(k): m=Image.open(G0+n+'.png').resize((w,h),Image.LANCZOS);im.paste(m,(x,y),m)
-    return im,f"no humans, {FOGLI[k][2]}, video game asset, front view, simple background, light grey background, anime background art, detailed, painterly, soft shading, masterpiece, high score, great score, absurdres",.6
+    # un po' di grana e di luce dall'alto: senza, il modello lascia i colori piatti
+    a=np.asarray(im).astype('float32');fg=(np.abs(a-(214,218,224)).sum(2)>12)[...,None];q=.17*nz(1216,832,9,1)+.2*nz(1216,832,46,2)+.12*nz(1216,832,3,3)
+    im=Image.fromarray((a*(1+fg*q[...,None])).clip(0,255).astype('uint8'))
+    return im,f"no humans, {FOGLI[k][2]}, video game asset, front view, simple background, light grey background, anime background art, detailed, painterly, weathered texture, sunlight, shadows, masterpiece, high score, great score, absurdres",.76
 def ritaglia():
     import glob
     from post import save
@@ -149,15 +153,24 @@ def ritaglia():
         im=cv2.imread(f);H,W=im.shape[:2];z=cv2.GaussianBlur(im,(3,3),0);m=np.zeros((H+2,W+2),'uint8')
         for p in[(2,2),(W-3,2),(2,H-3),(W-3,H-3)]:
             if not m[p[1]+1,p[0]+1]: cv2.floodFill(z.copy(),m,p,0,(5,)*3,(5,)*3,4|cv2.FLOODFILL_MASK_ONLY|(255<<8))
-        fg=255-m[1:-1,1:-1]
-        for n,x,y,w,h in foglio(k):
-            if n in fatti: continue
-            va=np.asarray(Image.open(G0+n+'.png').resize((w,h),Image.LANCZOS))[...,3];c=fg[y:y+h,x:x+w]
-            a=np.minimum(cv2.dilate(va,np.ones((9,9))),c);a=np.maximum(a,cv2.erode(va,np.ones((9,9))));a=cv2.GaussianBlur(a,(3,3),0)
-            fatti[n]=Image.fromarray(np.dstack([im[y:y+h,x:x+w,::-1],a]))
+        nc,lb,st,_=cv2.connectedComponentsWithStats((m[1:-1,1:-1]==0).astype('uint8'));celle=foglio(k);sc=FOGLI[k][0];p=round(PAD*sc)
+        own={} # ogni macchia va all'oggetto che copre di piu'
+        for i in range(1,nc):
+            if st[i,4]<40: continue
+            ov=[int((lb[max(0,y):y+h,max(0,x):x+w]==i).sum()) for _,x,y,w,h in celle];own.setdefault(int(np.argmax(ov)),[]).append(i) if max(ov) else None
+        big=cv2.copyMakeBorder(im,p,p,p,p,cv2.BORDER_REPLICATE);lb=cv2.copyMakeBorder(lb.astype('int32'),p,p,p,p,cv2.BORDER_CONSTANT,value=0)
+        for j,(n,x,y,w,h) in enumerate(celle):
+            if n in fatti or(n,k)==('cassa','verde') and os.path.exists('bgs/map_mercato.png'): continue
+            sl=(slice(y,y+h+p),slice(x,x+w+2*p));q=np.isin(lb[sl],own.get(j,[])).astype('uint8')*255
+            q=cv2.GaussianBlur(cv2.erode(q,np.ones((3,3))),(3,3),0);t=big[sl][...,::-1].astype('float32')
+            if n=='albero': g=t.mean(2,keepdims=True);t=(g+(t-g)*2.1)*np.array([.86,1.06,.72]) # chioma troppo grigia
+            fatti[n]=Image.fromarray(np.dstack([t.clip(0,255).astype('uint8'),q]))
     for f in glob.glob(G0+'*.png'):
-        n=os.path.basename(f)[:-4];o=fatti.get(n) if '--piani' not in sys.argv else None
-        if o is None: o=Image.open(f);o=o.resize((o.width*2//3,o.height*2//3),Image.LANCZOS) if n not in('scuola','stadio') else o.resize((o.width//2,o.height//2),Image.LANCZOS)
+        n=os.path.basename(f)[:-4]
+        if n in fatti: o=fatti[n]
+        else:
+            v=Image.open(f);z=3 if n in('scuola','stadio') else 4;v=v.resize((v.width*z//6,v.height*z//6),Image.LANCZOS)
+            o=Image.new('RGBA',(v.width+2*PAD*z,v.height+PAD*z));o.paste(v,(PAD*z,PAD*z))
         save(o,'map_hd/'+n+'.webp',90)
     print('dipinti',len(fatti))
 if __name__=='__main__':

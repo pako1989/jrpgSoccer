@@ -199,7 +199,8 @@ func _prop(n: String, at: Vector2) -> Sprite2D:
 	s.texture = fine if fine else low
 	s.centered = false
 	s.offset = Vector2(-s.texture.get_width() / 2.0, -s.texture.get_height())
-	s.scale = low.get_size() / s.texture.get_size()
+	if fine:  # i disegni nuovi hanno 12 pixel di margine a sinistra, a destra e sopra
+		s.scale = (low.get_size() + Vector2(24, 12)) / fine.get_size()
 	s.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	s.position = at
 	_sorted.add_child(s)
