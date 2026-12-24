@@ -44,7 +44,7 @@ def job(a):
 
 
 if __name__ == '__main__':
-    jobs = [(p, t) for t in D.values() if isinstance(t, dict) for p in t['players'] + t.get('bench', [])]
+    jobs = [(p, t) for t in D.values() if isinstance(t, dict) for p in t['players'] + t.get('bench', []) if 'art' not in p]
     if len(sys.argv) > 1:
         jobs = [j for j in jobs if j[0]['id'] in sys.argv[1:]]
     with ProcessPoolExecutor(4) as ex:

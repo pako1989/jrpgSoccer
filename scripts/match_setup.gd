@@ -33,9 +33,20 @@ static func enemy(team: String, level: int) -> Dictionary:
 	return {"short": t["short"], "formation": t["formation"], "players": ps, "style": style}
 
 
-static func ours() -> Dictionary:
-	return {"short": DB.teams["cometa"]["short"], "formation": Game.formation,
-		"players": Game.order.map(_mine), "bench": Game.bench().map(_mine)}
+## La nostra squadra. Chi in nazionale veniva da "team" stavolta gioca con loro: al suo posto va una riserva.
+static func ours(team := "") -> Dictionary:
+	var gone := func(id: String) -> bool: return DB.people[id].has("art") and DB.people[DB.face(id)]["team"] == team
+	var order: Array = Game.order.duplicate()
+	var bench: Array = Game.bench().filter(func(id: String) -> bool: return not gone.call(id))
+	for i in order.size():
+		if gone.call(order[i]):
+			var role: String = DB.people[order[i]]["role"]
+			var fit: Array = bench.filter(func(id: String) -> bool: return DB.people[id]["role"] == role)
+			if fit.is_empty():
+				fit = bench.filter(func(id: String) -> bool: return DB.people[id]["role"] != "GK")
+			order[i] = fit[0]
+			bench.erase(fit[0])
+	return {"short": Game.club()["short"], "formation": Game.formation, "players": order.map(_mine), "bench": bench.map(_mine)}
 
 
 static func _mine(id: String) -> Dictionary:

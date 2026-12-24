@@ -42,6 +42,8 @@ var _cam := Vector2(800, 480)
 var _seen := {}
 var _t := 0.0
 var _quit := false
+var goals: Array = []         # obiettivi facoltativi, vedi MatchGoals
+var _told := {}
 
 
 func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
@@ -50,6 +52,7 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	sim.ai_tech = MatchSetup.difficulty()["tech"]
 	sim.knockout = opts.get("knockout", false)
 	scout = opts.get("scout", "")
+	goals = opts.get("goals", [])
 	night = opts.get("night", false)
 	tutorial = opts.get("tutorial", false)
 	sim.setup(t0, t1, opts.get("seed", 0))
@@ -98,7 +101,7 @@ func _ready() -> void:
 
 func _add_sprite(p: MatchSim.Player) -> void:
 	var s := Sprite2D.new()
-	DB.dress(s, p.id, Vector2(0, -18))
+	DB.dress(s, p.id, Vector2(0, -18), true)
 	_actors.add_child(s)
 	_spr[p] = s
 	_anim[p] = randf() * 4
@@ -143,7 +146,45 @@ func _intro() -> void:
 	elif scout != "" and not Game.flags.has("stile_" + scout):      # la prima volta Elia spiega come giocano
 		Game.flags["stile_" + scout] = 1
 		await tip("elia", DB.styles[scout]["tip"])
+	_show_goals()
 	_busy = false
+
+
+## All'inizio gli obiettivi restano qualche secondo a sinistra, senza fermare il gioco.
+func _show_goals() -> void:
+	if goals.is_empty():
+		return
+	var pc := PanelContainer.new()
+	pc.name = "Obiettivi"
+	pc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var v := UI.vbox(1)
+	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pc.add_child(v)
+	v.add_child(UI.label("Obiettivi (monete)", 17, UI.GOLD))
+	for g: Dictionary in goals:
+		v.add_child(MatchGoals.row(g, sim))
+	_hud.add_child(pc)
+	pc.position = Vector2(10 + UI.safe(self).x, 46)
+	var t := pc.create_tween()
+	t.tween_interval(6.0)
+	t.tween_property(pc, "modulate:a", 0.0, 0.5)
+	t.tween_callback(pc.queue_free)
+
+
+## Avvisa quando un obiettivo e' appena stato raggiunto.
+func _check_goals() -> void:
+	for g: Dictionary in goals:
+		if not _told.has(g["k"]) and sim.phase != MatchSim.Phase.DONE and MatchGoals.met(g, sim):
+			_told[g["k"]] = true
+			var l := UI.label("Obiettivo: %s! +%d" % [MatchGoals.text(g), g["coins"]], 22, UI.GREEN, 7)
+			_hud.add_child(l)
+			l.reset_size()
+			l.position = Vector2((size.x - l.size.x) / 2, 46 + 26 * (_told.size() - 1))
+			Snd.play("perfect")
+			var t := l.create_tween()
+			t.tween_interval(3.0)
+			t.tween_property(l, "modulate:a", 0.0, 0.5)
+			t.tween_callback(l.queue_free)
 
 
 # ---------------------------------------------------------------- interfaccia
@@ -283,6 +324,8 @@ func _on_pause() -> void:
 	var ttl := UI.label("PAUSA", 36, UI.GOLD)
 	ttl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	box.add_child(ttl)
+	for g: Dictionary in goals:
+		box.add_child(MatchGoals.row(g, sim, 18))
 	box.add_child(UI.button("Riprendi", func() -> void:
 		pc.queue_free()
 		_busy = false, Vector2(220, 44)))
@@ -429,6 +472,7 @@ func _drain() -> void:
 			_drain()
 			return
 	_cut.end()
+	_check_goals()
 	_busy = false
 
 

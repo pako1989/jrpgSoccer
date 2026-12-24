@@ -4,9 +4,14 @@ extends SceneTree
 ## Il giocatore medio segue le percentuali mostrate, tranne una quota di scelte a caso.
 
 const ALL := ["tiro_cometa", "cometa_gemella", "supernova"]
+const NAZ := ALL + ["cometa_due_mari"]
+## I titolari piu' probabili dopo le convocazioni.
+const BEST := {6: "lara", 8: "edda", 10: "tancredi", 4: "saverio"}
 const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7, 7, ["tiro_cometa", "cometa_gemella"]],
 	["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]],
-	["tori", 16, 16, ALL], ["lupi", 19, 19, ALL], ["draghi", 21, 22, ALL], ["giaguari", 24, 25, ALL], ["eclissi", 25, 27, ALL + ["cometa_due_mari"]]]
+	["tori", 16, 16, ALL], ["lupi", 19, 19, ALL], ["draghi", 21, 22, ALL], ["giaguari", 24, 25, ALL], ["eclissi", 25, 27, ALL + ["cometa_due_mari"]],
+	["eclissi", 28, 29, NAZ], ["corallo", 30, 31, NAZ], ["kamari", 32, 33, NAZ + ["zanna_mare"]],
+	["albione", 34, 35, NAZ + ["zanna_mare", "volpe_ghiaccio"]], ["auravia", 36, 37, NAZ + ["zanna_mare", "volpe_ghiaccio", "muro_due_mari"]]]
 var luck := RandomNumberGenerator.new()
 var gear := false             # con "negozio" spende le monete delle vittorie precedenti
 var sloppy := 0.25            # quota di scelte a caso
@@ -36,6 +41,10 @@ func _initialize() -> void:
 		game.new_game()
 		game.flags["riccardo"] = 1
 		game.chapter = r
+		if game.national():
+			game.fx_apply(["!flag:toni", "!flag:tancredi", "!flag:edda", "!flag:lara", "!flag:saverio"])
+			for i: int in BEST:
+				game.order[i] = BEST[i]
 		for id: String in game.roster:
 			game.roster[id]["lv"] = row[2]
 			game.roster[id]["techs"] = db.techs_at(id, row[2])

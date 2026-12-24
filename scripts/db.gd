@@ -7,7 +7,7 @@ const STAT_NAMES := {"dri": "Dribbling", "pas": "Passaggio", "tir": "Tiro", "con
 const ROLE_NAMES := {"GK": "Portiere", "DF": "Difensore", "MF": "Centrocampista", "FW": "Attaccante"}
 const SLOTS := {"scarpe": "Scarpini", "difesa": "Protezioni", "fortuna": "Portafortuna"}
 const EXPR: Array[String] = ["normal", "happy", "determined", "shout", "shock", "sad"]
-const MAX_LEVEL := 30
+const MAX_LEVEL := 40
 ## Crescita: ogni livello aggiunge una quota fissa del valore base.
 const GROWTH := 0.075
 
@@ -25,6 +25,7 @@ var chapters: Array = []
 var styles: Dictionary = {}   # come giocano le squadre avversarie
 var items: Dictionary = {}    # negozio di Gino
 var people: Dictionary = {}
+var joins: Dictionary = {}    # scena di chi entra in nazionale dopo una rivincita vinta
 var map: Dictionary = {}      # geometria delle zone
 var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
 var _tex: Dictionary = {}
@@ -42,7 +43,9 @@ func _init() -> void:
 	items.erase("_comment")
 	styles = _json("res://data/styles.json")
 	styles.erase("_comment")
-	chapters = _json("res://data/story.json")["chapters"]
+	var story := _json("res://data/story.json")
+	chapters = story["chapters"]
+	joins = story["joins"]
 	map = _json("res://data/map.json")
 	world = _json("res://data/world.json")
 	action_order = _json("res://data/action_atlas.json")["order"]
@@ -82,9 +85,15 @@ func free_textures() -> void:
 	_tex.clear()
 
 
+## Chi entra in nazionale usa i disegni che aveva nella vecchia squadra (campo "art").
+func face(id: String) -> String:
+	return people[id].get("art", id) if people.has(id) else id
+
+
 ## Ritratto illustrato (assets/portraits_hd/<id>_<espressione>.webp, un file per espressione);
 ## se manca l'espressione usa quella normale, se manca il personaggio il ritratto in pixel art.
 func portrait(id: String, expr := "normal") -> AtlasTexture:
+	id = face(id)
 	var a := AtlasTexture.new()
 	for e: String in [expr, "normal"]:
 		var hd := art("portraits_hd/%s_%s" % [id, e])
@@ -97,10 +106,16 @@ func portrait(id: String, expr := "normal") -> AtlasTexture:
 	return a
 
 
+## Foglio dello sprite piccolo in alta definizione, o null. In campo la nazionale ha la sua divisa.
+func sheet(id: String, pitch := false) -> Texture2D:
+	var naz: Texture2D = art("field_hd/naz_" + id) if pitch and Game.national() else null
+	return naz if naz else art("field_hd/" + face(id))
+
+
 ## Veste uno sprite piccolo (8 colonne, 3 righe). L'offset e' in unita' di gioco, riferito alla cella 40x44.
-func dress(s: Sprite2D, id: String, off: Vector2) -> void:
-	var hd := art("field_hd/" + id)
-	s.texture = hd if hd else tex("field/" + id)
+func dress(s: Sprite2D, id: String, off: Vector2, pitch := false) -> void:
+	var hd := sheet(id, pitch)
+	s.texture = hd if hd else tex("field/" + face(id))
 	s.hframes = 8
 	s.vframes = 3
 	if hd:
@@ -116,7 +131,7 @@ func dress(s: Sprite2D, id: String, off: Vector2) -> void:
 func action(id: String, pose: String) -> AtlasTexture:
 	var i := maxi(0, action_order.find(pose))
 	var a := AtlasTexture.new()
-	a.atlas = tex("action/" + id)
+	a.atlas = tex("action/" + face(id))
 	a.region = Rect2((i % 8) * 176, (i / 8) * 168, 176, 168)
 	return a
 

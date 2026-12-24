@@ -165,7 +165,7 @@ def job(a):
 
 if __name__ == '__main__':
     json.dump({'cell': [CW, CH], 'cols': COLS, 'order': ORDER}, open(R + '/data/action_atlas.json', 'w'))
-    jobs = [(p, t) for k, t in D.items() if k[0] != '_' for p in t['players'] + t.get('bench', [])]
+    jobs = [(p, t) for k, t in D.items() if k[0] != '_' for p in t['players'] + t.get('bench', []) if 'art' not in p]
     if len(sys.argv) > 1:
         jobs = [j for j in jobs if j[0]['id'] in sys.argv[1:]]
     with ProcessPoolExecutor(4) as ex:

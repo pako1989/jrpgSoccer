@@ -50,7 +50,7 @@ func _ready() -> void:
 	var bl := UI.label("%s: %s" % [DB.people[who]["short"], TALK[who]], 20)
 	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_child(bl)
-	left.add_child(UI.label("COMETE  Liv. medio %.1f   V %d  P %d" % [Game.avg_level(), Game.wins, Game.losses], 22, Color.WHITE, 6))
+	left.add_child(UI.label("%s  Liv. medio %.1f   V %d  P %d" % [Game.club()["short"], Game.avg_level(), Game.wins, Game.losses], 22, Color.WHITE, 6))
 	# a destra: menu
 	var v := UI.vbox(7)
 	v.custom_minimum_size.x = 316
@@ -59,7 +59,7 @@ func _ready() -> void:
 	if Game.finished():
 		var e := PanelContainer.new()
 		v.add_child(e)
-		var el := UI.label("Campioni della Coppa dei Due Mari!\nOgni squadra chiede la rivincita.", 22, UI.GOLD)
+		var el := UI.label("Campioni del mondo!\nOgni squadra chiede la rivincita.", 22, UI.GOLD)
 		el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		e.add_child(el)
 	else:
@@ -77,11 +77,11 @@ func _ready() -> void:
 		if Game.stage == "match":
 			var star: String = t.get("star", "")
 			if star == "":
-				star = t["players"].filter(func(p: Dictionary) -> bool: return not DB.techs_at(p["id"], int(t["level"])).is_empty())[0]["id"]
+				star = t["players"].filter(func(p: Dictionary) -> bool: return not DB.techs_at(p["id"], Game.rival_level(ch)).is_empty())[0]["id"]
 			var ch2 := UI.hbox(8)
 			cv.add_child(ch2)
 			ch2.add_child(UI.pic(DB.portrait(star, "determined"), Vector2(56, 56)))
-			var l := UI.label("%s\nLiv. %d  %s" % [t["name"], t["level"], DB.styles[ch["opponent"]]["name"]], 19)
+			var l := UI.label("%s\nLiv. %d  %s" % [t["name"], Game.rival_level(ch), DB.styles[ch["opponent"]]["name"]], 19)
 			ch2.add_child(l)
 		v.add_child(UI.button("GIOCA LA PARTITA" if Game.stage == "match" else "CONTINUA LA STORIA", _go, Vector2(316, 44)))
 	v.add_child(UI.button("TORNA ALLA MAPPA", back, Vector2(316, 44), Color("2f8f8a")))
@@ -119,18 +119,23 @@ func _friendly() -> void:
 	c.add_child(p)
 	var v := UI.vbox(7)
 	p.add_child(v)
-	v.add_child(UI.label("Amichevole: dà esperienza e un allenamento", 22, UI.GOLD))
+	v.add_child(UI.label("Amichevole: dà esperienza e un allenamento" if not Game.national() else "Vinci e chi vedi con il + entra in nazionale", 22, UI.GOLD))
 	var sc := UI.scroll()
-	sc.custom_minimum_size = Vector2(392, minf(220, 47 * Game.chapter))
+	sc.custom_minimum_size = Vector2(392, minf(220, 47 * mini(Game.chapter, 9)))
 	v.add_child(sc)
 	var list := UI.vbox(7)
 	sc.add_child(list)
+	var seen := {}
 	for i in mini(Game.chapter, DB.chapters.size()):
 		var id: String = DB.chapters[i]["opponent"]
+		if seen.has(id):
+			continue
+		seen[id] = true
 		var t: Dictionary = DB.teams[id]
 		# gli avversari gia' battuti crescono con la squadra
-		var lv := maxi(int(t["level"]), int(Game.avg_level()) + (2 if Game.finished() else 0))
-		var b := UI.button("%s   Liv. %d" % [t["name"], lv], func() -> void: get_parent().play_match(id, lv, true), Vector2(380, 40), Color(t["shirt"]).darkened(0.35))
+		var lv := maxi(int(t["level"]), int(Game.avg_level()) + (2 if Game.national() else 0))
+		var prize: Array = Game.at_stake(id).map(func(p: Dictionary) -> String: return p["short"])
+		var b := UI.button("%s   Liv. %d%s" % [t["name"], lv, "" if prize.is_empty() else "   + " + " e ".join(prize)], func() -> void: get_parent().play_match(id, lv, true), Vector2(380, 40), Color(t["shirt"]).darkened(0.35))
 		b.mouse_filter = Control.MOUSE_FILTER_PASS
 		list.add_child(b)
 	v.add_child(UI.button("Indietro", dim.queue_free, Vector2(380, 36), Color("5a648c")))
