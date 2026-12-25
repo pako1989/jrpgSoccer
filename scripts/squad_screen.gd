@@ -130,7 +130,9 @@ func _detail(h: Control) -> void:
 		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c.add_child(ds)
 		if d.has("duo"):
-			c.add_child(UI.label("Combinata con " + DB.people[d["duo"]]["short"], 16, UI.GOLD))
+			var mate := UI.label("Combinata con " + DB.people[d["duo"]]["short"], 16, UI.GOLD)
+			mate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			c.add_child(mate)
 	for t: String in DB.techs:
 		var w: Dictionary = DB.techs[t]["who"]
 		if w.has(_sel) and not t in r["techs"]:
