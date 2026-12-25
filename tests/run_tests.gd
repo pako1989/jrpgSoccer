@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1217,6 +1217,22 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+## Le immagini pesanti non si accumulano, e quella appena chiesta c'e' sempre.
+func t_memory() -> bool:
+	db.free_textures()
+	for id: String in db.people:
+		for e: String in ["normal", "happy", "shout"]:
+			check(db.portrait(id, e).atlas != null, "ritratto %s %s" % [id, e])
+		db.art("bodies/fall")
+	var mb := 0.0
+	for k: String in db._big:
+		mb += db._big[k]
+	check(mb <= db.HEAVY_MB and db._big.size() > 5, "%.0f MB in memoria" % mb)
+	check(db._tex.has("bodies/fall"), "chi si usa spesso resta")
+	db.free_textures()
+	return true
+
+
 ## Nuova stagione: la squadra resta, la storia riparte, chi arriva dopo aspetta il suo capitolo.
 func t_season() -> bool:
 	game.new_game()
