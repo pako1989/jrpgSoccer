@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -133,7 +133,7 @@ func check_lines(lines: Array) -> void:
 func t_text() -> bool:
 	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json", "res://data/weather.json", "res://data/styles.json", "res://data/guide.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -1217,6 +1217,21 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+func t_guide() -> bool:
+	var g: Control = load("res://scripts/guide_panel.gd").new()
+	root.add_child(g)
+	await process_frame
+	for i in db.guide.size():
+		g.open(i)
+		await process_frame
+		check(g._text.get_child_count() == db.guide[i]["x"].size() + 1, "argomento " + db.guide[i]["t"])
+		check(g._text.get_combined_minimum_size().x <= g._sc.size.x, "larghezza " + db.guide[i]["t"])
+	g.back()
+	await process_frame
+	check(not is_instance_valid(g), "si chiude")
+	return true
+
+
 ## Le immagini pesanti non si accumulano, e quella appena chiesta c'e' sempre.
 func t_memory() -> bool:
 	db.free_textures()

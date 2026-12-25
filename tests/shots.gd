@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,31 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_guide(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	game.tutorial_done = true
+	game.flags["stile_tigri"] = 1
+	await go(m, cls("hub_screen").new())
+	var o: Control = cls("options_panel").new()
+	m._screen.add_child(o)
+	await secs(0.3)
+	await snap("guida_opzioni")
+	m.play_match("tigri", 5, true)
+	await secs(3.0)
+	m._screen._busy = false
+	m._screen._on_pause()
+	await secs(0.3)
+	await snap("guida_pausa")
+	m._screen.add_child(cls("guide_panel").new())
+	await secs(0.3)
+	await snap("guida_partita")
+	var s := await at(m, 5, 0, "paese", 800, 480)
+	s._diary()
+	await secs(0.3)
+	await snap("guida_diario")
+
+
 func s_mapdrill(m: Control) -> void:
 	game.new_game()
 	game.flags["sa_camminare"] = 1

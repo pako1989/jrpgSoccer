@@ -14,7 +14,9 @@ func _ready() -> void:
 	var close := UI.button("Chiudi", func() -> void:
 		Game.save_options()
 		queue_free(), Vector2(180, 38))
-	v.add_child(_row("Opzioni", close))
+	var top := _row("Opzioni", UI.button("Guida", func() -> void: get_parent().add_child(GuidePanel.new()), Vector2(120, 38), Color("8a5bd0")))
+	top.add_child(close)
+	v.add_child(top)
 	for k: Array in [["music", "Musica"], ["sfx", "Effetti"]]:
 		v.add_child(_row(k[1], _volume(k[0])))
 	v.add_child(_row("Difficoltà (dalla prossima partita)", _cycle("difficulty", MatchSetup.DIFF_NAMES)))
