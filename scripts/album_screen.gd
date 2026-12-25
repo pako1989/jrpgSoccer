@@ -71,7 +71,7 @@ static func before(c: int) -> Array:
 func _memories(l: Control) -> void:
 	for c in DB.chapters.size():
 		var ch: Dictionary = DB.chapters[c]
-		if c >= Game.chapter:
+		if c >= Game.chapter and Game.season == 1:
 			_row(l, "", "Capitolo %d: ???" % (c + 1), [])
 			continue
 		var t: Dictionary = DB.teams[ch["opponent"]]
@@ -113,7 +113,7 @@ func _watch(lines: Array, title: String) -> void:
 func _records(l: Control) -> void:
 	var tr := _line(l)
 	for x: Array in TROPHIES:
-		if Game.cond(x[1]):
+		if Game.cond(x[1]) or Game.season > 1 and x[1] != "sogno":
 			tr.add_child(_trophy(x[0], Color(x[2])))
 	if Game.stars > 0:
 		tr.add_child(_trophy("Coppa della Cometa, stella %d" % Game.stars, Color("c8a0ff")))
@@ -132,6 +132,8 @@ func _records(l: Control) -> void:
 			masters += int(t in Game.roster[id]["techs"] and Game.grade(id, t) == 3)
 			if n > best[2]:
 				best = [id, t, n]
+	if Game.season > 1:
+		_fact(l, "Stagione", str(Game.season))
 	_fact(l, "Partite", "%d vinte, %d perse" % [Game.wins, Game.losses])
 	_fact(l, "Gol segnati", str(total))
 	if best[2] > 0:

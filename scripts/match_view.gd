@@ -16,6 +16,7 @@ var tutorial := false
 var autoplay := false         # per i test: sceglie da solo
 var story_halftime := Callable()
 
+var _badge: Weather            # simbolo del meteo
 var _out: Array = []          # squalificati e chi li sostituisce
 var _world: Node2D
 var _actors: Node2D
@@ -60,6 +61,7 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	tutorial = opts.get("tutorial", false)
 	_out = t0.get("out", [])
 	sim.setup(t0, t1, opts.get("seed", 0))
+	sim.set_weather(opts.get("weather", "sereno"))
 
 
 func _ready() -> void:
@@ -91,6 +93,8 @@ func _ready() -> void:
 	_ball.scale = Vector2.ONE * 12.0 / _ball.texture.get_height()
 	_ball.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_actors.add_child(_ball)
+	if sim.weather != "sereno":
+		add_child(UI.full(Weather.make(sim)))
 	_build_hud()
 	_cut = Cutscene.new()
 	_cut.night = night
@@ -139,7 +143,7 @@ func _exit_tree() -> void:
 
 func _intro() -> void:
 	Snd.play("whistle")
-	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!")
+	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!" if sim.weather == "sereno" else DB.weather[sim.weather]["name"] + ": calcio d'inizio!")
 	sim.events = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] != "kickoff")
 	if tutorial:
 		await tip("mister", "La palla è nostra! Trascina il dito sulla metà sinistra dello schermo per guidare chi ha il pallone. Se non tocchi nulla, corre da solo verso la porta.")
@@ -147,6 +151,9 @@ func _intro() -> void:
 	elif scout != "" and not Game.flags.has("stile_" + scout):      # la prima volta Elia spiega come giocano
 		Game.flags["stile_" + scout] = 1
 		await tip("elia", DB.styles[scout]["tip"])
+	if sim.weather != "sereno" and not Game.flags.has("meteo_" + sim.weather):
+		Game.flags["meteo_" + sim.weather] = 1
+		await tip("gemma", DB.weather[sim.weather]["tip"])
 	for x: Array in _out:
 		await tip("mister", "%s è squalificato per il rosso dell'altra volta. Al suo posto gioca %s." % [DB.people[x[0]]["short"], DB.people[x[1]]["short"]])
 	_show_goals()
@@ -236,6 +243,10 @@ func _build_hud() -> void:
 	_pause = UI.button("II", _on_pause, Vector2(40, 34), Color("5a648c"))
 	_pause.size = Vector2(40, 34)
 	_hud.add_child(_pause)
+	if sim.weather != "sereno":
+		_badge = Weather.make(sim, true)
+		_badge.size = Vector2(34, 34)
+		_hud.add_child(_badge)
 	_joy_node = Control.new()
 	_joy_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_joy_node.draw.connect(_draw_joy)
@@ -255,6 +266,8 @@ func _layout() -> void:
 	_gp.position = Vector2(10 + sf.x, 28)
 	_cmd.position = Vector2(size.x - 130 - sf.y, size.y - 72)
 	_pause.position = Vector2(size.x - 50 - sf.y, 8)
+	if _badge:
+		_badge.position = _pause.position - Vector2(42, 0)
 
 
 func _draw_marks() -> void:

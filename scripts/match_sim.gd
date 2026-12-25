@@ -100,6 +100,9 @@ var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
 var tactic: Array = ["equilibrio", "equilibrio"]      # vedi data/tactics.json
 var _tac: Array = [{}, {}]
+var weather := "sereno"           # vedi data/weather.json
+var _sky: Dictionary = {}
+var wind := 0                     # squadra con il vento alle spalle nel primo tempo
 var used := {"dribble": 0.0, "pass": 0.0, "shot": 0.0}      # mosse del giocatore nei duelli, le ultime contano di piu'
 
 var _duel: Dictionary = {}
@@ -193,7 +196,6 @@ func played(t: int) -> Array:
 	return teams[t] + off[t] + sent[t]
 
 
-## Valore di una statistica adesso: chi e' stanco rende meno. Il portiere non si stanca correndo.
 func set_tactic(t: int, id: String) -> void:
 	tactic[t] = id
 	_tac[t] = DB.tactics[id]
@@ -220,8 +222,29 @@ func _rethink() -> void:
 			_emit("tactic", {"team": t, "id": want})
 
 
+func set_weather(id: String) -> void:
+	weather = id
+	_sky = DB.weather[id]
+	hint_truth -= float(_sky.get("hint", 0.0))
+	wind = rng.randi() % 2 if id == "vento" else 0
+
+
+## Squadra che adesso ha il vento alle spalle.
+func upwind() -> int:
+	return wind if half == 1 else 1 - wind
+
+
+## Quanto il meteo cambia una statistica.
+func sky(t: int, stat: String) -> float:
+	var k := float(_sky.get("mods", {}).get(stat, 1.0))
+	if _sky.has("with"):
+		k *= float(_sky["with" if t == upwind() else "against"].get(stat, 1.0))
+	return k
+
+
+## Valore di una statistica adesso: chi e' stanco rende meno. Il portiere non si stanca correndo.
 func val(p: Player, stat: String) -> float:
-	return p.st[stat] * float(_tac[p.team].get("mods", {}).get(stat, 1.0)) * (1.1 if surge[p.team] > 0.0 else 1.0) * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
+	return p.st[stat] * sky(p.team, stat) * float(_tac[p.team].get("mods", {}).get(stat, 1.0)) * (1.1 if surge[p.team] > 0.0 else 1.0) * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
 
 
 func goal_of(t: int) -> Vector2:      # porta che la squadra t attacca
@@ -276,6 +299,7 @@ func _give(p: Player) -> void:
 
 func speed(p: Player) -> float:
 	var v := 74.0 + 46.0 * (1.0 - exp(-p.st["vel"] / 26.0))
+	v *= float(_sky.get("speed", 1.0))
 	if p == carrier:
 		v *= 0.93
 	if surge[p.team] > 0.0:
@@ -318,7 +342,7 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 			return
 		for p: Player in teams[tm]:
 			p.stun = maxf(0.0, p.stun - dt)
-			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * trait_of(tm, "tire", 1.0) * (0.0085 if p.moving else 0.004))
+			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * trait_of(tm, "tire", 1.0) * float(_sky.get("tire", 1.0)) * (0.0085 if p.moving else 0.004))
 			p.gp = minf(p.gp_max, p.gp + dt * 0.9)
 			p.moving = false
 	if phase == Phase.FLIGHT:
@@ -632,7 +656,7 @@ func _dist_factor(d: float) -> float:
 
 
 func _save_value(k: Player, mult: float) -> float:
-	return k.st["par"] * (1.05 if surge[k.team] > 0.0 else 1.0) * 1.22 * mult * (0.72 + 0.28 * k.gp / k.gp_max)
+	return k.st["par"] * sky(k.team, "par") * (1.05 if surge[k.team] > 0.0 else 1.0) * 1.22 * mult * (0.72 + 0.28 * k.gp / k.gp_max)
 
 
 ## Stima della probabilita' di segnare, mostrata nel menu.

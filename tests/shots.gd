@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,29 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_season(m: Control) -> void:
+	game.new_game()
+	game.chapter = db.chapters.size()
+	var h := await go(m, cls("hub_screen").new())
+	await snap("stagione_menu")
+	h._season()
+	await secs(0.3)
+	await snap("stagione_conferma")
+
+
+func s_weather(m: Control) -> void:
+	game.new_game()
+	game.tutorial_done = true
+	for k: String in ["pioggia", "vento", "neve", "nebbia", "caldo"]:
+		game.flags["meteo_" + k] = 1
+		var v: Control = cls("match_view").new()
+		var su: GDScript = cls("match_setup")
+		v.setup(su.ours(), su.enemy("tigri", 5), {"weather": k, "seed": 4})
+		await go(m, v)
+		await secs(3.2)
+		await snap("meteo_" + k)
+
+
 func s_album(m: Control) -> void:
 	game.new_game()
 	game.chapter = db.chapters.size()
@@ -749,7 +772,7 @@ func s_tactics(m: Control) -> void:
 ## Minigiochi dentro la storia.
 func s_storydrill(m: Control) -> void:
 	game.new_game()
-	for x: Array in [[0, 1, 2.0], [1, 1, 1.0], [12, 0, 3.0], [11, 2, 0.3], [4, 1, 1.3], [5, 2, 1.5], [6, 1, 0.3], [7, 2, 0.4], [9, 2, 1.0]]:
+	for x: Array in [[0, 1, 2.0], [1, 1, 1.0], [12, 0, 3.0], [11, 2, 0.3], [4, 1, 1.3], [5, 2, 1.5], [6, 1, 0.3], [7, 2, 0.4], [9, 2, 1.0], [10, 4, 1.5], [13, 1, 1.0], [14, 2, 0.3]]:
 		var s: Control = cls("story_screen").new()
 		s.setup(db.chapters[x[0]]["steps"][x[1]]["lines"])
 		await go(m, s)

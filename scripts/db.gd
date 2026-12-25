@@ -24,6 +24,7 @@ var techs: Dictionary = {}
 var chapters: Array = []
 var bonds: Dictionary = {}    # gelati con i compagni, vedi data/bonds.json
 var tactics: Dictionary = {}  # tattiche da scegliere, vedi data/tactics.json
+var weather: Dictionary = {}  # meteo in partita, vedi data/weather.json
 var styles: Dictionary = {}   # come giocano le squadre avversarie
 var items: Dictionary = {}    # negozio di Gino
 var people: Dictionary = {}
@@ -48,6 +49,8 @@ func _init() -> void:
 	styles.erase("_comment")
 	tactics = _json("res://data/tactics.json")
 	tactics.erase("_comment")
+	weather = _json("res://data/weather.json")
+	weather.erase("_comment")
 	bonds = _json("res://data/bonds.json")
 	bonds.erase("_comment")
 	var story := _json("res://data/story.json")

@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1204,7 +1204,7 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
-	check(int(seen.get("drill", 0)) >= 10, "minigiochi nella storia: %d" % seen.get("drill", 0))
+	check(int(seen.get("drill", 0)) >= 13, "minigiochi nella storia: %d" % seen.get("drill", 0))
 	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari", "prisma_aurora"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
 	for x: Array in [["tancredi", "zanna_mare"], ["lara", "volpe_ghiaccio"], ["saverio", "muro_due_mari"]]:
@@ -1217,6 +1217,69 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+## Nuova stagione: la squadra resta, la storia riparte, chi arriva dopo aspetta il suo capitolo.
+func t_season() -> bool:
+	game.new_game()
+	game.flags["riccardo"] = 1
+	game.flags["i_nico"] = 4
+	game.flags["pan_ok"] = 1
+	game.chapter = db.chapters.size()
+	game.fx_apply(["!flag:toni", "!learn:tiro_cometa"])
+	for id: String in game.roster:
+		game.roster[id]["lv"] = 35
+	game.coins = 700
+	game.bag["frammento"] = 1
+	game.wear("riccardo", "frammento")
+	check(game.gear.has("riccardo"), "oggetto indossato")
+	game.order[9] = "riccardo"
+	game.new_season()
+	check(game.season == 2 and game.chapter == 0 and game.step == 0 and game.roster.size() == 11, "si riparte in undici")
+	check(game.order.size() == 11 and game.order.all(func(id: String) -> bool: return game.roster.has(id)), "titolari validi")
+	check(game.bag.get("frammento", 0) == 1 and game.coins == 700, "gli oggetti tornano nella borsa")
+	check(game.hearts("nico") == 4 and not game.flags.has("pan_ok") and "tiro_cometa" in game.roster["leo"]["techs"], "intesa e tecniche restano, gli incarichi no")
+	check(game.rival_level(db.chapters[0]) == 35 and game.foe_boost("molo") > 1.0, "avversari all'altezza")
+	check(game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict()))) and game.season == 2 and game.vault.has("riccardo"), "stagione salvata")
+	game.chapter = 5
+	game.fx_apply(["!flag:riccardo"])
+	check(game.roster["riccardo"]["lv"] == 35 and not game.vault.has("riccardo") and game.roster["sveva"]["lv"] == 35, "Riccardo torna com'era")
+	game.new_game()
+	check(game.season == 1 and game.vault.is_empty() and game.foe_boost("molo") == 1.0, "partita nuova da zero")
+	return true
+
+
+func t_weather() -> bool:
+	var w: GDScript = load("res://scripts/weather.gd")
+	var f: Font = load("res://assets/fonts/CometaSans.ttf")
+	for k: String in db.weather:
+		var tip: String = db.weather[k].get("tip", "")
+		check(k == "sereno" or tip != "", "consiglio per " + k)
+		check(f.get_multiline_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, 440, 22).y <= f.get_height(22) * 4 + 1, "consiglio lungo " + k)
+	for ch: Dictionary in db.chapters:
+		check(db.weather.has(w.pick(ch["opponent"], ch)), "meteo di " + ch["title"])
+	game.new_game()
+	var seen := {}
+	for i in 60:
+		game.wins = i
+		seen[w.pick("tori")] = true
+		check(w.pick("tori") == w.pick("tori"), "non cambia rientrando")
+	check(seen.size() == db.weather.size(), "prima o poi capitano tutti")
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var dry: float = m.val(leo, "dri")
+	var fast: float = m.speed(leo)
+	m.set_weather("pioggia")
+	check(m.val(leo, "dri") < dry, "la pioggia frena il dribbling")
+	m.set_weather("neve")
+	check(m.speed(leo) < fast, "sulla neve si corre piano")
+	m.set_weather("vento")
+	m.wind = 0
+	var good: float = m.val(leo, "tir")
+	check(m.upwind() == 0, "vento a favore")
+	m.half = 2
+	check(m.upwind() == 1 and m.val(leo, "tir") < good, "all'intervallo gira")
+	return true
+
+
 ## Rivedere una scena non cambia il salvataggio.
 func t_album() -> bool:
 	game.new_game()

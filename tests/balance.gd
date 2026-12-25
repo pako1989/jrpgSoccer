@@ -16,6 +16,8 @@ const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7,
 var luck := RandomNumberGenerator.new()
 var gear := false             # con "negozio" spende le monete delle vittorie precedenti
 var tactic := "equilibrio"    # con "tattica=nome"
+var season := 1              # con "stagione=n": storia ricominciata, tutti al livello 39
+var sky := "sereno"           # con "meteo=nome"
 var sloppy := 0.25            # quota di scelte a caso
 
 
@@ -32,6 +34,10 @@ func _initialize() -> void:
 			n = int(a.substr(2))
 		elif a.begins_with("caso="):
 			sloppy = float(a.substr(5))
+		elif a.begins_with("stagione="):
+			season = int(a.substr(9))
+		elif a.begins_with("meteo="):
+			sky = a.substr(6)
 		elif a.begins_with("tattica="):
 			tactic = a.substr(8)
 		elif a.begins_with("coppa="):
@@ -61,6 +67,16 @@ func _initialize() -> void:
 				game.roster[id]["uses"][t] = r * 3
 		for t: String in row[3]:
 			game.learn(t)
+		if season > 1:
+			game.season = season
+			for id: String in game.roster:
+				game.roster[id]["lv"] = 39
+				game.roster[id]["techs"] = db.techs_at(id, 39)
+				for t: String in db.techs:
+					game.roster[id]["uses"][t] = 30
+			for t: String in ROWS[14][3]:
+				game.learn(t)
+			row = [row[0], game.rival_level(db.chapters[r]) if r < 15 else 39]
 		if gear:
 			shop(game, db, r)
 		for diff in 3:
@@ -75,7 +91,8 @@ func _initialize() -> void:
 				m.hint_truth = setup.difficulty()["hint"]
 				m.ai_tech = setup.difficulty()["tech"]
 				m.knockout = r > 0
-				m.setup(setup.ours(), setup.enemy(row[0], row[1]), i + 1)
+				m.setup(setup.ours(), setup.enemy(row[0], row[1], game.foe_boost(row[0])), i + 1)
+				m.set_weather(sky)
 				play(m, ev)
 				for k in 2:
 					g[k] += m.score[k]
