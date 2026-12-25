@@ -69,7 +69,7 @@ func _refresh() -> void:
 	if _sel != "":
 		text.call(DB.people[_sel]["short"], 26, UI.GOLD)
 		d.add_child(Hearts.make(Game.hearts(_sel), 22))
-	text.call("Ogni cuore dà a quel giocatore il 2% in più in tutte le statistiche, e le tecniche combinate con lui costano meno grinta.", 17, UI.CREAM)
+	text.call("Ogni cuore dà il 2% in più in tutte le statistiche, e le tecniche combinate insieme costano meno grinta.", 17, UI.CREAM)
 	var why := Game.invite_problem(_sel)
 	if why != "":
 		text.call(why, 18, Color("ffb0a0"))
