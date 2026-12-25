@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -133,7 +133,7 @@ func check_lines(lines: Array) -> void:
 func t_text() -> bool:
 	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json", "res://data/weather.json", "res://data/styles.json", "res://data/guide.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json", "res://data/weather.json", "res://data/styles.json", "res://data/guide.json", "res://data/radio.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -1299,6 +1299,48 @@ func t_slots() -> bool:
 	game.options["diffs"] = []
 	game.use_slot(0)
 	game.new_game()
+	return true
+
+
+## Radiocronaca: ogni frase si completa e sta in una riga, e una partita intera non la mette in crisi.
+func t_radio() -> bool:
+	var sc: GDScript = load("res://scripts/radio.gd")
+	game.new_game()
+	var sim := new_sim("lupi", 5, [true, false])
+	var holder := Control.new()
+	holder.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(holder)
+	var r: Control = sc.new(sim)
+	holder.add_child(r)
+	var d := {"p": "Montgomery", "q": "Montgomery", "t": sim.names[1], "u": sim.names[1], "n": 10, "m": 88}
+	var all: Dictionary = db.radio["idle"].duplicate()
+	for k: String in db.radio:
+		if db.radio[k] is Array:
+			all[k] = db.radio[k]
+	for k: String in all:
+		check(all[k].size() >= 2, "varianti di " + k)
+		for x: String in all[k]:
+			r._say(k, [x], d)
+			check(not "{" in r._l.text, "segnaposto rimasto: " + r._l.text)
+			check(r.size.x <= 560, "riga troppo lunga (%d): %s" % [r.size.x, r._l.text])
+	var heard := {}
+	var n := 0
+	while sim.phase != 3 and n < 40000:
+		n += 1
+		for e: Dictionary in sim.events:
+			r.hear(e)
+		sim.events.clear()
+		if sim.phase == 2:
+			sim.choose(sim.decision["options"].filter(func(o: Dictionary) -> bool: return o["enabled"])[0])
+			continue
+		sim.tick(1.0 / 30.0, Vector2.RIGHT)
+		r.play(1.0 / 30.0)
+		check(not "{" in r._l.text, "segnaposto in partita: " + r._l.text)
+		heard[r._l.text] = 1
+	check(sim.phase == 3, "partita finita")
+	check(heard.size() > 12, "poche frasi: %d" % heard.size())
+	print("  frasi diverse: ", heard.size(), " ", heard.keys().slice(0, 12))
+	holder.free()
 	return true
 
 

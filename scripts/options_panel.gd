@@ -23,8 +23,8 @@ func _ready() -> void:
 	v.add_child(_row("Durata partita", _cycle("half", ["Breve", "Normale", "Lunga"])))
 	v.add_child(_row("Scene d'azione", _toggle("fast", "Rapide", "Complete")))
 	var h := UI.hbox(8)
-	for k: Array in [["vibrate", "Vibrazione"], ["flash", "Lampi"], ["shake", "Scosse"]]:
-		h.add_child(_toggle(k[0], k[1] + ": sì", k[1] + ": no", 140))
+	for k: Array in [["vibrate", "Vibrazione"], ["flash", "Lampi"], ["shake", "Scosse"], ["radio", "Radio"]]:
+		h.add_child(_toggle(k[0], k[1] + ": sì", k[1] + ": no", 112))
 	v.add_child(h)
 
 

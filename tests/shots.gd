@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -526,6 +526,31 @@ func s_slots(m: Control) -> void:
 	for i in 2:
 		game.erase(i)
 	game.use_slot(0)
+
+
+func s_radio(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	game.tutorial_done = true
+	game.flags["stile_tigri"] = 1
+	m.play_match("tigri", 5, true)
+	await secs(0.5)
+	var v: Control = m._screen
+	v.autoplay = true
+	for i in 200:
+		if v._radio.modulate.a > 0.9 and not v._busy:
+			break
+		await secs(0.1)
+	await snap("radio_1")
+	await secs(4.0)
+	for i in 300:
+		if v._radio.modulate.a > 0.9 and not v._busy:
+			break
+		await secs(0.1)
+	await snap("radio_2")
+	v.add_child(cls("options_panel").new())
+	await secs(0.2)
+	await snap("radio_opzioni")
 
 
 func s_guide(m: Control) -> void:
