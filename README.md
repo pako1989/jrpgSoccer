@@ -11,6 +11,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Mappa:** trascina il dito a sinistra per camminare e tocca a destra per parlare, leggere o prendere. La freccia gialla indica la prossima tappa della storia. Il fumetto «!» segna chi ha un incarico da darti o da far avanzare. Il Diario elenca obiettivo, incarichi e figurine.
 - **Scelte:** alcune risposte danno bonus o intesa con un compagno, e qualcuna cambia le scene successive.
 - **Corsa in partita:** trascina il dito a sinistra per guidare chi ha il pallone (o il difensore). Senza tocchi si muove da solo.
+- **SCATTO:** per un attimo si corre molto più forte, con il pallone o in difesa. Costa energia e ha bisogno di riposo.
 - **COMANDI:** ferma l'azione per passare o tirare.
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
 - **Tocco a tempo:** su tiri e parate un cerchio si stringe; toccare quando combacia dà fino al 12% di forza in più (`scripts/timing_ring.gd`, si spegne dalle Opzioni).

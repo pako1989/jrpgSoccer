@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash"]:
 		if want.is_empty() or t in want:
 			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
@@ -534,6 +534,7 @@ func s_radio(m: Control) -> void:
 	game.chapter = 5
 	game.tutorial_done = true
 	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
 	m.play_match("tigri", 5, true)
 	await secs(0.5)
 	var v: Control = m._screen
@@ -562,6 +563,7 @@ func s_stadium(m: Control) -> void:
 	for t in ["tigri", "lupi", "auravia"]:
 		i += 1
 		game.flags["stile_" + t] = 1
+		game.flags["regola_scatto"] = 1
 		game.flags["meteo_neve"] = 1
 		m.play_match(t, 5 * i, true)
 		await secs(0.6)
@@ -590,6 +592,23 @@ func s_versus(m: Control) -> void:
 		await snap("versus_" + x[0])
 		m._screen._quit = true
 		await secs(3.0)
+
+
+func s_dash(m: Control) -> void:
+	game.new_game()
+	game.chapter = 8
+	game.recruit()
+	game.tutorial_done = true
+	game.flags["regola_scatto"] = 1
+	game.flags["stile_lupi"] = 1
+	game.flags["regola_scatto"] = 1
+	m.play_match("lupi", 12, true)
+	await secs(5.0)
+	var v: Object = m._screen
+	v.sim._duel_cd = 9.0
+	v.sim.start_dash(0)
+	await secs(0.4)
+	await snap("scatto")
 
 
 func s_timing(m: Control) -> void:
@@ -681,6 +700,7 @@ func s_guide(m: Control) -> void:
 	game.chapter = 5
 	game.tutorial_done = true
 	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
 	await go(m, cls("hub_screen").new())
 	var o: Control = cls("options_panel").new()
 	m._screen.add_child(o)
@@ -782,6 +802,7 @@ func s_bans(m: Control) -> void:
 	game.recruit()
 	game.banned = ["bruno"]
 	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
 	await go(m, cls("squad_screen").new())
 	m._screen._sel = "bruno"
 	m._screen._refresh()

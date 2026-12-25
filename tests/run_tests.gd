@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -865,6 +865,7 @@ func t_touch() -> bool:
 	await create_timer(0.6).timeout
 	game.tutorial_done = true
 	game.flags["stile_molo"] = 1
+	game.flags["regola_scatto"] = 1
 	main.play_match("molo", 2, true)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -880,6 +881,10 @@ func t_touch() -> bool:
 	await create_timer(0.7).timeout
 	check(v._joy.y < -0.8, "levetta %s" % v._joy)
 	check(p.pos.y < y - 25.0, "il giocatore va dove punta il dito (%.0f)" % (p.pos.y - y))
+	v.sim._duel_cd = 9.0
+	await touch(v._run.get_global_rect().get_center(), true, 1)
+	check(p.dash > 0.0 and not v.sim.can_dash(0) and v._joy.y < -0.8, "scatto con il secondo dito mentre si guida")
+	await touch(v._run.get_global_rect().get_center(), false, 1)
 	await touch(Vector2(120, 150), false)
 	check(v._joy == Vector2.ZERO, "levetta rilasciata")
 	v.sim._duel_cd = 9.0
@@ -1133,6 +1138,7 @@ func t_halftime() -> bool:
 	root.add_child(main)
 	await create_timer(0.6).timeout
 	game.flags["stile_falco"] = 1
+	game.flags["regola_scatto"] = 1
 	main.play_match("falco", 12, false)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -1448,6 +1454,38 @@ func t_timing() -> bool:
 		check(is_equal_approx(got[0], x[1]), "tocco %s: %s" % [x[0], got[0]])
 		await process_frame
 		check(not is_instance_valid(r), "si toglie")
+	return true
+
+
+## Lo scatto: corre di piu', stanca, poi deve riprendere fiato; dopo una fotografia continua.
+func t_dash() -> bool:
+	game.new_game()
+	var far := []
+	for quick: bool in [false, true]:
+		var m := new_sim("tigri", 3, [true, true])
+		m._duel_cd = 99.0
+		var p: Object = m.carrier
+		var x: float = p.pos.x
+		var f: float = p.fresh
+		if quick:
+			m.start_dash(0)
+			check(p.dash > 0.0 and p.fresh < f and not m.can_dash(0), "parte")
+			m.start_dash(1)
+			check(m.dash_cd[1] == 0.0 or m.active_def != null, "chi non ha nessuno non scatta")
+		for i in 20:
+			m.tick(0.05, Vector2(1, 0))
+		far.append(p.pos.x - x)
+		if quick:
+			var b := new_sim("tigri", 3, [true, true])
+			b.thaw(m.freeze())
+			check(is_equal_approx(b.carrier.dash, p.dash) and b.dash_cd == m.dash_cd, "nella fotografia")
+			for i in 100:
+				m._duel_cd = 9.0
+				m.dash_cd[0] = maxf(0.0, m.dash_cd[0] - 0.05)
+			check(m.can_dash(0), "dopo il riposo si riparte")
+			p.fresh = 0.1
+			check(not m.can_dash(0), "sfinito non scatta")
+	check(far[1] > far[0] * 1.3, "piu' veloce %s" % [far])
 	return true
 
 
