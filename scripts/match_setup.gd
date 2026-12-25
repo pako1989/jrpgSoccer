@@ -37,9 +37,11 @@ static func enemy(team: String, level: int, boost := 1.0) -> Dictionary:
 	return {"short": t["short"], "formation": t["formation"], "players": ps, "style": style}
 
 
-## La nostra squadra. Chi in nazionale veniva da "team" stavolta gioca con loro: al suo posto va una riserva.
+## La nostra squadra. Chi in nazionale veniva da "team" stavolta gioca con loro, e chi e'
+## squalificato guarda: al loro posto va una riserva. Senza riserve la squalifica non si applica.
 static func ours(team := "") -> Dictionary:
-	var gone := func(id: String) -> bool: return DB.people[id].has("art") and DB.people[DB.face(id)]["team"] == team
+	var gone := func(id: String) -> bool: return id in Game.banned or DB.people[id].has("art") and DB.people[DB.face(id)]["team"] == team
+	var out: Array = []          # squalificati e chi li sostituisce
 	var order: Array = Game.order.duplicate()
 	var bench: Array = Game.bench().filter(func(id: String) -> bool: return not gone.call(id))
 	for i in order.size():
@@ -48,9 +50,13 @@ static func ours(team := "") -> Dictionary:
 			var fit: Array = bench.filter(func(id: String) -> bool: return DB.people[id]["role"] == role)
 			if fit.is_empty():
 				fit = bench.filter(func(id: String) -> bool: return DB.people[id]["role"] != "GK")
+			if fit.is_empty():
+				continue
+			if order[i] in Game.banned:
+				out.append([order[i], fit[0]])
 			order[i] = fit[0]
 			bench.erase(fit[0])
-	return {"short": Game.club()["short"], "formation": Game.formation, "tactic": Game.tactic, "players": order.map(_mine), "bench": bench.map(_mine)}
+	return {"short": Game.club()["short"], "formation": Game.formation, "tactic": Game.tactic, "players": order.map(_mine), "bench": bench.map(_mine), "out": out}
 
 
 static func _mine(id: String) -> Dictionary:

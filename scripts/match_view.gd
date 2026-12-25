@@ -16,6 +16,7 @@ var tutorial := false
 var autoplay := false         # per i test: sceglie da solo
 var story_halftime := Callable()
 
+var _out: Array = []          # squalificati e chi li sostituisce
 var _world: Node2D
 var _actors: Node2D
 var _marks: Node2D
@@ -57,6 +58,7 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	goals = opts.get("goals", [])
 	night = opts.get("night", false)
 	tutorial = opts.get("tutorial", false)
+	_out = t0.get("out", [])
 	sim.setup(t0, t1, opts.get("seed", 0))
 
 
@@ -145,6 +147,8 @@ func _intro() -> void:
 	elif scout != "" and not Game.flags.has("stile_" + scout):      # la prima volta Elia spiega come giocano
 		Game.flags["stile_" + scout] = 1
 		await tip("elia", DB.styles[scout]["tip"])
+	for x: Array in _out:
+		await tip("mister", "%s è squalificato per il rosso dell'altra volta. Al suo posto gioca %s." % [DB.people[x[0]]["short"], DB.people[x[1]]["short"]])
 	_show_goals()
 	_busy = false
 

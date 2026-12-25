@@ -19,10 +19,11 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Nazionale:** dal capitolo 11 i vecchi rivali giocano con te. Altri si uniscono se vinci un'amichevole contro la loro squadra (Menu, Amichevole: i nomi con il +).
 - **Coppa della Cometa:** dal capitolo 6, tre partite a eliminazione con squadre a sorpresa (Menu, Amichevole; oppure davanti alla scuola). Dopo ogni vittoria scegli un aiuto; ogni stella vinta ne apre una più difficile.
 - **Il pallone caldo:** finito il mondiale, a casa di Leo si può dormire. Chi si incontra in sogno è una sorpresa.
+- **Album dei ricordi:** dal Diario si rivedono le scene già vissute (minigiochi compresi, senza premi), con trofei, marcatori e primati.
 - **Cambi:** correndo ci si stanca e si rende meno. Dal capitolo 2 ci sono quattro riserve e tre cambi a partita (Pausa o intervallo).
 - **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi).
-- **Cartellini:** due gialli fanno un rosso, e chi è espulso non si può sostituire. Il segno giallo accanto al volto indica chi è ammonito. Sulle fasce il pallone può uscire: rimessa con le mani.
+- **Cartellini:** due gialli fanno un rosso, e chi è espulso non si può sostituire e salta la partita dopo (anche un'amichevole vale). Il segno giallo accanto al volto indica chi è ammonito. Sulle fasce il pallone può uscire: rimessa con le mani.
 - **Tattica:** pressing, possesso, contropiede, tutti avanti o barricata, da Squadra o in Pausa. Anche gli avversari la cambiano quando il risultato lo chiede.
 - **Stili avversari:** ogni squadra gioca a modo suo (pressing, contropiede, possesso, fuorigioco...). Falco Nero ed Eclissi imparano le mosse che ripeti.
 - **Obiettivi:** ogni partita ne propone tre facoltativi, con premi in monete.

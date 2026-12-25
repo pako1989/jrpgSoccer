@@ -27,6 +27,7 @@ func setup(sim: MatchSim, level: int, friendly: bool, goals: Array = []) -> void
 		if MatchGoals.met(g, sim):
 			_coins += g["coins"]
 	Game.coins += _coins
+	Game.banned = sim.sent[0].map(func(p: MatchSim.Player) -> String: return p.id)
 	var base := Game.match_xp(level, _won, friendly)
 	for p: MatchSim.Player in sim.played(0):
 		var xp := base + p.goals * 25 + p.duels * 5 + p.saves * 10
@@ -103,6 +104,8 @@ func _ready() -> void:
 		x.custom_minimum_size.x = 82
 		hb.add_child(x)
 		hb.add_child(UI.label("Lv %d" % r["to"] if r["to"] == r["from"] else "Lv %d > %d" % [r["from"], r["to"]], 20, UI.GOLD if r["to"] > r["from"] else UI.CREAM))
+		if p.id in Game.banned:
+			hb.add_child(UI.label("Squalificato", 18, UI.RED.lightened(0.3)))
 		for t: String in r["techs"]:
 			hb.add_child(UI.label(DB.techs[t]["name"] + "!", 20, UI.GREEN))
 		for t: String in r["up"]:
@@ -112,6 +115,8 @@ func _ready() -> void:
 	var note := "Hai guadagnato %d monete e %s." % [_coins, "3 allenamenti" if _won and not _friendly else "un allenamento"]
 	if not _won and not _friendly:
 		note += " Allenati, passa da Gino e riprova!"
+	if not Game.banned.is_empty():
+		note = "%d monete. %s la prossima partita." % [_coins, DB.people[Game.banned[0]]["short"] + " salta" if Game.banned.size() == 1 else "Gli espulsi saltano"]
 	var nl := UI.label(note, 20, Color.WHITE, 5)
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(nl)
@@ -122,7 +127,7 @@ func _ready() -> void:
 
 ## In cima chi ha qualcosa di nuovo da mostrare, poi chi ha giocato meglio.
 static func _news(r: Dictionary) -> float:
-	return (r["techs"].size() + r["up"].size()) * 100 + r["v"]
+	return int(r["p"].id in Game.banned) * 1000 + (r["techs"].size() + r["up"].size()) * 100 + r["v"]
 
 
 func back() -> void:
