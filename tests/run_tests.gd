@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "fieldfx", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1656,6 +1656,36 @@ func t_awards() -> bool:
 	s.queue_free()
 	await process_frame
 	game.new_game()
+	return true
+
+
+## Segni sul campo: nascono, spariscono, restano pochi e non cambiano la partita.
+func t_fieldfx() -> bool:
+	game.new_game()
+	for w: String in db.weather:
+		var ends: Array = []
+		for on: bool in [false, true]:
+			var m := new_sim("tigri", 3, [false, false])
+			m.set_weather(w)
+			var fx: Node2D = load("res://scripts/field_fx.gd").new(m)
+			fx.view = Rect2(0, 0, 1600, 960)
+			var most := 0
+			var trail := 0
+			for i in 400:
+				m.tick(0.05)
+				m.events.clear()
+				if on:
+					fx.step(0.05)
+					most = maxi(most, fx.bits.size())
+					trail = maxi(trail, fx.trail.size())
+			ends.append([m.score.duplicate(), m.ball])
+			if on:
+				check(most > 5 and most <= fx.MANY and fx.prints.size() <= fx.MANY, "%s: pezzetti %d" % [w, most])
+				check(trail > 3 and trail <= 17, "scia %d" % trail)
+				check((fx.prints.size() > 0) == (w == "neve"), "impronte solo sulla neve")
+			fx.air.free()
+			fx.free()
+		check(ends[0] == ends[1], "stessa partita con e senza: " + w)
 	return true
 
 

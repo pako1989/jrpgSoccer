@@ -22,6 +22,7 @@ var _out: Array = []          # squalificati e chi li sostituisce
 var _world: Node2D
 var _actors: Node2D
 var _marks: Node2D
+var _fx: FieldFx
 var _spr := {}
 var _anim := {}
 var _ball: Sprite2D
@@ -140,6 +141,8 @@ func _ready() -> void:
 	_marks = Node2D.new()
 	_marks.draw.connect(_draw_marks)
 	_world.add_child(_marks)
+	_fx = FieldFx.new(sim)
+	_world.add_child(_fx)
 	_actors = Node2D.new()
 	_actors.y_sort_enabled = true
 	_world.add_child(_actors)
@@ -152,6 +155,7 @@ func _ready() -> void:
 	_ball.scale = Vector2.ONE * 12.0 / _ball.texture.get_height()
 	_ball.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_actors.add_child(_ball)
+	_world.add_child(_fx.air)
 	if sim.weather != "sereno":
 		add_child(UI.full(Weather.make(sim)))
 	_build_hud()
@@ -817,6 +821,9 @@ func _sync(d: float) -> void:
 	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - Stadium.TOP, MatchSim.H + M - hs.y))
 	_world.position = hs - c
 	_stands.view = Rect2(c - hs, size)
+	_fx.view = _stands.view
+	if not _busy:
+		_fx.step(d)
 	_find_mates()
 	_edges.queue_redraw()
 	_marks.queue_redraw()

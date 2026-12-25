@@ -35,6 +35,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Tattica:** pressing, possesso, contropiede, tutti avanti o barricata, da Squadra o in Pausa. Anche gli avversari la cambiano quando il risultato lo chiede.
 - **Traguardi:** nell'album, diciassette serie con tre gradini e un premio in monete da ritirare (`scripts/awards.gd`).
 - **Mappa viva:** piccioni che volano via, gabbiani, foglie, lucciole di notte e ombre di nuvole (`scripts/map_life.gd`).
+- **Segni sul campo:** scia del pallone, erba o schizzi sotto gli scarpini, impronte sulla neve (`scripts/field_fx.gd`).
 - **Carte da collezione:** dopo ogni partita una bustina con i giocatori delle squadre incontrate (`scripts/cards.gd`). Si guardano nell'album; una squadra completa vale 150 monete.
 - **Tribune:** i tifosi delle due squadre si agitano con l'azione e saltano ai gol; più l'avversario è forte, più gente c'è (`scripts/stadium.gd`).
 - **Musica e pubblico:** quando l'azione arriva vicino alla porta si aggiunge una seconda traccia e i tifosi alzano la voce (`Snd.heat`, `tools/gen_music.py`).

@@ -620,7 +620,9 @@ func s_quick(m: Control) -> void:
 		await snap("quick_%d" % i)
 		var to: Object = v.sim._best_target(v.sim.carrier) if v.sim.carrier else null
 		v.sim.quick_pass(to)
-		await secs(1.0)
+		await secs(0.4)
+		await snap("quick_volo%d" % i)
+		await secs(0.7)
 	v.sim._give(v.sim.teams[1][9])
 	v.sim._duel_cd = 9.0
 	await secs(0.5)
