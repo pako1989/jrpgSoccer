@@ -12,6 +12,7 @@ signal done
 
 var embedded := false
 var overlay := false          # sopra la mappa, senza sfondo
+var memory := false           # scena rivista dall'album: nessun effetto
 var _lines: Array = []
 var _i := -1
 var _bg: TextureRect
@@ -142,8 +143,9 @@ func _advance_to_line() -> bool:
 				return true
 			_insert(l["then"] if Game.cond(l["if"]) else l["else"])
 		elif l.begins_with("!"):
-			_fx.append(l)
-			_toast(Game.fx_text(l))
+			if not memory:
+				_fx.append(l)
+				_toast(Game.fx_text(l))
 		elif l.begins_with("@"):
 			var a: PackedStringArray = l.substr(1).split(":")
 			if a[0] == "bg":

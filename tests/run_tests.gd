@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1217,6 +1217,43 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+## Rivedere una scena non cambia il salvataggio.
+func t_album() -> bool:
+	game.new_game()
+	game.chapter = 6
+	game.recruit()
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await secs_(0.8)
+	var was := JSON.stringify(game.to_dict())
+	var album: GDScript = load("res://scripts/album_screen.gd")
+	var played := 0
+	for c in 6:
+		main.remember(album.before(c), "")
+		await secs_(0.7)
+		var s: Control = main._screen
+		while main._screen == s and not s._over:
+			if s.stage:
+				played += 1
+				s.stage.game.points = 6
+				s.stage.game.finish()
+				while s.stage:
+					await process_frame
+			elif s.choosing():
+				s.choose(0)
+			s.advance()
+			await process_frame
+		await secs_(0.7)
+		check(main._screen.get_script() == album, "si torna all'album dal capitolo %d" % (c + 1))
+	check(played >= 5, "minigiochi rivisti %d" % played)
+	check(JSON.stringify(game.to_dict()) == was, "il salvataggio non cambia")
+	main._screen._set_tab(1)
+	await process_frame
+	main.queue_free()
+	await process_frame
+	return true
+
+
 ## Un rosso costa la partita dopo.
 func t_bans() -> bool:
 	var setup: GDScript = load("res://scripts/match_setup.gd")

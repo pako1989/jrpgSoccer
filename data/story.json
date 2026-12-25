@@ -933,7 +933,7 @@
   "@mus:story",
   "|normal|Il pallone entra in porta piano, come se tornasse a casa. Aurelio lo raccoglie e lo guarda.",
   "old1|normal|Era dentro. Si vedeva benissimo.",
-  "old9|happy|Ettore, questo tira come te. Ma gli riesce.",
+  "old11|happy|Ettore, questo tira come te. Ma gli riesce.",
   "old10|happy|Guarda bene, straniero. Te lo faccio vedere una volta sola. Il pallone si colpisce sotto, un attimo prima che tocchi terra.",
   "leo|normal|Lo so. Me l'hai insegnato tu.",
   "old10|normal|Allora ti insegno il resto. Prima di tirare si guarda chi hai accanto. La cometa è quello. Il tiro viene dopo.",
@@ -956,7 +956,7 @@
  "rewin":[
   "@bg:stadium_night",
   "old10|happy|Un'altra! Dai, la notte è lunga.",
-  "old9|normal|L'hai detto anche cinquant'anni fa.",
+  "old11|normal|L'hai detto anche cinquant'anni fa.",
   "@bg:town_day",
   "|normal|Leo si sveglia con l'erba tra i capelli."]}
 }

@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,31 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_album(m: Control) -> void:
+	game.new_game()
+	game.chapter = db.chapters.size()
+	game.recruit()
+	game.flags["sogno"] = 1
+	game.stars = 3
+	game.wins = 31
+	game.losses = 6
+	game.goals = {"leo": 28, "nico": 19, "riccardo": 11, "pietro": 7, "mira": 5, "omar": 2}
+	game.roster["leo"]["uses"] = {"tiro_cometa": 41}
+	await at(m, 15, 0, "paese", 800, 480)
+	m._screen._diary()
+	await secs(0.3)
+	await snap("album_diario")
+	var s := await go(m, cls("album_screen").new())
+	await snap("album_ricordi")
+	s._set_tab(1)
+	await secs(0.3)
+	await snap("album_primati")
+	s._sc.scroll_vertical = 999
+	await secs(0.2)
+	await snap("album_primati2")
+	s._set_tab(0)
+
+
 func s_bans(m: Control) -> void:
 	game.new_game()
 	game.chapter = 5
