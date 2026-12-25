@@ -827,6 +827,8 @@ func _choose_panel(d: Dictionary) -> Dictionary:
 			parts.append("%d%%" % int(o["chance"] * 100))
 		if o["cost"] > 0:
 			parts.append("G %d" % o["cost"])
+		if o.get("grade", 1) > 1 and o.get("note", "") == "":      # con un compagno lo spazio serve per lui
+			parts.append("V%d" % o["grade"])
 		if o.has("warn"):
 			parts.append(o["warn"])
 		if o.get("note", "") != "":

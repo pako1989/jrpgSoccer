@@ -56,6 +56,8 @@ func _initialize() -> void:
 		for id: String in game.roster:
 			game.roster[id]["lv"] = row[2]
 			game.roster[id]["techs"] = db.techs_at(id, row[2])
+			for t: String in db.techs:      # usi credibili a quel punto della storia
+				game.roster[id]["uses"][t] = r * 3
 		for t: String in row[3]:
 			game.learn(t)
 		if gear:

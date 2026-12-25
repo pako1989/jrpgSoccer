@@ -324,7 +324,7 @@ func duel(e: Dictionary) -> void:
 	sd.set_meta("off", 2)
 	_run = [sa, sd]
 	var b := _mkball(Vector2(-size.x * 0.42 + 44, GROUND + 6))
-	info("%s: %s   contro   %s: %s" % [a.short, ao["label"], d.short, dop["label"]])
+	info("%s: %s   contro   %s: %s" % [a.short, MatchSim.title(ao), d.short, MatchSim.title(dop)])
 	var t := tw().set_parallel()
 	t.tween_property(sa, "position:x", -92.0, 0.42)
 	t.tween_property(b, "position:x", -46.0, 0.42)
@@ -437,7 +437,7 @@ func shot(e: Dictionary) -> void:
 		head = DB.techs[tech].get("head", false)
 		await cutin(p.id, tech, p.team == 1)
 		_energy(0.75, col.darkened(0.6), col.lightened(0.4), 1.0)
-	info("%s: %s" % [p.short, o["label"]])
+	info("%s: %s" % [p.short, MatchSim.title(o)])
 	var s := _spr(p.id, "aura", -70)
 	_shooter = s
 	_spd_target = 0.25
@@ -544,7 +544,7 @@ func save(e: Dictionary) -> void:
 		await cutin(gk.id, ko["tech"], gk.team == 1)
 	for c in _text.get_children():
 		c.queue_free()
-	info("%s: %s" % [gk.short, ko["label"]])
+	info("%s: %s" % [gk.short, MatchSim.title(ko)])
 	_energy(0.0)
 	_spd_target = 0.0
 	var gx := minf(size.x * 0.5 - 70, 270.0)

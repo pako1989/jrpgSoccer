@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -691,3 +691,24 @@ func s_storydrill(m: Control) -> void:
 		s.stage.game.start()
 		await secs(x[2])
 		await snap("sd_%d" % x[0])
+
+
+func s_grades(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	for id: String in game.roster:
+		game.roster[id]["uses"] = {"tiro_cometa": 12, "scatto_cometa": 5, "supernova": 30}
+	var x := await scene(m, "tigri")
+	x[1]._begin_duel(x[1].by_id(0, "leo"), x[1].by_id(1, "tig2"))
+	x[0]._decide()
+	await secs(0.4)
+	await snap("grade_duello")
+	await go(m, cls("squad_screen").new())
+	await snap("grade_squadra")
+	x[1].by_id(0, "leo").used = {"tiro_cometa": 14}
+	x[1].score = [2, 1]
+	x[1].clock = 90.0
+	var r: Control = cls("result_screen").new()
+	r.setup(x[1], 10, false)
+	await go(m, r)
+	await snap("grade_risultato")

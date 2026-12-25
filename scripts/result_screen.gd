@@ -33,12 +33,12 @@ func setup(sim: MatchSim, level: int, friendly: bool, goals: Array = []) -> void
 		Game.goals[p.id] = int(Game.goals.get(p.id, 0)) + p.goals
 		var before: int = Game.roster[p.id]["lv"]
 		var r := Game.add_xp(p.id, xp)
-		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "v": p.goals * 3 + p.duels + p.saves * 1.5})
+		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "up": Game.practise(p.id, p.used), "v": p.goals * 3 + p.duels + p.saves * 1.5})
 	for p: MatchSim.Player in sim.bench[0]:       # chi resta in panchina impara guardando
 		var before: int = Game.roster[p.id]["lv"]
 		var xp := int(base * 0.7)
 		var r := Game.add_xp(p.id, xp)
-		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "v": -1})
+		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "up": [], "v": -1})
 
 
 func _ready() -> void:
@@ -87,7 +87,7 @@ func _ready() -> void:
 		gb.add_child(gv)
 		for l: Label in _goals:
 			gv.add_child(l)
-	_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["techs"].size() * 100 + a["v"] > b["techs"].size() * 100 + b["v"])
+	_rows.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return _news(a) > _news(b))
 	for r: Dictionary in _rows:
 		var p: MatchSim.Player = r["p"]
 		var box := PanelContainer.new()
@@ -105,6 +105,8 @@ func _ready() -> void:
 		hb.add_child(UI.label("Lv %d" % r["to"] if r["to"] == r["from"] else "Lv %d > %d" % [r["from"], r["to"]], 20, UI.GOLD if r["to"] > r["from"] else UI.CREAM))
 		for t: String in r["techs"]:
 			hb.add_child(UI.label(DB.techs[t]["name"] + "!", 20, UI.GREEN))
+		for t: String in r["up"]:
+			hb.add_child(UI.label("%s V%d!" % [DB.techs[t]["name"], Game.grade(p.id, t)], 20, UI.GOLD))
 	var foot := UI.hbox(12)
 	v.add_child(foot)
 	var note := "Hai guadagnato %d monete e %s." % [_coins, "3 allenamenti" if _won and not _friendly else "un allenamento"]
@@ -116,6 +118,11 @@ func _ready() -> void:
 	foot.add_child(UI.button("Avanti", back, Vector2(150, 44)))
 	if _rows.any(func(r: Dictionary) -> bool: return r["to"] > r["from"]):
 		Snd.play("levelup")
+
+
+## In cima chi ha qualcosa di nuovo da mostrare, poi chi ha giocato meglio.
+static func _news(r: Dictionary) -> float:
+	return (r["techs"].size() + r["up"].size()) * 100 + r["v"]
 
 
 func back() -> void:

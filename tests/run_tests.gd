@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -662,6 +662,32 @@ func t_tactics() -> bool:
 	return true
 
 
+## Le tecniche crescono con l'uso: si salvano, rendono di piu' e il risultato le annuncia.
+func t_grades() -> bool:
+	game.new_game()
+	game.learn("tiro_cometa")
+	check(game.grade("leo", "tiro_cometa") == 1, "grado 1")
+	check(game.practise("leo", {"tiro_cometa": 7}).is_empty(), "sette usi non bastano")
+	check(game.practise("leo", {"tiro_cometa": 1}) == ["tiro_cometa"] and game.grade("leo", "tiro_cometa") == 2, "grado 2")
+	var d: Variant = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.grade("leo", "tiro_cometa") == 2, "grado salvato")
+	d["roster"]["leo"].erase("uses")
+	check(game.from_dict(d) and game.grade("leo", "tiro_cometa") == 1, "salvataggio di prima")
+	game.practise("leo", {"tiro_cometa": 24})
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var o: Dictionary = m.opt(leo, "shot", "tiro_cometa")
+	check(o["grade"] == 3 and is_equal_approx(o["mult"], db.techs["tiro_cometa"]["mult"] * 1.1) and m.title(o).ends_with(" V3"), "grado 3 in partita")
+	m.pay(leo, o)
+	m.pay(leo, m.opt(leo, "shot"))
+	check(leo.used == {"tiro_cometa": 1}, "usi contati")
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	for x: Array in [[5, 1], [14, 2], [30, 3]]:
+		check(setup.enemy("falco", x[0])["players"][9]["grade"] == x[1], "avversari al livello %d" % x[0])
+	return true
+
+
 func t_sim() -> bool:
 	var rng := RandomNumberGenerator.new()
 	for i in 10:
@@ -726,6 +752,10 @@ func t_layout() -> bool:
 	game.chapter = 3
 	game.stage = "match"
 	game.sessions = 2
+	for t: String in db.techs:                       # tutte le tecniche, al grado che occupa piu' spazio
+		if db.techs[t]["who"].has("leo"):
+			game.learn(t)
+			game.roster["leo"]["uses"][t] = 9
 	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360), Vector2i(640, 480)]:
 		for n in ["title", "hub", "squad", "training", "shop", "map", "cup", "cup_board", "cup_offer"]:
 			game.cup = {} if n in ["cup", "hub"] else {"star": 2, "round": 1, "teams": ["volpi", "molo", "tigri"], "perks": ["oro"], "offer": ["fuoco", "capitano", "panini"] if n == "cup_offer" else []}
@@ -750,6 +780,9 @@ func t_layout() -> bool:
 					in_scroll = in_scroll or q is ScrollContainer
 				if b.is_visible_in_tree() and not in_scroll and not Rect2(Vector2(-1, -1), Vector2(sz) + Vector2(2, 2)).encloses(b.get_global_rect()):
 					check(false, "%s fuori schermo a %s: %s %s" % [n, sz, b.get("text"), b.get_global_rect()])
+			if n == "squad":
+				var d: Control = s.find_child("Detail", true, false)
+				check(d.get_global_rect().end.x <= sz.x, "scheda del giocatore fuori schermo a %s: %s" % [sz, d.get_global_rect()])
 			ok += 1
 			vp.free()
 	return true

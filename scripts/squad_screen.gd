@@ -113,7 +113,19 @@ func _detail(h: Control) -> void:
 	c.add_child(UI.label("Tecniche", 20, UI.GOLD))
 	for t: String in r["techs"]:
 		var d: Dictionary = DB.techs[t]
-		c.add_child(UI.label("%s  (G %d)" % [d["name"], d["cost"]], 19, Color(d["color"]).lightened(0.3)))
+		var gr := Game.grade(_sel, t)
+		var nm := UI.label(d["name"] + (" V%d" % gr if gr > 1 else ""), 19, Color(d["color"]).lightened(0.3))
+		nm.clip_text = true
+		c.add_child(nm)
+		var pr := UI.hbox(6)
+		c.add_child(pr)
+		pr.add_child(UI.label("G %d  %s" % [d["cost"], "verso V%d" % (gr + 1) if gr < 3 else "grado massimo"], 15, UI.GREY.lightened(0.3)))
+		if gr < 3:
+			var from: int = 0 if gr == 1 else Game.MASTERY[0]
+			var pb := UI.bar(int(r["uses"].get(t, 0)) - from, Game.MASTERY[gr - 1] - from, Color(d["color"]), Vector2(22, 5))
+			pb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			pb.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			pr.add_child(pb)
 		var ds := UI.label(d.get("desc", ""), 16)
 		ds.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		c.add_child(ds)
