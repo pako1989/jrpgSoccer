@@ -5,9 +5,11 @@ extends Control
 const TROPHIES := [["Coppa dei Due Mari", "ch>=5", "ffd84a"], ["Torneo delle Stelle", "fine", "9ad8ff"], ["Mondiale giovanile", "fine2", "ffb04a"], ["Una notte con la cometa", "sogno", "e0cc9e"]]
 
 static var _tab := 0
+static var _team := 0         # squadra aperta nelle carte
 static var _at := 0            # dove si era arrivati a scorrere
 var _body: Control
 var _sc: ScrollContainer
+var _zoom: Control             # carta aperta da vicino
 
 
 func _ready() -> void:
@@ -37,7 +39,7 @@ func _refresh() -> void:
 	var top := UI.hbox(8)
 	v.add_child(top)
 	top.add_child(UI.button("Indietro", back, Vector2(100, 38), Color("5a648c")))
-	var names := ["Ricordi", "Primati"]
+	var names := ["Ricordi", "Primati", "Carte"]
 	for i in names.size():
 		top.add_child(UI.button(names[i], _set_tab.bind(i), Vector2(120, 38), UI.ORANGE if i == _tab else Color("3f6fc0")))
 	_sc = UI.scroll()
@@ -48,8 +50,10 @@ func _refresh() -> void:
 	_sc.add_child(l)
 	if _tab == 0:
 		_memories(l)
-	else:
+	elif _tab == 1:
 		_records(l)
+	else:
+		_cards(l)
 	_scroll.call_deferred()
 
 
@@ -182,4 +186,108 @@ func _trophy(text: String, col: Color) -> Control:
 
 
 func back() -> void:
+	if is_instance_valid(_zoom):
+		_zoom.queue_free()
+		_zoom = null
+		return
 	get_parent().to_map()
+
+
+# ---------------------------------------------------------------- carte
+
+func _turn(d: int) -> void:
+	_team = posmod(_team + d, Cards.teams().size())
+	_at = 0
+	Snd.play("click")
+	_refresh()
+
+
+## Una squadra alla volta: undici carte, quelle che mancano sono sagome.
+func _cards(l: Control) -> void:
+	var team: String = Cards.teams()[_team]
+	var ids := Cards.ids(team)
+	var n := Cards.have(team)
+	var total := 0
+	for t: String in Cards.teams():
+		total += Cards.have(t)
+	var h := _line(l)
+	h.add_child(UI.button("<", _turn.bind(-1), Vector2(52, 40), Color("8a5bd0")))
+	var t := UI.label("%s  %d/11" % [DB.teams[team]["name"], n] if n > 0 else "Squadra misteriosa", 21, UI.GOLD if n == 11 else UI.CREAM)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.clip_text = true
+	h.add_child(t)
+	h.add_child(UI.label("Tutte: %d/%d" % [total, Cards.teams().size() * 11], 18, UI.GREY.lightened(0.3)))
+	h.add_child(UI.button(">", _turn.bind(1), Vector2(52, 40), Color("8a5bd0")))
+	var g := HFlowContainer.new()
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
+	g.alignment = FlowContainer.ALIGNMENT_CENTER
+	g.mouse_filter = Control.MOUSE_FILTER_PASS
+	l.add_child(g)
+	for id: String in ids:
+		var c := Cards.make(id, 94, Game.cards.has(id))
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		if Game.cards.has(id):
+			var b := Button.new()          # tutta la carta si tocca
+			b.flat = true
+			b.focus_mode = Control.FOCUS_NONE
+			b.mouse_filter = Control.MOUSE_FILTER_PASS
+			b.pressed.connect(_detail.bind(id))
+			for st in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			c.add_child(b)
+		g.add_child(c)
+	if n < 11:
+		var tip := UI.label("Batti questa squadra, anche in amichevole, per trovare le carte che mancano." if n > 0 else "Le carte arrivano dopo la prima partita contro di loro.", 18, UI.GREY.lightened(0.3))
+		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_child(tip)
+
+
+## La carta da vicino, con le statistiche al livello della squadra.
+func _detail(id: String) -> void:
+	Snd.play("click")
+	var p: Dictionary = DB.people[id]
+	var team: Dictionary = DB.teams[p["team"]]
+	var lv := int(team["level"])
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.1, 0.85)
+	add_child(UI.full(dim))
+	_zoom = dim
+	var cc := CenterContainer.new()
+	dim.add_child(UI.full(cc))
+	var h := UI.hbox(14)
+	cc.add_child(h)
+	var big := Cards.make(id, 220)
+	big.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(big)
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size.x = 320
+	h.add_child(pc)
+	var v := UI.vbox(2)
+	pc.add_child(v)
+	v.add_child(UI.label(p["name"], 24, UI.GOLD))
+	v.add_child(UI.label("%s, livello %d" % [DB.ROLE_NAMES[p["role"]], lv], 18, Color("7ac0ff")))
+	var st := DB.stats_at(id, lv)
+	var top := 1
+	for s: String in st:
+		if s != "gri":
+			top = maxi(top, st[s])
+	for s: String in DB.STATS:
+		if s == "gri" or (s == "par") != (p["role"] == "GK") and (s == "par" or s in ["dri", "tir"]):
+			continue
+		var r := UI.hbox(8)
+		var a := UI.label(DB.STAT_NAMES[s], 17)
+		a.custom_minimum_size.x = 100
+		r.add_child(a)
+		var b := UI.bar(st[s], top, UI.GOLD if st[s] == top else Color("7ac0ff"), Vector2(130, 9))
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(b)
+		r.add_child(UI.label(str(st[s]), 17))
+		v.add_child(r)
+	var te: Array = DB.techs_at(id, lv).map(func(t: String) -> String: return DB.techs[t]["name"])
+	if not te.is_empty():
+		var tl := UI.label(", ".join(te), 18, UI.GREEN)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(tl)
+	v.add_child(UI.button("Chiudi", back, Vector2(140, 40), Color("5a648c")))

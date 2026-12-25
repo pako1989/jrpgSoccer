@@ -6,7 +6,8 @@ const MASTERY: Array[int] = [8, 24]      # usi per portare una tecnica al grado 
 const MAX_HEARTS := 5
 const INVITE := 60            # quanto costa offrire il gelato
 const NATIONAL := 10         # da questo capitolo si gioca con la nazionale
-var save_path := "user://save.json"
+const SLOTS := 3              # partite salvate
+var save_path := "user://save.json"   # la prima; le altre hanno un numero in fondo al nome
 
 var chapter := 0:           # capitolo da giocare (quanti sono i capitoli = storia finita)
 	set(v):
@@ -26,6 +27,7 @@ var bag: Dictionary = {}    # oggetti che nessuno indossa: id -> quanti
 var gear: Dictionary = {}   # giocatore -> {scarpe, difesa, fortuna}
 var banned: Array = []       # squalificati: saltano la prossima partita, di qualunque tipo
 var cup: Dictionary = {}    # Coppa della Cometa in corso, vedi Cup
+var cards: Dictionary = {}  # carte trovate: id -> quante, vedi Cards
 var stars := 0              # stella piu' alta vinta nella coppa
 var step := 0               # tappa del capitolo; dopo l'ultima si gioca la partita
 var stage: String:          # intro = ci sono ancora tappe, match = si gioca
@@ -38,7 +40,8 @@ var area := "paese"         # dove si trova Leo sulla mappa
 var pos := Vector2(330, 450)
 var season := 1              # quante volte si e' cominciata la storia con la stessa squadra
 var vault: Dictionary = {}  # chi deve ancora rientrare in questa stagione, con i suoi livelli
-var options := {"music": 0.7, "sfx": 0.9, "half": 1, "difficulty": 1, "fast": false, "vibrate": true, "flash": true, "shake": true}
+var options := {"music": 0.7, "sfx": 0.9, "half": 1, "difficulty": 1, "fast": false, "vibrate": true, "flash": true, "shake": true, "radio": true,
+	"slot": 0, "diffs": []}     # partita in uso, e difficolta' scelta in ognuna
 
 
 func _ready() -> void:
@@ -64,6 +67,7 @@ func new_game() -> void:
 	banned = []
 	cup = {}
 	stars = 0
+	cards = {}
 	tutorial_done = false
 	flags = {}
 	step = 0
@@ -331,7 +335,7 @@ func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "tactic": tactic, "order": order,
 		"roster": roster, "season": season, "vault": vault, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done,
-		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "banned": banned, "cup": cup, "stars": stars, "area": area, "pos": [pos.x, pos.y]}
+		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "banned": banned, "cup": cup, "stars": stars, "cards": cards, "area": area, "pos": [pos.x, pos.y]}
 
 
 ## Riporta in "to" i dati salvati di un giocatore, senza fidarsi di quello che c'e' nel file.
@@ -353,8 +357,12 @@ func _restore(to: Dictionary, id: String, r: Variant) -> void:
 			to["techs"].append(t)
 
 
+func _readable(d: Dictionary) -> bool:
+	return int(d.get("version", 0)) == VERSION and d.get("roster") is Dictionary and d.get("order") is Array
+
+
 func from_dict(d: Dictionary) -> bool:
-	if int(d.get("version", 0)) != VERSION or not d.get("roster") is Dictionary or not d.get("order") is Array:
+	if not _readable(d):
 		return false
 	new_game()
 	sessions = int(d.get("sessions", 0))
@@ -400,6 +408,12 @@ func from_dict(d: Dictionary) -> bool:
 		area = d["area"]
 		pos = Vector2(xy[0], xy[1])
 	stars = maxi(0, int(d.get("stars", 0)))
+	if d.get("cards") is Dictionary:
+		for id: String in d["cards"]:
+			if DB.people.has(id):
+				cards[id] = maxi(1, int(d["cards"][id]))
+	else:
+		Cards.welcome(DB.chapters.size() if season > 1 else int(d.get("chapter", 0)))
 	if d.get("banned") is Array:
 		banned = d["banned"].filter(func(i: Variant) -> bool: return roster.has(i))
 	cup = d["cup"] if Cup.valid(d.get("cup")) else {}
@@ -409,29 +423,107 @@ func from_dict(d: Dictionary) -> bool:
 	return true
 
 
+func slot_path(i: int) -> String:
+	return save_path if i == 0 else "%s%d.json" % [save_path.get_basename(), i + 1]
+
+
+## Il salvataggio precedente resta da parte in un file .bak, per quando l'ultimo si rovina.
 func save_game() -> void:
-	var tmp := save_path + ".tmp"
-	var f := FileAccess.open(tmp, FileAccess.WRITE)
+	var path := slot_path(options["slot"])
+	var f := FileAccess.open(path + ".tmp", FileAccess.WRITE)
 	if f == null:
 		push_warning("Salvataggio non riuscito: %s" % FileAccess.get_open_error())
 		return
-	f.store_string(JSON.stringify(to_dict()))
+	var done := f.store_string(JSON.stringify(to_dict()))
 	f.close()
-	DirAccess.rename_absolute(tmp, save_path)
+	if not done:          # memoria del telefono piena: meglio tenere quello di prima
+		push_warning("Salvataggio non riuscito: spazio finito")
+		return
+	if FileAccess.file_exists(path):
+		DirAccess.rename_absolute(path, path + ".bak")
+	DirAccess.rename_absolute(path + ".tmp", path)
 
 
-func has_save() -> bool:
-	return FileAccess.file_exists(save_path)
+func has_save(i: int = options["slot"]) -> bool:
+	return FileAccess.file_exists(slot_path(i)) or FileAccess.file_exists(slot_path(i) + ".bak")
+
+
+func any_save() -> bool:
+	return range(SLOTS).any(func(i: int) -> bool: return has_save(i))
+
+
+## Il primo posto libero, oppure -1.
+func free_slot() -> int:
+	for i in SLOTS:
+		if not has_save(i):
+			return i
+	return -1
+
+
+## Il file da leggere per una partita: l'ultimo, o quello prima se l'ultimo e' rovinato.
+func _read(i: int) -> Dictionary:
+	for path: String in [slot_path(i), slot_path(i) + ".bak"]:
+		if not FileAccess.file_exists(path):
+			continue
+		var j := JSON.new()
+		if j.parse(FileAccess.get_file_as_string(path)) == OK and j.data is Dictionary and _readable(j.data):
+			var d: Dictionary = j.data
+			d["_time"] = FileAccess.get_modified_time(path)
+			return d
+	return {}
 
 
 func load_game() -> bool:
-	if not has_save():
-		return false
-	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
-	return d is Dictionary and from_dict(d)
+	var d := _read(options["slot"])
+	return not d.is_empty() and from_dict(d)
+
+
+## Passa a un'altra partita, con la sua difficolta'.
+func use_slot(i: int) -> void:
+	options["slot"] = i
+	options["difficulty"] = _diff(i)
+	save_options()
+
+
+func _diff(i: int) -> int:
+	var a: Array = options["diffs"]
+	return clampi(int(a[i]), 0, MatchSetup.DIFF_NAMES.size() - 1) if i < a.size() else 1
+
+
+func erase(i: int) -> void:
+	for e: String in ["", ".bak", ".tmp"]:
+		if FileAccess.file_exists(slot_path(i) + e):
+			DirAccess.remove_absolute(slot_path(i) + e)
+
+
+## Che cosa c'e' in una partita salvata, senza caricarla. Vuoto se il posto e' libero.
+func summary(i: int) -> Dictionary:
+	if not has_save(i):
+		return {}
+	var d := _read(i)
+	if d.is_empty():
+		return {"broken": true}
+	var ch := clampi(int(d.get("chapter", 0)), 0, DB.chapters.size())
+	var s := 0.0
+	var n := 0
+	for id: Variant in d["order"]:
+		var r: Variant = d["roster"].get(id)
+		if r is Dictionary:
+			s += int(r.get("lv", 1))
+			n += 1
+	var where := "Storia finita" if ch == DB.chapters.size() else "Capitolo %d" % (ch + 1)
+	var season_n := int(d.get("season", 1))
+	var t := Time.get_datetime_dict_from_unix_time(int(d["_time"]) + int(Time.get_time_zone_from_system()["bias"]) * 60)
+	return {"title": "La squadra dei sogni" if ch == DB.chapters.size() else DB.chapters[ch]["title"],
+		"where": where + (", stagione %d" % season_n if season_n > 1 else ""), "level": s / maxi(n, 1), "wins": int(d.get("wins", 0)),
+		"when": "%d/%d/%d, %02d:%02d" % [t["day"], t["month"], t["year"], t["hour"], t["minute"]]}
 
 
 func save_options() -> void:
+	var a: Array = options["diffs"]
+	while a.size() < SLOTS:
+		a.append(1)
+	a[options["slot"]] = options["difficulty"]
 	var c := ConfigFile.new()
 	for k: String in options:
 		c.set_value("opzioni", k, options[k])
@@ -445,6 +537,9 @@ func load_options() -> void:
 			var v: Variant = c.get_value("opzioni", k, options[k])
 			if typeof(v) == typeof(options[k]):
 				options[k] = v
+	options["slot"] = clampi(options["slot"], 0, SLOTS - 1)
+	if options["diffs"].is_empty():       # opzioni scritte quando la partita era una sola
+		options["diffs"] = [options["difficulty"], 1, 1]
 
 
 func vibrate(ms: int) -> void:

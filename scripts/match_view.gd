@@ -35,6 +35,7 @@ var _cmd: Button
 var _go: Button              # SLANCIO!
 var _flowbar: Control
 var _pause: Button
+var _radio: Radio
 var _cut: Cutscene
 var _panel: Control
 var _busy := true
@@ -174,6 +175,7 @@ func _show_goals() -> void:
 	for g: Dictionary in goals:
 		v.add_child(MatchGoals.row(g, sim))
 	_hud.add_child(pc)
+	_radio.under = pc
 	pc.position = Vector2(10 + UI.safe(self).x, 46)
 	var t := pc.create_tween()
 	t.tween_interval(6.0)
@@ -188,6 +190,7 @@ func _check_goals() -> void:
 			_told[g["k"]] = true
 			var l := UI.label("Obiettivo: %s! +%d" % [MatchGoals.text(g), g["coins"]], 22, UI.GREEN, 7)
 			_hud.add_child(l)
+			_radio.under = l
 			l.reset_size()
 			l.position = Vector2((size.x - l.size.x) / 2, 46 + 26 * (_told.size() - 1))
 			Snd.play("perfect")
@@ -247,6 +250,9 @@ func _build_hud() -> void:
 		_badge = Weather.make(sim, true)
 		_badge.size = Vector2(34, 34)
 		_hud.add_child(_badge)
+	_radio = Radio.new(sim)
+	_radio.visible = Game.options["radio"] and not tutorial
+	_hud.add_child(_radio)
 	_joy_node = Control.new()
 	_joy_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_joy_node.draw.connect(_draw_joy)
@@ -471,6 +477,8 @@ func tip(who: String, text: String) -> void:
 func _process(d: float) -> void:
 	_t += d
 	if not _busy and not _quit:
+		_radio.play(d)
+		_radio.position = Vector2((size.x - _radio.size.x) / 2, _flowbar.position.y + 10)
 		var left := minf(d, 0.1)
 		while left > 0.0 and sim.events.is_empty() and sim.phase != MatchSim.Phase.DECIDE and sim.phase != MatchSim.Phase.DONE:
 			var st := minf(left, 1.0 / 60.0)
@@ -536,6 +544,7 @@ func _drain() -> void:
 	_release_joy()
 	while not sim.events.is_empty():
 		var e: Dictionary = sim.events.pop_front()
+		_radio.hear(e)
 		await _play(e)
 		if _quit or not is_inside_tree():
 			return

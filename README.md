@@ -28,6 +28,8 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi).
 - **Cartellini:** due gialli fanno un rosso, e chi è espulso non si può sostituire e salta la partita dopo (anche un'amichevole vale). Il segno giallo accanto al volto indica chi è ammonito. Sulle fasce il pallone può uscire: rimessa con le mani.
 - **Tattica:** pressing, possesso, contropiede, tutti avanti o barricata, da Squadra o in Pausa. Anche gli avversari la cambiano quando il risultato lo chiede.
+- **Carte da collezione:** dopo ogni partita una bustina con i giocatori delle squadre incontrate (`scripts/cards.gd`). Si guardano nell'album; una squadra completa vale 150 monete.
+- **Radiocronaca:** una riga sotto il tabellone commenta la partita e avvisa di chi è stanco o senza grinta (`data/radio.json`, `scripts/radio.gd`). Si spegne dalle Opzioni.
 - **Meteo:** pioggia, vento, neve, nebbia e gran caldo cambiano la partita per tutte e due le squadre. Il simbolo accanto alla pausa dice che tempo fa.
 - **Stili avversari:** ogni squadra gioca a modo suo (pressing, contropiede, possesso, fuorigioco...). Falco Nero ed Eclissi imparano le mosse che ripeti.
 - **Obiettivi:** ogni partita ne propone tre facoltativi, con premi in monete.
@@ -35,7 +37,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Scene da giocare:** in alcuni momenti della storia si gioca un minigioco, e come va cambia la scena. Si può saltare.
 - **Allenamenti:** sei minigiochi diversi (tiri, slalom, passaggi, muro, corsa, parate). Più punti fai, più crescono le statistiche.
 - **Negozio di Gino:** le partite danno monete. Scarpini, protezioni e portafortuna migliorano chi li indossa.
-- **Tra le partite:** allenamenti, negozio, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico.
+- **Tra le partite:** allenamenti, negozio, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico, con tre partite separate; se l'ultimo file si rovina il gioco riprende da quello prima.
 
 ## Aprire il progetto
 
