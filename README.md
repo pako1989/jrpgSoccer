@@ -6,6 +6,8 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 
 ## Come si gioca
 
+Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o Pausa).
+
 - **Mappa:** trascina il dito a sinistra per camminare e tocca a destra per parlare, leggere o prendere. La freccia gialla indica la prossima tappa della storia. Il fumetto «!» segna chi ha un incarico da darti o da far avanzare. Il Diario elenca obiettivo, incarichi e figurine.
 - **Scelte:** alcune risposte danno bonus o intesa con un compagno, e qualcuna cambia le scene successive.
 - **Corsa in partita:** trascina il dito a sinistra per guidare chi ha il pallone (o il difensore). Senza tocchi si muove da solo.

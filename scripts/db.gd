@@ -8,6 +8,8 @@ const ROLE_NAMES := {"GK": "Portiere", "DF": "Difensore", "MF": "Centrocampista"
 const SLOTS := {"scarpe": "Scarpini", "difesa": "Protezioni", "fortuna": "Portafortuna"}
 const EXPR: Array[String] = ["normal", "happy", "determined", "shout", "shock", "sad"]
 const MAX_LEVEL := 40
+const HEAVY: Array[String] = ["portraits_hd", "bodies", "specials"]
+const HEAVY_MB := 64.0
 ## Crescita: ogni livello aggiunge una quota fissa del valore base.
 const GROWTH := 0.075
 
@@ -24,6 +26,7 @@ var techs: Dictionary = {}
 var chapters: Array = []
 var bonds: Dictionary = {}    # gelati con i compagni, vedi data/bonds.json
 var tactics: Dictionary = {}  # tattiche da scegliere, vedi data/tactics.json
+var guide: Array = []         # argomenti della guida, vedi data/guide.json
 var weather: Dictionary = {}  # meteo in partita, vedi data/weather.json
 var styles: Dictionary = {}   # come giocano le squadre avversarie
 var items: Dictionary = {}    # negozio di Gino
@@ -33,6 +36,7 @@ var dream: Dictionary = {}    # la partita segreta, dopo il finale
 var map: Dictionary = {}      # geometria delle zone
 var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
 var _tex: Dictionary = {}
+var _big: Dictionary = {}     # immagini pesanti in memoria -> MB, dalla meno usata di recente
 var action_order: Array = []
 ## Pose anime: posizione e rotazione della testa (vuoto finche' i corpi non ci sono tutti).
 var bodies: Dictionary = {}
@@ -49,6 +53,7 @@ func _init() -> void:
 	styles.erase("_comment")
 	tactics = _json("res://data/tactics.json")
 	tactics.erase("_comment")
+	guide = _json("res://data/guide.json")["topics"]
 	weather = _json("res://data/weather.json")
 	weather.erase("_comment")
 	bonds = _json("res://data/bonds.json")
@@ -89,11 +94,34 @@ func art(path: String) -> Texture2D:
 	if not _tex.has(path):
 		var f := "res://assets/" + path + ".webp"
 		_tex[path] = load(f) if ResourceLoader.exists(f) else null
+		if _tex[path] and path.get_slice("/", 0) in HEAVY:
+			_forget(path)
+	elif _big.has(path):       # usata adesso: torna in fondo alla fila
+		var mb: float = _big[path]
+		_big.erase(path)
+		_big[path] = mb
 	return _tex[path]
+
+
+## In una partita lunga ritratti e pose si accumulano: oltre il limite si lasciano andare quelli
+## usati da piu' tempo. Chi e' ancora sullo schermo tiene la sua immagine finche' gli serve.
+func _forget(path: String) -> void:
+	var t: Texture2D = _tex[path]
+	_big[path] = t.get_width() * t.get_height() * 4 / 1048576.0
+	var sum := 0.0
+	for k: String in _big:
+		sum += _big[k]
+	for k: String in _big.keys():
+		if sum <= HEAVY_MB or k == path:
+			break
+		sum -= _big[k]
+		_big.erase(k)
+		_tex.erase(k)
 
 
 func free_textures() -> void:
 	_tex.clear()
+	_big.clear()
 
 
 ## Chi entra in nazionale usa i disegni che aveva nella vecchia squadra (campo "art").

@@ -402,7 +402,10 @@ func _on_pause() -> void:
 		Game.options["fast"] = not Game.options["fast"]
 		Game.save_options()
 		upd.call())
-	box.add_child(sp)
+	var low := UI.hbox(10)
+	box.add_child(low)
+	low.add_child(sp)
+	low.add_child(UI.button("Guida", func() -> void: add_child(GuidePanel.new()), Vector2(90, 44), Color("8a5bd0")))
 	box.add_child(UI.button("Abbandona partita", func() -> void:
 		pc.queue_free()
 		_quit = true

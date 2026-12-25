@@ -492,6 +492,9 @@ static func tells_new(lines: Array) -> bool:
 			for o: Dictionary in l["opts"]:
 				if tells_new(o["then"]):
 					return true
+		elif l.has("drill"):
+			if tells_new(l["good"] + l["ok"]):
+				return true
 		elif tells_new(l["then"] if Game.cond(l["if"]) else l["else"]):
 			return true
 	return false
@@ -575,9 +578,10 @@ func _diary() -> void:
 			l.add_child(hb)
 	var foot := UI.hbox(8)
 	v.add_child(foot)
-	foot.add_child(UI.button("Album dei ricordi", func() -> void:
+	foot.add_child(UI.button("Album", func() -> void:
 		Game.save_game()
-		get_parent().show_screen(AlbumScreen.new()), Vector2(230, 42), Color("8a5bd0")))
+		get_parent().show_screen(AlbumScreen.new()), Vector2(150, 42), Color("8a5bd0")))
+	foot.add_child(UI.button("Guida", func() -> void: add_child(GuidePanel.new()), Vector2(150, 42), Color("3f6fc0")))
 	foot.add_child(UI.button("Chiudi", _close_diary, Vector2(200, 42), Color("5a648c")))
 	for b: Button in foot.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
