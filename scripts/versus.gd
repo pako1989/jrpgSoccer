@@ -3,6 +3,7 @@ extends Control
 ## Presentazione della partita: i due capitani uno contro l'altro. Un tocco la salta.
 
 signal done
+static var skip := false       # per gli screenshot
 
 var ours: Dictionary = {}      # {name, col, trim, who, line}
 var theirs: Dictionary = {}

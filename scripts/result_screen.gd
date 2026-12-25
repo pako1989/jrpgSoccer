@@ -9,6 +9,7 @@ var _sub := ""
 var _won := false
 var _friendly := false
 var _coins := 0
+var extra := ""              # riga in fondo al posto di quella solita
 var _goals: Array = []       # righe degli obiettivi
 var _pack: Dictionary = {}   # carte trovate, vedi Cards
 var _panel: PackPanel
@@ -120,6 +121,8 @@ func _ready() -> void:
 		note += " Allenati, passa da Gino e riprova!"
 	if not Game.banned.is_empty():
 		note = "%d monete. %s la prossima partita." % [_coins, DB.people[Game.banned[0]]["short"] + " salta" if Game.banned.size() == 1 else "Gli espulsi saltano"]
+	if extra != "":
+		note = "%s  In tutto +%d monete." % [extra, _coins]
 	var nl := UI.label(note, 20, Color.WHITE, 5)
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	foot.add_child(nl)

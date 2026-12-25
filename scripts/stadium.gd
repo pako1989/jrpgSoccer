@@ -90,7 +90,7 @@ func _people(back: bool) -> void:
 		elif f["up"] > 0.95:
 			arms = 3
 		var at := Vector2(f["x"], f["y"] - hop)
-		draw_texture_rect_region(_tex, Rect2(at + Vector2(-13, 1), Vector2(26, 26)), Rect2(arms * 64, 256, 64, 64), f["col"])
+		draw_texture_rect_region(_tex, Rect2(at + Vector2(-13, -6), Vector2(26, 26)), Rect2(arms * 64, 256, 64, 64), f["col"])
 		if f["flag"]:
 			_flag(at, f)
 		draw_texture_rect_region(_tex, Rect2(at + Vector2(-12, -14), Vector2(24, 24)), Rect2(f["head"] % 8 * 64, (f["head"] / 8 + (2 if back else 0)) * 64, 64, 64))

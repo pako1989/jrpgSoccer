@@ -68,7 +68,18 @@ func _open(p: Control) -> void:
 
 func _continue() -> void:
 	if Game.load_game():
-		get_parent().hub()
+		var h := Held.read()
+		if h.is_empty():
+			get_parent().hub()
+			return
+		var p := ConfirmPanel.new()
+		p.text = Held.text(h)
+		p.labels = ["Lascia stare", "Riprendi"]
+		p.yes.connect(func() -> void: get_parent().resume(h))
+		p.no.connect(func() -> void:
+			Held.drop()
+			get_parent().hub())
+		_open(p)
 	else:
 		_slots()
 
@@ -106,6 +117,7 @@ func _ask_difficulty(i: int) -> void:
 
 
 func _start() -> void:
+	Held.drop()
 	Game.new_game()
 	Game.save_game()
 	get_parent().story()

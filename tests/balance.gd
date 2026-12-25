@@ -18,6 +18,7 @@ var gear := false             # con "negozio" spende le monete delle vittorie pr
 var tactic := "equilibrio"    # con "tattica=nome"
 var season := 1              # con "stagione=n": storia ricominciata, tutti al livello 39
 var sky := "sereno"           # con "meteo=nome"
+var daily := ""               # con "sfida=regola": partita della sfida del giorno, al livello che avrebbe
 var sloppy := 0.25            # quota di scelte a caso
 
 
@@ -38,6 +39,8 @@ func _initialize() -> void:
 			season = int(a.substr(9))
 		elif a.begins_with("meteo="):
 			sky = a.substr(6)
+		elif a.begins_with("sfida="):
+			daily = a.substr(6)
 		elif a.begins_with("tattica="):
 			tactic = a.substr(8)
 		elif a.begins_with("coppa="):
@@ -93,6 +96,11 @@ func _initialize() -> void:
 				m.knockout = r > 0
 				m.setup(setup.ours(), setup.enemy(row[0], row[1], game.foe_boost(row[0])), i + 1)
 				m.set_weather(sky)
+				if daily != "":
+					var d: GDScript = load("res://scripts/daily.gd")
+					m.knockout = daily in ["golden", "rigori"]
+					m.setup(setup.ours(), setup.enemy(row[0], d.level(), load("res://scripts/cup.gd").even(row[0]) * (1.1 if daily == "giganti" else 1.0)), i + 1)
+					m.play_by(daily)
 				play(m, ev)
 				for k in 2:
 					g[k] += m.score[k]
