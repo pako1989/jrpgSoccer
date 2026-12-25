@@ -27,6 +27,7 @@ var bag: Dictionary = {}    # oggetti che nessuno indossa: id -> quanti
 var gear: Dictionary = {}   # giocatore -> {scarpe, difesa, fortuna}
 var banned: Array = []       # squalificati: saltano la prossima partita, di qualunque tipo
 var cup: Dictionary = {}    # Coppa della Cometa in corso, vedi Cup
+var cards: Dictionary = {}  # carte trovate: id -> quante, vedi Cards
 var stars := 0              # stella piu' alta vinta nella coppa
 var step := 0               # tappa del capitolo; dopo l'ultima si gioca la partita
 var stage: String:          # intro = ci sono ancora tappe, match = si gioca
@@ -66,6 +67,7 @@ func new_game() -> void:
 	banned = []
 	cup = {}
 	stars = 0
+	cards = {}
 	tutorial_done = false
 	flags = {}
 	step = 0
@@ -333,7 +335,7 @@ func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "tactic": tactic, "order": order,
 		"roster": roster, "season": season, "vault": vault, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done,
-		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "banned": banned, "cup": cup, "stars": stars, "area": area, "pos": [pos.x, pos.y]}
+		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "banned": banned, "cup": cup, "stars": stars, "cards": cards, "area": area, "pos": [pos.x, pos.y]}
 
 
 ## Riporta in "to" i dati salvati di un giocatore, senza fidarsi di quello che c'e' nel file.
@@ -406,6 +408,12 @@ func from_dict(d: Dictionary) -> bool:
 		area = d["area"]
 		pos = Vector2(xy[0], xy[1])
 	stars = maxi(0, int(d.get("stars", 0)))
+	if d.get("cards") is Dictionary:
+		for id: String in d["cards"]:
+			if DB.people.has(id):
+				cards[id] = maxi(1, int(d["cards"][id]))
+	else:
+		Cards.welcome(DB.chapters.size() if season > 1 else int(d.get("chapter", 0)))
 	if d.get("banned") is Array:
 		banned = d["banned"].filter(func(i: Variant) -> bool: return roster.has(i))
 	cup = d["cup"] if Cup.valid(d.get("cup")) else {}

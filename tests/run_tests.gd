@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1302,6 +1302,82 @@ func t_slots() -> bool:
 	return true
 
 
+## Carte: bustine, doppioni, squadre complete, salvataggio e album.
+func t_cards() -> bool:
+	var k: GDScript = load("res://scripts/cards.gd")
+	game.new_game()
+	game.cards = {}
+	check(k.teams().size() == 15 and k.teams().all(func(t: String) -> bool: return k.ids(t).size() == 11), "squadre con le carte")
+	var wins := 0
+	while k.have("molo") < 11 and wins < 40:
+		wins += 1
+		var had: int = k.have("molo")
+		var money: int = game.coins
+		var p: Dictionary = k.open("molo", true)
+		check(p["cards"].size() == 4 and p["cards"][0]["new"] and k.have("molo") > had, "almeno una nuova")
+		var seen := {}
+		for c: Dictionary in p["cards"]:
+			seen[c["id"]] = 1
+		check(seen.size() == 4, "carte diverse nella bustina")
+		check(game.coins == money + p["coins"], "monete")
+		check((p["full"] == ["molo"]) == (k.have("molo") == 11), "squadra completa annunciata una volta")
+	check(wins <= 11, "undici vittorie bastano")
+	print("  molo completo in ", wins, " vittorie")
+	check(k.open("molo", false)["cards"].size() == 1 and k.open("molo", true)["full"].is_empty(), "sconfitta e squadra gia' completa")
+	check(k.open("cometa", true)["cards"].is_empty(), "nessuna carta nostra")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	var was: Dictionary = game.cards.duplicate()
+	game.new_game()
+	check(game.cards.is_empty() and game.from_dict(d) and game.cards == was, "salvate")
+	d.erase("cards")
+	d["chapter"] = 4
+	check(game.from_dict(d) and game.cards.size() == 12, "regalo a chi arriva da una versione vecchia")
+	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360)]:
+		var vp := SubViewport.new()
+		vp.size = sz
+		root.add_child(vp)
+		var holder := Control.new()
+		holder.theme = load("res://scripts/ui.gd").theme()
+		holder.size = sz
+		vp.add_child(holder)
+		var pp: Control = load("res://scripts/pack_panel.gd").new()
+		game.cards = {}
+		pp.pack = k.open("auravia", true)
+		pp.pack["full"] = ["kamari"]
+		holder.add_child(pp)
+		for i in 3:
+			await process_frame
+		check(Rect2(Vector2.ZERO, sz).encloses(pp._btn.get_global_rect()), "Avanti sullo schermo %s" % pp._btn.get_global_rect())
+		check(pp._cards[3][1].get_global_rect().end.x <= sz.x, "quarta carta sullo schermo")
+		pp.back()
+		await process_frame
+		check(is_instance_valid(pp) and pp._open == 4, "il primo tocco gira le carte")
+		pp.back()
+		await process_frame
+		var a: Control = load("res://scripts/album_screen.gd").new()
+		holder.add_child(a)
+		a.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		for t: String in k.teams():
+			for id: String in k.ids(t):
+				game.cards[id] = 1
+		a._set_tab(2)
+		for t: String in k.teams():
+			for id: String in k.ids(t):
+				a._detail(id)
+				await process_frame
+				await process_frame
+				var box: Rect2 = a._zoom.get_child(0).get_child(0).get_global_rect()
+				check(Rect2(Vector2.ZERO, sz).encloses(box), "scheda di %s fuori schermo %s" % [id, box])
+				a.back()
+			a._turn(1)
+			await process_frame
+		a._set_tab(0)
+		a._team = 0
+		vp.free()
+	game.new_game()
+	return true
+
+
 ## Radiocronaca: ogni frase si completa e sta in una riga, e una partita intera non la mette in crisi.
 func t_radio() -> bool:
 	var sc: GDScript = load("res://scripts/radio.gd")
@@ -1513,7 +1589,7 @@ func t_dream() -> bool:
 		await secs_(0.8)
 		var r: Control = main._screen
 		check(r.get_script() == load("res://scripts/result_screen.gd"), "risultato " + run[2])
-		check(game.coins - before - r._coins == (1000 if run[2] == "win" else 0), "premio " + run[2])
+		check(game.coins - before - r._coins - r._pack["coins"] == (1000 if run[2] == "win" else 0), "premio " + run[2])
 		check(game.flags.has("sogno") == (run[2] != "lose") and ("prima_cometa" in game.roster["leo"]["techs"]) == (run[2] != "lose"), "tecnica " + run[2])
 		r.done.emit()
 		await secs_(0.8)

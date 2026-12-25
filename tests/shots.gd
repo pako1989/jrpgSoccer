@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -551,6 +551,31 @@ func s_radio(m: Control) -> void:
 	v.add_child(cls("options_panel").new())
 	await secs(0.2)
 	await snap("radio_opzioni")
+
+
+func s_packs(m: Control) -> void:
+	game.new_game()
+	seed(4)
+	var x := await scene(m, "lupi")
+	x[1].score = [3, 1]
+	x[1].phase = 3
+	game.cards = {"lup1": 1, "lup2": 1, "lup4": 1, "lup7": 1, "lup9": 2, "vol3": 1, "vol5": 1}
+	var r: Control = cls("result_screen").new()
+	r.setup(x[1], 19, true)
+	await go(m, r)
+	r.back()
+	await secs(2.4)
+	await snap("carte_bustina")
+	var a := await go(m, cls("album_screen").new())
+	a._team = 6
+	a._set_tab(2)
+	await secs(0.3)
+	await snap("carte_album")
+	a._detail("lup4")
+	await secs(0.3)
+	await snap("carte_scheda")
+	a._tab = 0
+	a._team = 0
 
 
 func s_guide(m: Control) -> void:

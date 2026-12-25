@@ -10,6 +10,8 @@ var _won := false
 var _friendly := false
 var _coins := 0
 var _goals: Array = []       # righe degli obiettivi
+var _pack: Dictionary = {}   # carte trovate, vedi Cards
+var _panel: PackPanel
 var _stats: Array = []       # noi e loro: tiri, falli, cartellini, angoli, fuorigioco
 
 
@@ -27,6 +29,7 @@ func setup(sim: MatchSim, level: int, friendly: bool, goals: Array = []) -> void
 		if MatchGoals.met(g, sim):
 			_coins += g["coins"]
 	Game.coins += _coins
+	_pack = Cards.open(DB.people[sim.teams[1][0].id]["team"], _won)
 	Game.banned = sim.sent[0].map(func(p: MatchSim.Player) -> String: return p.id)
 	var base := Game.match_xp(level, _won, friendly)
 	for p: MatchSim.Player in sim.played(0):
@@ -130,5 +133,14 @@ static func _news(r: Dictionary) -> float:
 	return int(r["p"].id in Game.banned) * 1000 + (r["techs"].size() + r["up"].size()) * 100 + r["v"]
 
 
+## Prima di uscire si apre la bustina.
 func back() -> void:
-	done.emit()
+	if is_instance_valid(_panel):
+		_panel.back()
+	elif not _pack["cards"].is_empty() and _panel == null:
+		_panel = PackPanel.new()
+		_panel.pack = _pack
+		_panel.closed.connect(done.emit)
+		add_child(_panel)
+	else:
+		done.emit()
