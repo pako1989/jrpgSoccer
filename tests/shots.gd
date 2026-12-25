@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,19 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_weather(m: Control) -> void:
+	game.new_game()
+	game.tutorial_done = true
+	for k: String in ["pioggia", "vento", "neve", "nebbia", "caldo"]:
+		game.flags["meteo_" + k] = 1
+		var v: Control = cls("match_view").new()
+		var su: GDScript = cls("match_setup")
+		v.setup(su.ours(), su.enemy("tigri", 5), {"weather": k, "seed": 4})
+		await go(m, v)
+		await secs(3.2)
+		await snap("meteo_" + k)
+
+
 func s_album(m: Control) -> void:
 	game.new_game()
 	game.chapter = db.chapters.size()

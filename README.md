@@ -25,6 +25,7 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi).
 - **Cartellini:** due gialli fanno un rosso, e chi è espulso non si può sostituire e salta la partita dopo (anche un'amichevole vale). Il segno giallo accanto al volto indica chi è ammonito. Sulle fasce il pallone può uscire: rimessa con le mani.
 - **Tattica:** pressing, possesso, contropiede, tutti avanti o barricata, da Squadra o in Pausa. Anche gli avversari la cambiano quando il risultato lo chiede.
+- **Meteo:** pioggia, vento, neve, nebbia e gran caldo cambiano la partita per tutte e due le squadre. Il simbolo accanto alla pausa dice che tempo fa.
 - **Stili avversari:** ogni squadra gioca a modo suo (pressing, contropiede, possesso, fuorigioco...). Falco Nero ed Eclissi imparano le mosse che ripeti.
 - **Obiettivi:** ogni partita ne propone tre facoltativi, con premi in monete.
 - **Difficoltà:** Facile, Normale o Difficile, modificabile nelle Opzioni.
@@ -46,6 +47,7 @@ Apri `project.godot` con Godot 4.8 e premi F5. Sul PC il mouse fa da dito e le f
 | `data/teams.json` | nella panchina delle Comete: `join` = capitolo, `flag` = condizione, `art` = giocatore di cui usa i disegni. Divise della nazionale: `tools/anime/nazionale.py` |
 | `data/world.json` | persone, dialoghi, oggetti e incarichi della mappa, con le condizioni di `Game.cond()` |
 | `data/styles.json` | come gioca ogni squadra guidata dal computer |
+| `data/weather.json` | effetti del meteo; nella storia lo sceglie `weather` nel capitolo |
 | `data/items.json` | oggetti del negozio: prezzo, capitolo da cui si vendono, bonus |
 | `scripts/drill.gd` | i sei minigiochi dell'allenamento |
 | `data/map.json` | geometria delle zone, generata da `tools/gen_map.py`: non modificarla a mano |

@@ -101,7 +101,7 @@
  "leo|happy|Andrebbe in due direzioni. O in una sola, due volte più forte.",
  "nico|determined|Domani. All'alba. Porta il pallone."]},
 
-{"title":"La porta di ghiaccio","opponent":"lago","stadium":"day","knockout":true,
+{"title":"La porta di ghiaccio","weather":"neve","opponent":"lago","stadium":"day","knockout":true,
 "steps":[
  {"who":"nico","area":"porto","x":420,"y":470,"goal":"Raggiungi Nico sulla spiaggia all'alba","lines":[
   "@bg:school_sunset",
@@ -147,7 +147,7 @@
  "leo|sad|...",
  "mira|determined|Bel tipo. Ragione in più per arrivarci."]},
 
-{"title":"Le volpi del vento","opponent":"volpi","stadium":"night","knockout":true,
+{"title":"Le volpi del vento","weather":"vento","opponent":"volpi","stadium":"night","knockout":true,
 "steps":[
  {"who":"gemma","area":"spogliatoio","x":230,"y":150,"goal":"Raggiungi la squadra nello spogliatoio","lines":[
   "@bg:locker",
@@ -249,7 +249,7 @@
  "nonna|happy|L'hai vista anche tu, vecchio mio?",
  "|normal|FINE DELLA PRIMA PARTE. Ma a Porto Sereno, domani, arriverà una lettera."]},
 
-{"title":"Dalla stessa parte","opponent":"tori","stadium":"day","knockout":false,
+{"title":"Dalla stessa parte","weather":"caldo","opponent":"tori","stadium":"day","knockout":false,
 "steps":[
  {"who":"nonna","area":"paese","x":330,"y":430,"goal":"Nonna Ada ti aspetta davanti a casa","lines":[
   "@bg:town_day",
@@ -327,7 +327,7 @@
  "leo|normal|Nico, è solo la prima partita...",
  "nico|sad|Sì. Certo. La prima."]},
 
-{"title":"La maglia numero 9","opponent":"lupi","stadium":"day","knockout":true,
+{"title":"La maglia numero 9","weather":"pioggia","opponent":"lupi","stadium":"day","knockout":true,
 "steps":[
  {"who":"ines","area":"isola","x":360,"y":560,"goal":"Una giornalista ti cerca nel villaggio","lines":[
   "@bg:island_day",
@@ -713,7 +713,7 @@
  "tancredi|normal|Quel tiro era metà tuo, Maroso.",
  "toni|happy|Un quarto. Tre quarti erano dell'onda.",
  "cor10|normal|Restiamo fino alla fine. Se incontrate l'Aurora... guardate le ginocchia della loro capitana. Io ho una sorella che cammina così. Non ve l'ho detto."]},
-{"title":"I tamburi di Kamari","opponent":"kamari","stadium":"day","knockout":false,"learn_half":["volpe_ghiaccio"],
+{"title":"I tamburi di Kamari","weather":"caldo","opponent":"kamari","stadium":"day","knockout":false,"learn_half":["volpe_ghiaccio"],
 "steps":[
  {"who":"tino","area":"paese","x":620,"y":640,"goal":"All'alba in piazza si sentono dei tamburi","lines":[
   "@bg:town_day",
@@ -766,7 +766,7 @@
  "kam10|normal|Ho giocato contro Auravia l'anno scorso. Astrid Weiss mi ha battuta, poi mi ha riportato la bottiglia che avevo dimenticato. Non riesco nemmeno a odiarla.",
  "tino|determined|Zuri! L'anno prossimo! Fino al porto e ritorno!",
  "kam10|happy|Comincia a correre adesso."]},
-{"title":"Il tè delle cinque","opponent":"albione","stadium":"day","knockout":true,"learn_half":["muro_due_mari"],
+{"title":"Il tè delle cinque","weather":"pioggia","opponent":"albione","stadium":"day","knockout":true,"learn_half":["muro_due_mari"],
 "steps":[
  {"who":"alb9","area":"paese","x":640,"y":620,"goal":"Un ragazzo altissimo si è perso in piazza","lines":[
   "@bg:town_day",

@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1217,6 +1217,39 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+func t_weather() -> bool:
+	var w: GDScript = load("res://scripts/weather.gd")
+	var f: Font = load("res://assets/fonts/CometaSans.ttf")
+	for k: String in db.weather:
+		var tip: String = db.weather[k].get("tip", "")
+		check(k == "sereno" or tip != "", "consiglio per " + k)
+		check(f.get_multiline_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, 440, 22).y <= f.get_height(22) * 4 + 1, "consiglio lungo " + k)
+	for ch: Dictionary in db.chapters:
+		check(db.weather.has(w.pick(ch["opponent"], ch)), "meteo di " + ch["title"])
+	game.new_game()
+	var seen := {}
+	for i in 60:
+		game.wins = i
+		seen[w.pick("tori")] = true
+		check(w.pick("tori") == w.pick("tori"), "non cambia rientrando")
+	check(seen.size() == db.weather.size(), "prima o poi capitano tutti")
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var dry: float = m.val(leo, "dri")
+	var fast: float = m.speed(leo)
+	m.set_weather("pioggia")
+	check(m.val(leo, "dri") < dry, "la pioggia frena il dribbling")
+	m.set_weather("neve")
+	check(m.speed(leo) < fast, "sulla neve si corre piano")
+	m.set_weather("vento")
+	m.wind = 0
+	var good: float = m.val(leo, "tir")
+	check(m.upwind() == 0, "vento a favore")
+	m.half = 2
+	check(m.upwind() == 1 and m.val(leo, "tir") < good, "all'intervallo gira")
+	return true
+
+
 ## Rivedere una scena non cambia il salvataggio.
 func t_album() -> bool:
 	game.new_game()

@@ -16,6 +16,7 @@ const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7,
 var luck := RandomNumberGenerator.new()
 var gear := false             # con "negozio" spende le monete delle vittorie precedenti
 var tactic := "equilibrio"    # con "tattica=nome"
+var sky := "sereno"           # con "meteo=nome"
 var sloppy := 0.25            # quota di scelte a caso
 
 
@@ -32,6 +33,8 @@ func _initialize() -> void:
 			n = int(a.substr(2))
 		elif a.begins_with("caso="):
 			sloppy = float(a.substr(5))
+		elif a.begins_with("meteo="):
+			sky = a.substr(6)
 		elif a.begins_with("tattica="):
 			tactic = a.substr(8)
 		elif a.begins_with("coppa="):
@@ -76,6 +79,7 @@ func _initialize() -> void:
 				m.ai_tech = setup.difficulty()["tech"]
 				m.knockout = r > 0
 				m.setup(setup.ours(), setup.enemy(row[0], row[1]), i + 1)
+				m.set_weather(sky)
 				play(m, ev)
 				for k in 2:
 					g[k] += m.score[k]

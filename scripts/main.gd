@@ -112,7 +112,7 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 	var v := MatchView.new()
 	var ch: Dictionary = {} if friendly else DB.chapters[Game.chapter]
 	var night: bool = ch.get("stadium", "day") == "night"
-	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level), {"knockout": ch.get("knockout", false), "night": night, "tutorial": not Game.tutorial_done, "scout": team, "goals": MatchGoals.pick(team, friendly)})
+	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level), {"knockout": ch.get("knockout", false), "night": night, "weather": Weather.pick(team, ch), "tutorial": not Game.tutorial_done, "scout": team, "goals": MatchGoals.pick(team, friendly)})
 	if not friendly:
 		v.story_halftime = func(sim: MatchSim) -> void: await _halftime(v, sim, ch)
 	v.finished.connect(func(sim: MatchSim) -> void:
@@ -198,7 +198,7 @@ func play_cup() -> void:
 	var level := Cup.level()
 	var v := MatchView.new()
 	v.setup(Cup.boost(MatchSetup.ours(team)), MatchSetup.enemy(team, level, Cup.even(team)),
-		{"knockout": true, "night": int(Game.cup["round"]) == 2, "scout": team, "goals": MatchGoals.pick(team, true)})
+		{"knockout": true, "night": int(Game.cup["round"]) == 2, "weather": Weather.pick(team), "scout": team, "goals": MatchGoals.pick(team, true)})
 	v.finished.connect(func(sim: MatchSim) -> void:
 		if sim == null:
 			cup()
