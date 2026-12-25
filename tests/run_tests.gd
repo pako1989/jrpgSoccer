@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -166,8 +166,9 @@ func t_save() -> bool:
 		var f := FileAccess.open(game.save_path, FileAccess.WRITE)
 		f.store_string(junk)
 		f.close()
+		DirAccess.remove_absolute(game.save_path + ".bak")
 		check(not game.load_game(), "salvataggio rovinato rifiutato: " + junk)
-	DirAccess.remove_absolute(game.save_path)
+	game.erase(0)
 	game.new_game()
 	return true
 
@@ -1229,6 +1230,75 @@ func t_guide() -> bool:
 	g.back()
 	await process_frame
 	check(not is_instance_valid(g), "si chiude")
+	return true
+
+
+func t_slots() -> bool:
+	for i in game.SLOTS:
+		game.erase(i)
+	check(not game.any_save() and game.free_slot() == 0, "nessuna partita")
+	game.options["diffs"] = []
+	for i in game.SLOTS:
+		game.use_slot(i)
+		game.options["difficulty"] = i
+		game.save_options()
+		game.new_game()
+		game.chapter = [2, 9, db.chapters.size()][i]
+		game.wins = i + 3
+		game.season = i + 1
+		game.save_game()
+	check(game.free_slot() == -1, "posti finiti")
+	for i in game.SLOTS:
+		game.use_slot(i)
+		check(game.load_game() and game.wins == i + 3 and game.chapter == [2, 9, db.chapters.size()][i], "partita %d separata" % i)
+		check(game.options["difficulty"] == i, "difficolta' della partita %d" % i)
+		check(game.summary(i)["wins"] == i + 3, "riassunto %d" % i)
+	# l'ultimo file si rovina: torna quello prima
+	game.use_slot(1)
+	game.load_game()
+	game.coins = 77
+	game.save_game()
+	game.coins = 99
+	game.save_game()
+	var f := FileAccess.open(game.slot_path(1), FileAccess.WRITE)
+	f.store_string("{rotto")
+	f.close()
+	check(game.load_game() and game.coins == 77, "copia di riserva")
+	DirAccess.remove_absolute(game.slot_path(1) + ".bak")
+	check(game.summary(1).has("broken") and not game.load_game(), "rovinata senza copia")
+	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360)]:
+		var vp := SubViewport.new()
+		vp.size = sz
+		root.add_child(vp)
+		var holder := Control.new()
+		holder.theme = load("res://scripts/ui.gd").theme()
+		holder.size = sz
+		vp.add_child(holder)
+		var p: Control = load("res://scripts/slots_panel.gd").new()
+		holder.add_child(p)
+		for n in 3:
+			await process_frame
+		var bs := p.find_children("*", "Button", true, false)
+		check(bs.size() == 6, "pulsanti delle partite")
+		for b: Control in bs:
+			check(Rect2(Vector2.ZERO, sz).encloses(b.get_global_rect()), "pulsante fuori schermo %s" % b.get_global_rect())
+		vp.free()
+	game.erase(1)
+	check(game.free_slot() == 1 and game.has_save(0) and game.has_save(2), "cancellata solo una")
+	var c := ConfigFile.new()                  # opzioni di una versione con una partita sola
+	c.set_value("opzioni", "difficulty", 2)
+	c.save("user://options.cfg")
+	game.options["diffs"] = []
+	game.options["slot"] = 0
+	game.load_options()
+	game.use_slot(1)
+	game.use_slot(0)
+	check(game.options["difficulty"] == 2, "difficolta' vecchia conservata")
+	for i in game.SLOTS:
+		game.erase(i)
+	game.options["diffs"] = []
+	game.use_slot(0)
+	game.new_game()
 	return true
 
 

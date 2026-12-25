@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,24 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_slots(m: Control) -> void:
+	for i in 2:
+		game.use_slot(i)
+		game.new_game()
+		game.chapter = [7, 15][i]
+		game.season = i + 1
+		game.wins = 9 + i * 14
+		game.save_game()
+	var t := await go(m, cls("title_screen").new())
+	await snap("slots_titolo")
+	t._slots()
+	await secs(0.3)
+	await snap("slots")
+	for i in 2:
+		game.erase(i)
+	game.use_slot(0)
+
+
 func s_guide(m: Control) -> void:
 	game.new_game()
 	game.chapter = 5

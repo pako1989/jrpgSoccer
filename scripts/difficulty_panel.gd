@@ -3,6 +3,7 @@ extends ColorRect
 ## Scelta della difficolta' all'inizio di una nuova partita.
 
 signal chosen
+var slot := 0        # dove si comincia
 
 
 func _ready() -> void:
@@ -17,6 +18,7 @@ func _ready() -> void:
 	v.add_child(UI.label("Scegli la difficoltà", 30, UI.GOLD))
 	for i in MatchSetup.DIFF_NAMES.size():
 		v.add_child(UI.button(MatchSetup.DIFF_NAMES[i], func() -> void:
+			Game.use_slot(slot)
 			Game.options["difficulty"] = i
 			Game.save_options()
 			chosen.emit()
