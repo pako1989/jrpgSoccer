@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1607,6 +1607,41 @@ func t_awards() -> bool:
 	s.queue_free()
 	await process_frame
 	game.new_game()
+	return true
+
+
+## Mappa viva: solo all'aperto, i piccioni scappano e tornano, non cambiano il salvataggio.
+func t_life() -> bool:
+	game.new_game()
+	var s: Control = load("res://scripts/map_screen.gd").new()
+	s.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(s)
+	for area: String in db.map:
+		s.load_area(area, Vector2(db.map[area]["w"], db.map[area]["h"]) / 2, "down")
+		check((s.life != null) == (area in ["paese", "scuola", "porto", "isola"]), "aperto o chiuso: " + area)
+		if s.life == null:
+			continue
+		check(s.life.birds.size() >= 3, "%s: piccioni %d" % [area, s.life.birds.size()])
+		await process_frame
+		await process_frame
+	s.set_process(false)
+	s.load_area("paese", Vector2(640, 600), "down")
+	var was := JSON.stringify(game.to_dict())
+	var l: Object = s.life
+	var b: Object = l.birds[0]
+	s.me.position = b.pos + Vector2(20, 0)
+	l._process(0.1)
+	check(b.away > 0.0, "scappa")
+	for i in 5:
+		l._process(0.1)
+	check(b.up > 30.0 and b.pos.distance_to(s.me.position) > 60.0, "vola via")
+	s.me.position = b.home + Vector2(500 if b.home.x < 640 else -500, 0)
+	for i in 300:
+		l._process(0.1)
+	check(b.away <= 0.0 and b.pos == b.home, "torna")
+	check(JSON.stringify(game.to_dict()) == was, "il salvataggio non cambia")
+	s.queue_free()
+	await process_frame
 	return true
 
 

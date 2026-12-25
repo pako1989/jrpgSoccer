@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter", "life"]:
 		if want.is_empty() or t in want:
 			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
@@ -599,6 +599,25 @@ func s_versus(m: Control) -> void:
 		await snap("versus_" + x[0])
 		m._screen._quit = true
 		await secs(3.0)
+
+
+func s_life(m: Control) -> void:
+	game.new_game()
+	game.flags["sa_camminare"] = 1
+	var s := await at(m, 2, 2, "paese", 760, 500)
+	var l: Object = s.life
+	for i in l.birds.size():
+		l.birds[i].home = s.me.position + Vector2(-90 + (i % 4) * 24, 40 + (i / 4) * 22)
+		l.birds[i].pos = l.birds[i].home
+		l.birds[i].left = i % 3 == 0
+	l._gull = 5.2
+	l._gull_dir = 1.0
+	l._gull_y = s.me.position.y - 60
+	s.set_process(false)
+	await snap("viva_1")
+	s.me.position += Vector2(-60, 20)
+	await secs(0.35)
+	await snap("viva_2")
 
 
 func s_banter(m: Control) -> void:

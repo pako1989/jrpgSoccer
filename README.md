@@ -32,6 +32,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Cartellini:** due gialli fanno un rosso, e chi è espulso non si può sostituire e salta la partita dopo (anche un'amichevole vale). Il segno giallo accanto al volto indica chi è ammonito. Sulle fasce il pallone può uscire: rimessa con le mani.
 - **Tattica:** pressing, possesso, contropiede, tutti avanti o barricata, da Squadra o in Pausa. Anche gli avversari la cambiano quando il risultato lo chiede.
 - **Traguardi:** nell'album, diciassette serie con tre gradini e un premio in monete da ritirare (`scripts/awards.gd`).
+- **Mappa viva:** piccioni che volano via, gabbiani, foglie, lucciole di notte e ombre di nuvole (`scripts/map_life.gd`).
 - **Carte da collezione:** dopo ogni partita una bustina con i giocatori delle squadre incontrate (`scripts/cards.gd`). Si guardano nell'album; una squadra completa vale 150 monete.
 - **Tribune:** i tifosi delle due squadre si agitano con l'azione e saltano ai gol; più l'avversario è forte, più gente c'è (`scripts/stadium.gd`).
 - **Musica e pubblico:** quando l'azione arriva vicino alla porta si aggiunge una seconda traccia e i tifosi alzano la voce (`Snd.heat`, `tools/gen_music.py`).
