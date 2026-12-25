@@ -340,6 +340,8 @@ func s_match(m: Control) -> void:
 func scene(m: Control, team: String) -> Array:
 	var v := await mk(m, team)
 	v._quit = true
+	for k in ["scatto", "tempismo", "slancio"]:
+		game.flags["regola_" + k] = 1
 	await secs(1.5)
 	return [v, v.sim, v._cut]
 
@@ -400,9 +402,14 @@ func s_save(m: Control) -> void:
 	await secs(0.85)
 	await snap("goal_1")
 	await secs(1.2)
-	x[2].goal({"p": leo, "team": 0, "minute": 23}, "COMETE 1 - 0 FALCO NERO")
-	await secs(0.6)
+	leo.goals = 2
+	x[2].goal({"p": leo, "team": 0, "minute": 23, "assist": s.by_id(0, "nico"), "mates": [s.by_id(0, "nico"), s.by_id(0, "mira"), s.by_id(0, "omar")]}, "COMETE 2 - 0 FALCO NERO")
+	await secs(1.3)
 	await snap("goal_2")
+	await secs(1.5)
+	x[2].goal({"p": c, "team": 1, "minute": 41, "assist": null, "mates": []}, "COMETE 2 - 1 FALCO NERO")
+	await secs(0.7)
+	await snap("goal_3")
 
 
 func s_aerial(m: Control) -> void:

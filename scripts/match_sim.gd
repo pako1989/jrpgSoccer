@@ -64,6 +64,7 @@ class Player:
 	var grade := 1            # grado di quelle non elencate
 	var used := {}            # quante volte ha usato ogni tecnica
 	var goals := 0
+	var assists := 0
 	var duels := 0
 	var saves := 0
 	var yellow := 0
@@ -111,6 +112,8 @@ var weather := "sereno"           # vedi data/weather.json
 var _sky: Dictionary = {}
 var wind := 0                     # squadra con il vento alle spalle nel primo tempo
 var used := {"dribble": 0.0, "pass": 0.0, "shot": 0.0}      # mosse del giocatore nei duelli, le ultime contano di piu'
+
+var fed := ["", ""]              # ultimo passaggio riuscito: chi ha il pallone e chi gliel'ha dato
 
 var _duel: Dictionary = {}
 var _shot: Dictionary = {}
@@ -380,6 +383,8 @@ func _kickoff(t: int) -> void:
 
 
 func _give(p: Player) -> void:
+	if p.id != fed[0]:
+		fed = ["", ""]
 	carrier = p
 	ball = p.pos
 	ball_h = 0.0
@@ -598,6 +603,8 @@ func _tick_flight(dt: float) -> void:
 	_flight = {}
 	to.pos = to.pos.lerp(ball, 0.7)
 	_give(to)
+	if f["kind"] == "pass" and to.team == f["team"]:
+		fed = [to.id, f["by"]]
 	phase = Phase.RUN
 	_duel_cd = 0.9
 	if f["kind"] == "pass" and to.team == f["team"] and to.role != "GK":
@@ -1006,6 +1013,7 @@ func in_area(at: Vector2, t: int) -> bool:
 
 
 func _foul(a: Player, d: Player, o := {}) -> void:
+	fed = ["", ""]
 	stats["fouls"][d.team] += 1
 	var pen := in_area(a.pos, d.team)
 	var had := d.yellow
@@ -1332,7 +1340,7 @@ func _launch_pass(p: Player, to: Player, mult: float, skip: Player, o: Dictionar
 		b += Vector2(dir_of(p.team) * 26.0, 0)
 		b = b.clamp(Vector2(20, 20), Vector2(W - 20, H - 20))
 	var l := p.pos.distance_to(b)
-	_flight = {"a": p.pos, "b": b, "t": 0.0, "dur": maxf(0.3, l / (430.0 + 60.0 * mult)), "arc": minf(60.0, l * 0.12), "to": dest, "team": p.team, "kind": "pass"}
+	_flight = {"a": p.pos, "b": b, "t": 0.0, "dur": maxf(0.3, l / (430.0 + 60.0 * mult)), "arc": minf(60.0, l * 0.12), "to": dest, "team": p.team, "kind": "pass", "by": p.id}
 	phase = Phase.FLIGHT
 	carrier = null
 	p.stun = 0.3
@@ -1441,7 +1449,10 @@ func _finish_shot(ko: Dictionary) -> void:
 			feats["tech"] += int(o["tech"] != "")
 			feats["air"] += int(air)
 			feats["early"] += int(half == 1)
-		_emit("goal", {"p": p, "team": p.team, "minute": int(clock) + 1})
+		var mate := by_id(p.team, fed[1]) if fed[0] == p.id else null
+		if mate:
+			mate.assists += 1
+		_emit("goal", {"p": p, "team": p.team, "minute": int(clock) + 1, "assist": mate})
 		_restart(1 - p.team)
 	elif res == "catch":
 		_give(gk)

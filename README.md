@@ -25,6 +25,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Il pallone caldo:** finito il mondiale, a casa di Leo si può dormire. Chi si incontra in sogno è una sorpresa.
 - **Nuova stagione:** finito il mondiale, dal Menu si ricomincia la storia con la squadra già cresciuta e avversari alla sua altezza.
 - **Album dei ricordi:** dal Diario si rivedono le scene già vissute (minigiochi compresi, senza premi), con trofei, marcatori e primati.
+- **Assist:** l'ultimo passaggio prima di un gol dà esperienza a chi lo ha fatto, e nell'esultanza arriva per primo.
 - **Cambi:** correndo ci si stanca e si rende meno. Dal capitolo 2 ci sono quattro riserve e tre cambi a partita (Pausa o intervallo).
 - **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi).

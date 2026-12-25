@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1529,6 +1529,38 @@ func t_banter() -> bool:
 	b.play(0.1)
 	check(b._queue.size() == 1 and b._queue[0][1] == "late" and sim.by_id(0, b._queue[0][0]) != null, "nel finale parla chi perde")
 	holder.free()
+	return true
+
+
+## Assist: conta solo l'ultimo passaggio a chi segna, e non se nel frattempo la palla e' passata ad altri.
+func t_assist() -> bool:
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var nico: Object = m.by_id(0, "nico")
+	var leo: Object = m.by_id(0, "leo")
+	for lost: bool in [false, true]:
+		m._give(nico)
+		leo.pos = Vector2(600, 480)
+		m._flight = {"a": nico.pos, "b": leo.pos, "t": 0.0, "dur": 0.1, "arc": 0.0, "to": leo, "team": 0, "kind": "pass", "by": "nico"}
+		m.phase = 1
+		m.carrier = null
+		for i in 5:
+			if m.phase == 1:
+				m._tick_flight(0.05)
+		check(m.carrier == leo and m.fed == ["leo", "nico"], "passaggio ricordato %s" % [m.fed])
+		if lost:
+			m._give(m.teams[1][5])
+			m._give(leo)
+		m.events.clear()
+		var n: int = m.score[0]
+		for i in 200:
+			if m.score[0] > n:
+				break
+			m._shot = {"p": leo, "o": m.opt(leo, "shot"), "pw": 9999.0, "aerial": false}
+			m._finish_shot(m.opt(m.keeper(1), "save"))
+		var g: Array = m.events.filter(func(e: Dictionary) -> bool: return e["type"] == "goal")
+		check(g.size() == 1 and g[0]["assist"] == (null if lost else nico), "assist nel gol")
+	check(nico.assists == 1 and leo.goals == 2, "conteggio")
 	return true
 
 
