@@ -718,6 +718,12 @@ func _play(e: Dictionary) -> void:
 			await _cut.save(e)
 		"goal":
 			var ours: bool = e["team"] == 0
+			var near: Array = sim.teams[e["team"]].slice(1).filter(func(p: MatchSim.Player) -> bool: return p != e["p"])
+			near.sort_custom(func(a: MatchSim.Player, b: MatchSim.Player) -> bool: return a.home.distance_to(e["p"].home) < b.home.distance_to(e["p"].home))
+			if e.get("assist") in near:          # chi ha fatto l'assist arriva per primo
+				near.erase(e["assist"])
+				near.push_front(e["assist"])
+			e["mates"] = near.slice(0, 3)
 			await _cut.goal(e, "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
 			if ours:
 				Game.vibrate(120)
@@ -931,7 +937,9 @@ func _timed(p: MatchSim.Player, o: Dictionary) -> Dictionary:
 	r.close = [0.95, 0.8, 0.65][Game.options["difficulty"]]
 	add_child(r)
 	_panel = r
-	o["mult"] *= await r.done
+	var k: float = await r.done
+	o["mult"] *= k
+	sim.feats["perfect"] += int(k == TimingRing.GAIN["perfect"])
 	_panel = null
 	return o
 

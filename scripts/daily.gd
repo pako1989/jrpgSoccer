@@ -75,6 +75,7 @@ static func win(day := today()) -> int:
 	Game.daily["streak"] = streak(day) + 1
 	Game.daily["won"] = day
 	Game.coins += c
+	Game.tally["daily"] = int(Game.tally.get("daily", 0)) + 1
 	return c
 
 

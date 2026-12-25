@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter", "life"]:
 		if want.is_empty() or t in want:
 			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
@@ -340,6 +340,8 @@ func s_match(m: Control) -> void:
 func scene(m: Control, team: String) -> Array:
 	var v := await mk(m, team)
 	v._quit = true
+	for k in ["scatto", "tempismo", "slancio"]:
+		game.flags["regola_" + k] = 1
 	await secs(1.5)
 	return [v, v.sim, v._cut]
 
@@ -400,9 +402,14 @@ func s_save(m: Control) -> void:
 	await secs(0.85)
 	await snap("goal_1")
 	await secs(1.2)
-	x[2].goal({"p": leo, "team": 0, "minute": 23}, "COMETE 1 - 0 FALCO NERO")
-	await secs(0.6)
+	leo.goals = 2
+	x[2].goal({"p": leo, "team": 0, "minute": 23, "assist": s.by_id(0, "nico"), "mates": [s.by_id(0, "nico"), s.by_id(0, "mira"), s.by_id(0, "omar")]}, "COMETE 2 - 0 FALCO NERO")
+	await secs(1.3)
 	await snap("goal_2")
+	await secs(1.5)
+	x[2].goal({"p": c, "team": 1, "minute": 41, "assist": null, "mates": []}, "COMETE 2 - 1 FALCO NERO")
+	await secs(0.7)
+	await snap("goal_3")
 
 
 func s_aerial(m: Control) -> void:
@@ -592,6 +599,25 @@ func s_versus(m: Control) -> void:
 		await snap("versus_" + x[0])
 		m._screen._quit = true
 		await secs(3.0)
+
+
+func s_life(m: Control) -> void:
+	game.new_game()
+	game.flags["sa_camminare"] = 1
+	var s := await at(m, 2, 2, "paese", 760, 500)
+	var l: Object = s.life
+	for i in l.birds.size():
+		l.birds[i].home = s.me.position + Vector2(-90 + (i % 4) * 24, 40 + (i / 4) * 22)
+		l.birds[i].pos = l.birds[i].home
+		l.birds[i].left = i % 3 == 0
+	l._gull = 5.2
+	l._gull_dir = 1.0
+	l._gull_y = s.me.position.y - 60
+	s.set_process(false)
+	await snap("viva_1")
+	s.me.position += Vector2(-60, 20)
+	await secs(0.35)
+	await snap("viva_2")
 
 
 func s_banter(m: Control) -> void:
@@ -824,6 +850,11 @@ func s_album(m: Control) -> void:
 	s._sc.scroll_vertical = 999
 	await secs(0.2)
 	await snap("album_primati2")
+	game.tally = {"saves": 44, "duels": 212, "assists": 21, "tech": 38, "clean": 9, "hat": 4, "big": 16, "perfect": 31}
+	game.awards = {"wins": 1, "goals": 2, "saves": 1}
+	s._set_tab(3)
+	await secs(0.3)
+	await snap("album_traguardi")
 	s._set_tab(0)
 
 

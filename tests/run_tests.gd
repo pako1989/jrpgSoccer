@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1529,6 +1529,119 @@ func t_banter() -> bool:
 	b.play(0.1)
 	check(b._queue.size() == 1 and b._queue[0][1] == "late" and sim.by_id(0, b._queue[0][0]) != null, "nel finale parla chi perde")
 	holder.free()
+	return true
+
+
+## Assist: conta solo l'ultimo passaggio a chi segna, e non se nel frattempo la palla e' passata ad altri.
+func t_assist() -> bool:
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var nico: Object = m.by_id(0, "nico")
+	var leo: Object = m.by_id(0, "leo")
+	for lost: bool in [false, true]:
+		m._give(nico)
+		leo.pos = Vector2(600, 480)
+		m._flight = {"a": nico.pos, "b": leo.pos, "t": 0.0, "dur": 0.1, "arc": 0.0, "to": leo, "team": 0, "kind": "pass", "by": "nico"}
+		m.phase = 1
+		m.carrier = null
+		for i in 5:
+			if m.phase == 1:
+				m._tick_flight(0.05)
+		check(m.carrier == leo and m.fed == ["leo", "nico"], "passaggio ricordato %s" % [m.fed])
+		if lost:
+			m._give(m.teams[1][5])
+			m._give(leo)
+		m.events.clear()
+		var n: int = m.score[0]
+		for i in 200:
+			if m.score[0] > n:
+				break
+			m._shot = {"p": leo, "o": m.opt(leo, "shot"), "pw": 9999.0, "aerial": false}
+			m._finish_shot(m.opt(m.keeper(1), "save"))
+		var g: Array = m.events.filter(func(e: Dictionary) -> bool: return e["type"] == "goal")
+		check(g.size() == 1 and g[0]["assist"] == (null if lost else nico), "assist nel gol")
+	check(nico.assists == 1 and leo.goals == 2, "conteggio")
+	return true
+
+
+## Traguardi: si contano, si ritirano una volta sola, restano nel salvataggio e nella nuova stagione.
+func t_awards() -> bool:
+	var A: GDScript = load("res://scripts/awards.gd")
+	game.new_game()
+	for a: Array in A.LIST:
+		check(A.value(a[0]) >= 0 and a[3][0] < a[3][1] and a[3][1] < a[3][2], "gradini di " + a[0])
+		check(not "%" in a[2] % 5, "testo di " + a[0])
+	check(A.LIST.filter(func(a: Array) -> bool: return a[0] == "cards")[0][3][2] <= load("res://scripts/cards.gd").teams().size() * 11, "carte abbastanza")
+	check(A.LIST.filter(func(a: Array) -> bool: return a[0] == "quests")[0][3][2] <= db.world["quests"].size(), "incarichi abbastanza")
+	check(A.waiting() == 0, "all'inizio niente")
+	var m := new_sim("tigri", 3, [true, false])
+	m.score = [4, 0]
+	m.by_id(0, "leo").goals = 3
+	m.by_id(0, "nico").assists = 5
+	m.keeper(0).saves = 11
+	m.feats["perfect"] = 6
+	A.count(m)
+	check(game.tally["hat"] == 1 and game.tally["clean"] == 1 and game.tally["big"] == 1, "conti %s" % game.tally)
+	check(A.waiting() == 4, "da ritirare %d" % A.waiting())
+	var saves: Array = A.LIST.filter(func(a: Array) -> bool: return a[0] == "saves")[0]
+	game.tally["saves"] = 70
+	var c: int = game.coins
+	check(A.claim(saves) == 140 and game.coins == c + 140, "due gradini insieme")
+	check(A.claim(saves) == 0 and game.coins == c + 140, "una volta sola")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.tally["saves"] == 70 and A.taken("saves") == 2, "nel salvataggio")
+	game.new_season()
+	check(A.taken("saves") == 2 and game.tally["saves"] == 70, "nella nuova stagione")
+	var s: Control = load("res://scripts/album_screen.gd").new()
+	s.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(s)
+	s.size = Vector2(640, 360)
+	s._set_tab(3)
+	await process_frame
+	await process_frame
+	check(s._body.get_combined_minimum_size().x <= 640, "larghezza %d" % s._body.get_combined_minimum_size().x)
+	check(await press(s, "Ritira"), "pulsante")
+	check(A.waiting() == 2, "ne resta uno in meno: %d" % A.waiting())
+	s._set_tab(0)
+	s.queue_free()
+	await process_frame
+	game.new_game()
+	return true
+
+
+## Mappa viva: solo all'aperto, i piccioni scappano e tornano, non cambiano il salvataggio.
+func t_life() -> bool:
+	game.new_game()
+	var s: Control = load("res://scripts/map_screen.gd").new()
+	s.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(s)
+	for area: String in db.map:
+		s.load_area(area, Vector2(db.map[area]["w"], db.map[area]["h"]) / 2, "down")
+		check((s.life != null) == (area in ["paese", "scuola", "porto", "isola"]), "aperto o chiuso: " + area)
+		if s.life == null:
+			continue
+		check(s.life.birds.size() >= 3, "%s: piccioni %d" % [area, s.life.birds.size()])
+		await process_frame
+		await process_frame
+	s.set_process(false)
+	s.load_area("paese", Vector2(640, 600), "down")
+	var was := JSON.stringify(game.to_dict())
+	var l: Object = s.life
+	var b: Object = l.birds[0]
+	s.me.position = b.pos + Vector2(20, 0)
+	l._process(0.1)
+	check(b.away > 0.0, "scappa")
+	for i in 5:
+		l._process(0.1)
+	check(b.up > 30.0 and b.pos.distance_to(s.me.position) > 60.0, "vola via")
+	s.me.position = b.home + Vector2(500 if b.home.x < 640 else -500, 0)
+	for i in 300:
+		l._process(0.1)
+	check(b.away <= 0.0 and b.pos == b.home, "torna")
+	check(JSON.stringify(game.to_dict()) == was, "il salvataggio non cambia")
+	s.queue_free()
+	await process_frame
 	return true
 
 
