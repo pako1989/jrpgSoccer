@@ -15,6 +15,8 @@ def matte(im,s=1024):
 def cutout(im):
     """Alfa netto e bordi ripuliti dal bianco dello sfondo."""
     m=matte(im);m=((m-.25)/.6).clip(0,1)
+    # via i segni staccati dal personaggio (pennellate e foglie dello sfondo)
+    _,lb,st,_c=cv2.connectedComponentsWithStats((m>.05).astype('uint8'));m=m*(lb==1+int(np.argmax(st[1:,4])))
     a=np.asarray(im.convert('RGB')).astype('float32')
     solid=(m>.97).astype('uint8');solid=cv2.erode(solid,np.ones((3,3)))
     # il colore dei pixel di bordo viene preso dall'interno piu' vicino
