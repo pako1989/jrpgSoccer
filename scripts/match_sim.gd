@@ -91,7 +91,7 @@ var possession: Array = [0.0, 0.0]
 var pens: Dictionary = {}
 var stats := {"fouls": [0, 0], "corners": [0, 0], "offsides": [0, 0], "yellow": [0, 0], "red": [0, 0], "throws": [0, 0]}
 
-var feats := {"tech": 0, "duo": 0, "air": 0, "early": 0, "glove": 0}      # imprese della squadra 0, per gli obiettivi
+var feats := {"tech": 0, "duo": 0, "air": 0, "early": 0, "glove": 0, "perfect": 0}      # imprese della squadra 0, per gli obiettivi
 
 var bench: Array = [[], []]       # riserve che possono ancora entrare
 var off: Array = [[], []]         # giocatori sostituiti

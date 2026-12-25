@@ -937,7 +937,9 @@ func _timed(p: MatchSim.Player, o: Dictionary) -> Dictionary:
 	r.close = [0.95, 0.8, 0.65][Game.options["difficulty"]]
 	add_child(r)
 	_panel = r
-	o["mult"] *= await r.done
+	var k: float = await r.done
+	o["mult"] *= k
+	sim.feats["perfect"] += int(k == TimingRing.GAIN["perfect"])
 	_panel = null
 	return o
 

@@ -9,6 +9,7 @@ var _sub := ""
 var _won := false
 var _friendly := false
 var _coins := 0
+var _feats := false          # un traguardo appena raggiunto
 var extra := ""              # riga in fondo al posto di quella solita
 var _goals: Array = []       # righe degli obiettivi
 var _pack: Dictionary = {}   # carte trovate, vedi Cards
@@ -31,6 +32,8 @@ func setup(sim: MatchSim, level: int, friendly: bool, goals: Array = []) -> void
 			_coins += g["coins"]
 	Game.coins += _coins
 	_pack = Cards.open(DB.people[sim.teams[1][0].id]["team"], _won)
+	var ready_ := Awards.waiting()
+	Awards.count(sim)
 	Game.banned = sim.sent[0].map(func(p: MatchSim.Player) -> String: return p.id)
 	var base := Game.match_xp(level, _won, friendly)
 	for p: MatchSim.Player in sim.played(0):
@@ -44,6 +47,7 @@ func setup(sim: MatchSim, level: int, friendly: bool, goals: Array = []) -> void
 		var xp := int(base * 0.7)
 		var r := Game.add_xp(p.id, xp)
 		_rows.append({"p": p, "xp": xp, "from": before, "to": Game.roster[p.id]["lv"], "techs": r["techs"], "up": [], "v": -1})
+	_feats = Awards.waiting() > ready_
 
 
 func _ready() -> void:
@@ -124,8 +128,11 @@ func _ready() -> void:
 		note = "%d monete. %s la prossima partita." % [_coins, DB.people[Game.banned[0]]["short"] + " salta" if Game.banned.size() == 1 else "Gli espulsi saltano"]
 	if extra != "":
 		note = "%s  In tutto +%d monete." % [extra, _coins]
+	if _feats:
+		note += " Traguardo raggiunto: il premio è nell'Album!"
 	var nl := UI.label(note, 20, Color.WHITE, 5)
 	nl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	nl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	foot.add_child(nl)
 	foot.add_child(UI.button("Avanti", back, Vector2(150, 44)))
 	if _rows.any(func(r: Dictionary) -> bool: return r["to"] > r["from"]):

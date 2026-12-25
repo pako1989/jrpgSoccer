@@ -831,6 +831,11 @@ func s_album(m: Control) -> void:
 	s._sc.scroll_vertical = 999
 	await secs(0.2)
 	await snap("album_primati2")
+	game.tally = {"saves": 44, "duels": 212, "assists": 21, "tech": 38, "clean": 9, "hat": 4, "big": 16, "perfect": 31}
+	game.awards = {"wins": 1, "goals": 2, "saves": 1}
+	s._set_tab(3)
+	await secs(0.3)
+	await snap("album_traguardi")
 	s._set_tab(0)
 
 

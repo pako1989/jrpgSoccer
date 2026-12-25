@@ -578,7 +578,7 @@ func _diary() -> void:
 			l.add_child(hb)
 	var foot := UI.hbox(8)
 	v.add_child(foot)
-	foot.add_child(UI.button("Album", func() -> void:
+	foot.add_child(UI.button("Album" if Awards.waiting() == 0 else "Album (%d)" % Awards.waiting(), func() -> void:
 		Game.save_game()
 		get_parent().show_screen(AlbumScreen.new()), Vector2(150, 42), Color("8a5bd0")))
 	foot.add_child(UI.button("Guida", func() -> void: add_child(GuidePanel.new()), Vector2(150, 42), Color("3f6fc0")))

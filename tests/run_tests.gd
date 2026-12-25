@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1561,6 +1561,52 @@ func t_assist() -> bool:
 		var g: Array = m.events.filter(func(e: Dictionary) -> bool: return e["type"] == "goal")
 		check(g.size() == 1 and g[0]["assist"] == (null if lost else nico), "assist nel gol")
 	check(nico.assists == 1 and leo.goals == 2, "conteggio")
+	return true
+
+
+## Traguardi: si contano, si ritirano una volta sola, restano nel salvataggio e nella nuova stagione.
+func t_awards() -> bool:
+	var A: GDScript = load("res://scripts/awards.gd")
+	game.new_game()
+	for a: Array in A.LIST:
+		check(A.value(a[0]) >= 0 and a[3][0] < a[3][1] and a[3][1] < a[3][2], "gradini di " + a[0])
+		check(not "%" in a[2] % 5, "testo di " + a[0])
+	check(A.LIST.filter(func(a: Array) -> bool: return a[0] == "cards")[0][3][2] <= load("res://scripts/cards.gd").teams().size() * 11, "carte abbastanza")
+	check(A.LIST.filter(func(a: Array) -> bool: return a[0] == "quests")[0][3][2] <= db.world["quests"].size(), "incarichi abbastanza")
+	check(A.waiting() == 0, "all'inizio niente")
+	var m := new_sim("tigri", 3, [true, false])
+	m.score = [4, 0]
+	m.by_id(0, "leo").goals = 3
+	m.by_id(0, "nico").assists = 5
+	m.keeper(0).saves = 11
+	m.feats["perfect"] = 6
+	A.count(m)
+	check(game.tally["hat"] == 1 and game.tally["clean"] == 1 and game.tally["big"] == 1, "conti %s" % game.tally)
+	check(A.waiting() == 4, "da ritirare %d" % A.waiting())
+	var saves: Array = A.LIST.filter(func(a: Array) -> bool: return a[0] == "saves")[0]
+	game.tally["saves"] = 70
+	var c: int = game.coins
+	check(A.claim(saves) == 140 and game.coins == c + 140, "due gradini insieme")
+	check(A.claim(saves) == 0 and game.coins == c + 140, "una volta sola")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.tally["saves"] == 70 and A.taken("saves") == 2, "nel salvataggio")
+	game.new_season()
+	check(A.taken("saves") == 2 and game.tally["saves"] == 70, "nella nuova stagione")
+	var s: Control = load("res://scripts/album_screen.gd").new()
+	s.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(s)
+	s.size = Vector2(640, 360)
+	s._set_tab(3)
+	await process_frame
+	await process_frame
+	check(s._body.get_combined_minimum_size().x <= 640, "larghezza %d" % s._body.get_combined_minimum_size().x)
+	check(await press(s, "Ritira"), "pulsante")
+	check(A.waiting() == 2, "ne resta uno in meno: %d" % A.waiting())
+	s._set_tab(0)
+	s.queue_free()
+	await process_frame
+	game.new_game()
 	return true
 
 

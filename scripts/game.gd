@@ -29,6 +29,8 @@ var banned: Array = []       # squalificati: saltano la prossima partita, di qua
 var cup: Dictionary = {}    # Coppa della Cometa in corso, vedi Cup
 var cards: Dictionary = {}  # carte trovate: id -> quante, vedi Cards
 var daily: Dictionary = {}   # sfida del giorno, vedi Daily
+var tally: Dictionary = {}   # conti per i traguardi, vedi Awards
+var awards: Dictionary = {}  # gradini gia' ritirati di ogni traguardo
 var stars := 0              # stella piu' alta vinta nella coppa
 var step := 0               # tappa del capitolo; dopo l'ultima si gioca la partita
 var stage: String:          # intro = ci sono ancora tappe, match = si gioca
@@ -70,6 +72,8 @@ func new_game() -> void:
 	stars = 0
 	cards = {}
 	daily = {}
+	tally = {}
+	awards = {}
 	tutorial_done = false
 	flags = {}
 	step = 0
@@ -337,7 +341,7 @@ func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
 func to_dict() -> Dictionary:
 	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "tactic": tactic, "order": order,
 		"roster": roster, "season": season, "vault": vault, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done,
-		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "banned": banned, "cup": cup, "stars": stars, "cards": cards, "daily": daily, "area": area, "pos": [pos.x, pos.y]}
+		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "banned": banned, "cup": cup, "stars": stars, "cards": cards, "daily": daily, "tally": tally, "awards": awards, "area": area, "pos": [pos.x, pos.y]}
 
 
 ## Riporta in "to" i dati salvati di un giocatore, senza fidarsi di quello che c'e' nel file.
@@ -411,6 +415,10 @@ func from_dict(d: Dictionary) -> bool:
 		pos = Vector2(xy[0], xy[1])
 	stars = maxi(0, int(d.get("stars", 0)))
 	daily = Daily.valid(d.get("daily"))
+	for x: Array in [["tally", tally], ["awards", awards]]:
+		if d.get(x[0]) is Dictionary:
+			for k: String in d[x[0]]:
+				x[1][k] = maxi(0, int(d[x[0]][k]))
 	if d.get("cards") is Dictionary:
 		for id: String in d["cards"]:
 			if DB.people.has(id):
