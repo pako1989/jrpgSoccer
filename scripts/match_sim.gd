@@ -87,6 +87,7 @@ var ball_h := 0.0
 var events: Array = []
 var decision: Dictionary = {}
 var active_def: Player        # difensore guidato dal giocatore
+var def_hold := 0.0           # secondi in cui il difensore scelto a mano non viene cambiato
 var rng := RandomNumberGenerator.new()
 var shots: Array = [0, 0]
 var possession: Array = [0.0, 0.0]
@@ -430,6 +431,25 @@ func start_surge(t: int) -> void:
 
 
 ## Chi scatterebbe adesso: chi ha il pallone o il difensore guidato.
+func can_switch(t: int) -> bool:
+	return phase == Phase.RUN and carrier != null and human[t] and carrier.team != t and carrier.role != "GK"
+
+
+## Cambia il difensore guidato: quello indicato, o il piu' vicino al pallone tra gli altri.
+func switch_def(t: int, to: Player = null) -> bool:
+	if not can_switch(t):
+		return false
+	if to == null:
+		for p: Player in teams[t]:
+			if p != active_def and p.role != "GK" and p.stun <= 0.0 and (to == null or p.pos.distance_to(ball) < to.pos.distance_to(ball)):
+				to = p
+	if to == null or not to in teams[t] or to.role == "GK" or to.stun > 0.0:
+		return false
+	active_def = to
+	def_hold = 4.0
+	return true
+
+
 func dasher(t: int) -> Player:
 	if carrier == null:
 		return null
@@ -458,6 +478,7 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 	var minutes := dt * 45.0 / half_seconds
 	clock += minutes
 	_duel_cd -= dt
+	def_hold = maxf(0.0, def_hold - dt)
 	hurry = maxf(0.0, hurry - dt * 0.3)
 	if phase == Phase.RUN:
 		_rethink()
@@ -513,7 +534,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 			c.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(ball) < b.pos.distance_squared_to(ball))
 			chasers = c.slice(0, int(trait_of(tm, "press", 2)))
 			if human[tm] and not chasers.is_empty():
-				if active_def == null or active_def.stun > 0.0 or active_def.pos.distance_to(ball) > chasers[0].pos.distance_to(ball) + 60.0:
+				if active_def == null or active_def.stun > 0.0 or def_hold <= 0.0 and active_def.pos.distance_to(ball) > chasers[0].pos.distance_to(ball) + 60.0:
 					active_def = chasers[0]
 		for p: Player in teams[tm]:
 			if p == carrier or p == _flight.get("to"):

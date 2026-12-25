@@ -34,6 +34,7 @@ var _edges: Control           # compagni liberi fuori dallo schermo
 var _name: Label
 var _gp: ProgressBar
 var _cmd: Button
+var _swap: Button            # CAMBIA difensore
 var _go: Button              # SLANCIO!
 var _run: Button             # SCATTO
 var _flowbar: Control
@@ -323,6 +324,10 @@ func _build_hud() -> void:
 	_cmd.add_theme_font_size_override("font_size", 26)
 	_cmd.size = Vector2(118, 58)
 	_hud.add_child(_cmd)
+	_swap = UI.button("CAMBIA", _on_swap, Vector2(118, 58), Color("7a52c8"))
+	_swap.add_theme_font_size_override("font_size", 24)
+	_swap.size = Vector2(118, 58)
+	_hud.add_child(_swap)
 	_go = UI.button("SLANCIO!", _on_surge, Vector2(118, 48), Color("c89a10"))
 	_go.add_theme_font_size_override("font_size", 24)
 	_go.size = Vector2(118, 48)
@@ -374,6 +379,7 @@ func _layout() -> void:
 	_gp.position = Vector2(10 + sf.x, 28)
 	_talk.position = Vector2(10 + sf.x, 44)
 	_cmd.position = Vector2(size.x - 130 - sf.y, size.y - 72)
+	_swap.position = _cmd.position
 	_run.position = _cmd.position - Vector2(92, 0)
 	_pause.position = Vector2(size.x - 50 - sf.y, 8)
 	if _badge:
@@ -489,9 +495,20 @@ func _draw_edges() -> void:
 		_edges.draw_arc(at, 19, 0, TAU, 28, col, 3)
 
 
-## Un colpetto su un compagno (o sul suo segnalino) gli passa il pallone.
+## Un colpetto su un compagno (o sul suo segnalino) gli passa il pallone; in difesa si prende il suo posto.
 func _tap(at: Vector2) -> bool:
-	if _busy or not sim.can_command():
+	if _busy:
+		return false
+	if sim.can_switch(0):
+		var near: MatchSim.Player
+		for p: MatchSim.Player in sim.teams[0]:
+			if at.distance_to(p.pos + _world.position + Vector2(0, -16)) < (42.0 if near == null else at.distance_to(near.pos + _world.position + Vector2(0, -16))):
+				near = p
+		if near and sim.switch_def(0, near):
+			Snd.play("click")
+			return true
+		return false
+	if not sim.can_command():
 		return false
 	var best: Dictionary = {}
 	var bd := 42.0
@@ -534,6 +551,11 @@ func _on_dash() -> void:
 		return
 	Snd.play("swoosh")
 	sim.start_dash(0)
+
+
+func _on_swap() -> void:
+	if not _busy and sim.switch_def(0):
+		Snd.play("click")
 
 
 func _on_surge() -> void:
@@ -599,7 +621,7 @@ func _release_joy() -> void:
 
 func _input(e: InputEvent) -> void:       # il rilascio puo' avvenire sopra un altro controllo
 	if e is InputEventScreenTouch and e.pressed and not _busy and _joy_id != -99 and e.index != _joy_id:
-		for x: Array in [[_run, _on_dash], [_go, _on_surge], [_cmd, _on_command], [_pause, _on_pause]]:      # con il pollice sulla levetta Godot non passa il secondo dito ai pulsanti
+		for x: Array in [[_run, _on_dash], [_go, _on_surge], [_cmd, _on_command], [_swap, _on_swap], [_pause, _on_pause]]:      # con il pollice sulla levetta Godot non passa il secondo dito ai pulsanti
 			if x[0].is_visible_in_tree() and x[0].get_global_rect().has_point(e.position):
 				x[1].call()
 				get_viewport().set_input_as_handled()
@@ -809,6 +831,7 @@ func _sync(d: float) -> void:
 		_gp.max_value = fo.gp_max
 		_gp.value = fo.gp
 	_cmd.visible = not _busy and sim.can_command()
+	_swap.visible = not _busy and sim.can_switch(0)
 	_run.visible = not _busy and sim.carrier != null and sim.carrier.role != "GK" and sim.dasher(0) != null
 	_run.disabled = not sim.can_dash(0)
 	_run.queue_redraw()
@@ -848,6 +871,8 @@ func _drain() -> void:
 		await _tip_once("slancio", "La barra dello slancio è piena! Tocca SLANCIO! quando vuoi: per un po' tutta la squadra corre e gioca meglio, e le tecniche costano metà grinta.")
 	elif sim.can_command():
 		await _tip_once("passaggio", "Per passare al volo tocca un compagno: in campo, o il suo volto sul bordo. Verde è sicuro, giallo così così, rosso rischioso.")
+	elif sim.can_switch(0) and Game.flags.has("regola_passaggio"):
+		await _tip_once("cambia", "In difesa guidi chi ha il cerchio giallo. Tocca un altro dei nostri, oppure CAMBIA, per prendere il suo posto: mettilo sulla linea del passaggio!")
 	_busy = false
 
 

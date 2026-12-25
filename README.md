@@ -13,6 +13,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Corsa in partita:** trascina il dito a sinistra per guidare chi ha il pallone (o il difensore). Senza tocchi si muove da solo.
 - **SCATTO:** per un attimo si corre molto più forte, con il pallone o in difesa. Costa energia e ha bisogno di riposo.
 - **Passaggio al volo:** un tocco su un compagno, o sul suo volto al bordo dello schermo, gli passa il pallone senza fermare l'azione. Il colore del cerchio dice il rischio, la croce il fuorigioco.
+- **CAMBIA:** in difesa si guida un altro giocatore: tocca lui, o il pulsante per il più vicino al pallone.
 - **COMANDI:** ferma l'azione per passare o tirare.
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
 - **Tocco a tempo:** su tiri e parate un cerchio si stringe; toccare quando combacia dà fino al 12% di forza in più (`scripts/timing_ring.gd`, si spegne dalle Opzioni).

@@ -340,7 +340,7 @@ func s_match(m: Control) -> void:
 func scene(m: Control, team: String) -> Array:
 	var v := await mk(m, team)
 	v._quit = true
-	for k in ["scatto", "tempismo", "slancio", "passaggio"]:
+	for k in ["scatto", "tempismo", "slancio", "passaggio", "cambia"]:
 		game.flags["regola_" + k] = 1
 	await secs(1.5)
 	return [v, v.sim, v._cut]
@@ -543,6 +543,7 @@ func s_radio(m: Control) -> void:
 	game.flags["stile_tigri"] = 1
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	m.play_match("tigri", 5, true)
 	await secs(0.5)
 	var v: Control = m._screen
@@ -573,6 +574,7 @@ func s_stadium(m: Control) -> void:
 		game.flags["stile_" + t] = 1
 		game.flags["regola_scatto"] = 1
 		game.flags["regola_passaggio"] = 1
+		game.flags["regola_cambia"] = 1
 		game.flags["meteo_neve"] = 1
 		m.play_match(t, 5 * i, true)
 		await secs(0.6)
@@ -619,6 +621,10 @@ func s_quick(m: Control) -> void:
 		var to: Object = v.sim._best_target(v.sim.carrier) if v.sim.carrier else null
 		v.sim.quick_pass(to)
 		await secs(1.0)
+	v.sim._give(v.sim.teams[1][9])
+	v.sim._duel_cd = 9.0
+	await secs(0.5)
+	await snap("quick_dif")
 	v._quit = true
 
 
@@ -647,6 +653,7 @@ func s_banter(m: Control) -> void:
 	game.tutorial_done = true
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	game.flags["stile_lupi"] = 1
 	for w: String in db.weather:
 		game.flags["meteo_" + w] = 1
@@ -673,11 +680,13 @@ func s_dash(m: Control) -> void:
 	game.tutorial_done = true
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	for w: String in db.weather:
 		game.flags["meteo_" + w] = 1
 	game.flags["stile_lupi"] = 1
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	m.play_match("lupi", 12, true)
 	await secs(0.8)
 	var v: Object = m._screen
@@ -783,6 +792,7 @@ func s_guide(m: Control) -> void:
 	game.flags["stile_tigri"] = 1
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	await go(m, cls("hub_screen").new())
 	var o: Control = cls("options_panel").new()
 	m._screen.add_child(o)
@@ -891,6 +901,7 @@ func s_bans(m: Control) -> void:
 	game.flags["stile_tigri"] = 1
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	await go(m, cls("squad_screen").new())
 	m._screen._sel = "bruno"
 	m._screen._refresh()

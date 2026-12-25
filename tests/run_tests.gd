@@ -867,6 +867,7 @@ func t_touch() -> bool:
 	game.flags["stile_molo"] = 1
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	main.play_match("molo", 2, true)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -909,6 +910,30 @@ func t_touch() -> bool:
 		check(not v._busy, "l'azione non si ferma")
 		await create_timer(0.6).timeout
 		check(v.sim.carrier == to, "arriva %d" % side)
+	for q: Object in v.sim.teams[0]:
+		q.stun = 0.0
+	v.sim._give(v.sim.teams[1][9])
+	v.sim.carrier.pos = Vector2(800, 480)
+	v.sim.ball = Vector2(800, 480)
+	for i in 3:
+		v.sim.teams[0][7 + i].pos = Vector2(500 + i * 60, 480 + i * 60)
+	v.sim._duel_cd = 9.0
+	await create_timer(0.4).timeout
+	var was: Object = v.sim.active_def
+	check(was != null and v._swap.visible and not v._cmd.visible, "in difesa c'e' CAMBIA")
+	await touch(v._swap.get_global_rect().get_center(), true)
+	await touch(v._swap.get_global_rect().get_center(), false)
+	var now: Object = v.sim.active_def
+	check(now != null and now != was, "cambia difensore")
+	for q: Object in v.sim.teams[0]:
+		if q != now and q.role != "GK" and v._view().grow(-60).has_point(q.pos):
+			var spot: Vector2 = q.pos + v._world.position + Vector2(0, -16)
+			await touch(spot, true)
+			await touch(spot, false)
+			check(v.sim.active_def != now, "si prende chi si tocca")
+			break
+	v.sim._give(v.sim.teams[0][9])
+	v.sim._duel_cd = 9.0
 	v.sim._duel_cd = 9.0
 	check(await press(v, "II"), "pausa")
 	check(await press(v, "Riprendi"), "riprendi")
@@ -1162,6 +1187,7 @@ func t_halftime() -> bool:
 	game.flags["stile_falco"] = 1
 	game.flags["regola_scatto"] = 1
 	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	main.play_match("falco", 12, false)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
