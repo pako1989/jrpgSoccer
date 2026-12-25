@@ -54,7 +54,10 @@ static func ours(team := "") -> Dictionary:
 
 
 static func _mine(id: String) -> Dictionary:
-	return {"id": id, "stats": Game.stats(id), "techs": Game.roster[id]["techs"].duplicate(), "grades": grades(id)}
+	var st := Game.stats(id)
+	for s: String in st:                       # chi e' in sintonia con Leo rende un po' di piu'
+		st[s] = roundi(st[s] * (1.0 + 0.02 * Game.hearts(id)))
+	return {"id": id, "stats": st, "hearts": Game.hearts(id), "techs": Game.roster[id]["techs"].duplicate(), "grades": grades(id)}
 
 
 static func grades(id: String) -> Dictionary:

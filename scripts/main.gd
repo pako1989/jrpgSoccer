@@ -125,6 +125,14 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 	show_screen(v)
 
 
+## Una scena breve che poi torna da dove si era.
+func scene(lines: Array, place: String) -> void:
+	var s := StoryScreen.new()
+	s.setup(["@bg:" + place] + lines)
+	s.done.connect(hub)
+	show_screen(s)
+
+
 ## Coppa della Cometa: il tabellone e la partita del turno.
 func cup() -> void:
 	Game.save_game()

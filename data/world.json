@@ -318,6 +318,8 @@
    {"if":"","lines":["alb9|happy|La sala da tè non esiste. Così ho chiesto al bar se potevo aprirne una io. Ora lavoro lì."]}]}
 ],
 "things": [
+ {"area":"paese","x":1070,"y":392,"label":"GELATO","if":"ch>=1","open":"invite"},
+ {"area":"isola","x":830,"y":656,"label":"GELATO","if":"viaggio","open":"invite"},
  {"area":"paese","x":920,"y":620,"label":"PRENDI","img":"cartello","if":"tar1&!tar2","lines":["|normal|Davanti alla vetrina di un negozio c'è un cartello: «Infermeria». Due signore aspettano sedute da mezz'ora.","leo|shock|È della scuola! Signore, il dottore non c'è!","|normal|Hai ritrovato la targa dell'infermeria.","!flag:tar2"]},
  {"area":"porto","x":330,"y":560,"label":"PRENDI","img":"cartello","if":"tar1&!tar3","lines":["|normal|Tra le reti è piantato un cartello: «Biblioteca. Silenzio». I gabbiani, in effetti, tacciono.","leo|normal|Mi dispiace. Vi tocca ricominciare.","|normal|Hai ritrovato la targa della biblioteca. I gabbiani ricominciano.","!flag:tar3"]},
  {"area":"scuola","x":960,"y":620,"label":"PRENDI","img":"cartello","if":"tar1&!tar4","lines":["|normal|In mezzo al prato, davanti a un buco di talpa: «Presidenza. Bussare».","leo|happy|Permesso?","|normal|Hai ritrovato la targa della presidenza. Sotto è rimasto un pelo arancione. Di volpe.","!flag:tar4"]},

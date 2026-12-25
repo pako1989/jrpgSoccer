@@ -55,6 +55,7 @@ class Player:
 	var gp_max := 100.0
 	var st: Dictionary = {}
 	var techs: Array = []
+	var hearts := 0          # intesa con Leo
 	var grades := {}          # grado delle tecniche, 1-3
 	var grade := 1            # grado di quelle non elencate
 	var used := {}            # quante volte ha usato ogni tecnica
@@ -144,6 +145,7 @@ func _make(t: int, src: Dictionary) -> Player:
 	p.role = DB.people[p.id]["role"]
 	p.st = src["stats"]
 	p.techs = src["techs"]
+	p.hearts = src.get("hearts", 0)
 	p.grades = src.get("grades", {})
 	p.grade = src.get("grade", 1)
 	p.gp_max = p.st["gri"]
@@ -500,6 +502,8 @@ func opt(p: Player, type: String, tech := "") -> Dictionary:
 		var mate := by_id(p.team, t["duo"])
 		o["mate"] = mate
 		if mate:
+			o["cost"] = roundi(o["cost"] * (1.0 - 0.06 * maxi(p.hearts, mate.hearts)))
+			o["enabled"] = p.gp >= o["cost"]
 			o["note"] = duo_problem(p, mate)
 			o["enabled"] = o["enabled"] and o["note"] == ""
 			if o["note"] == "":

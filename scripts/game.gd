@@ -3,6 +3,8 @@ extends Node
 
 const VERSION := 1
 const MASTERY: Array[int] = [8, 24]      # usi per portare una tecnica al grado 2 e al grado 3
+const MAX_HEARTS := 5
+const INVITE := 60            # quanto costa offrire il gelato
 const NATIONAL := 10         # da questo capitolo si gioca con la nazionale
 var save_path := "user://save.json"
 
@@ -195,6 +197,38 @@ func learn(t: String) -> bool:
 			roster[id]["techs"].append(t)
 			return true
 	return false
+
+
+## Cuori di intesa con un compagno (0-5): arrivano dalla storia e dai gelati.
+func hearts(id: String) -> int:
+	return clampi(num("i_" + id), 0, MAX_HEARTS)
+
+
+## Un invito dopo ogni vittoria.
+func can_invite() -> bool:
+	return wins > num("inviti") and coins >= INVITE
+
+
+## Perche' non si puo' invitare adesso ("" = si puo').
+func invite_problem(id: String) -> String:
+	if wins <= num("inviti"):
+		return "Il prossimo gelato dopo la prossima vittoria."
+	if coins < INVITE:
+		return "Non hai abbastanza monete."
+	if id != "" and hearts(id) >= MAX_HEARTS:
+		return "Più amici di così non si può!"
+	return ""
+
+
+## Paga e restituisce la scena; il cuore arriva quando la scena finisce.
+func invite(id: String) -> Array:
+	coins -= INVITE
+	flags["inviti"] = wins
+	var n := num("gelati_" + id)
+	flags["gelati_" + id] = n + 1
+	var own: Array = DB.bonds.get(id, [])
+	var all: Array = DB.bonds["tutti"]
+	return (own[n] if n < own.size() else all[(n + id.length()) % all.size()]) + ["!bond:%s:1" % id]
 
 
 ## Grado di una tecnica (1-3): cresce a forza di usarla in partita.

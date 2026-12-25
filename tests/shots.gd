@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -712,3 +712,20 @@ func s_grades(m: Control) -> void:
 	r.setup(x[1], 10, false)
 	await go(m, r)
 	await snap("grade_risultato")
+
+
+func s_hearts(m: Control) -> void:
+	game.new_game()
+	game.wins = 3
+	game.coins = 400
+	for x: Array in [["nico", 3], ["bruno", 5], ["mira", 1]]:
+		game.flags["i_" + x[0]] = x[1]
+	var s := await at(m, 5, 0, "paese", 1060, 420)
+	await snap("cuori_mappa")
+	s._diary()
+	await secs(0.3)
+	await snap("cuori_diario")
+	var q: Control = cls("invite_screen").new()
+	q._sel = "nico"
+	await go(m, q)
+	await snap("cuori_invito")

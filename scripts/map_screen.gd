@@ -241,7 +241,7 @@ func refresh() -> void:
 				o["node"] = _prop(t["img"], o["pos"])
 			_things.append(o)
 	_asks = people.filter(func(w: Walker) -> bool: return not w.story and tells_new(lines_for(w.id)))
-	_asks += _things.filter(func(o: Dictionary) -> bool: return tells_new(o.get("lines", [])))
+	_asks += _things.filter(func(o: Dictionary) -> bool: return tells_new(o.get("lines", [])) or o.get("open", "") == "invite" and Game.can_invite())
 	_solids.clear()
 	for r: Array in _map["solids"]:
 		_solids.append(Rect2(r[0], r[1], r[2], r[3]))
@@ -456,6 +456,7 @@ func act() -> void:
 			"training": get_parent().show_screen(TrainingScreen.new())
 			"squad": get_parent().show_screen(SquadScreen.new())
 			"cup": get_parent().cup()
+			"invite": get_parent().show_screen(InviteScreen.new())
 			"shop": get_parent().show_screen(ShopScreen.new())
 			_: talk(_near["lines"])
 		return
@@ -563,12 +564,14 @@ func _diary() -> void:
 			row.call("%s: fatto!" % q["name"], UI.GREEN)
 		elif Game.cond(q["if"]):
 			row.call("%s: %s" % [q["name"], q["text"]], UI.CREAM)
-	var bonds: Array = []
-	for k: String in Game.flags:
-		if k.begins_with("i_"):
-			bonds.append("%s %d" % [DB.people[k.substr(2)]["short"], Game.flags[k]])
-	if not bonds.is_empty():
-		row.call("Intesa: " + ", ".join(bonds), Color("ffb0c8"))
+	for id: String in InviteScreen.mates():
+		if Game.hearts(id) > 0:
+			var hb := UI.hbox(8)
+			var nm := UI.label(DB.people[id]["short"], 20, Color("ffb0c8"))
+			nm.custom_minimum_size.x = 90
+			hb.add_child(nm)
+			hb.add_child(Hearts.make(Game.hearts(id), 16))
+			l.add_child(hb)
 	v.add_child(UI.button("Chiudi", _close_diary, Vector2(200, 42), Color("5a648c")))
 
 

@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -130,7 +130,7 @@ func check_lines(lines: Array) -> void:
 func t_text() -> bool:
 	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -688,6 +688,37 @@ func t_grades() -> bool:
 	return true
 
 
+## Intesa: gelati, cuori, statistiche e costo delle tecniche combinate.
+func t_hearts() -> bool:
+	for id: String in db.bonds:
+		check(id == "tutti" or db.people.has(id) and db.people[id]["team"] == "cometa", "gelato con " + id)
+		for sc: Array in db.bonds[id]:
+			check_lines(sc)
+	game.new_game()
+	game.coins = 1000
+	check(game.invite_problem("nico") != "", "prima di vincere niente gelato")
+	game.wins = 1
+	check(game.can_invite() and game.invite_problem("nico") == "", "dopo una vittoria si'")
+	var first: Array = game.invite("nico")
+	game.fx_apply(first.filter(func(l: String) -> bool: return l.begins_with("!")))
+	check(game.hearts("nico") == 1 and game.coins == 940 and not game.can_invite(), "un cuore, un gelato per vittoria")
+	for i in 6:
+		game.wins += 1
+		var sc: Array = game.invite("nico")
+		check(sc != first and sc.size() >= 2, "scena diversa")
+		game.fx_apply(["!bond:nico:1"])
+	check(game.hearts("nico") == game.MAX_HEARTS, "cinque cuori al massimo")
+	game.wins += 1
+	check(game.invite_problem("nico") != "" and game.invite_problem("mira") == "", "chi ha tutti i cuori non serve invitarlo")
+	game.learn("cometa_gemella")
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	m.by_id(0, "nico").pos = leo.pos
+	check(m.opt(leo, "shot", "cometa_gemella")["cost"] == roundi(db.techs["cometa_gemella"]["cost"] * 0.7), "combinata meno cara")
+	check(m.by_id(0, "nico").st["gri"] > game.stats("nico")["gri"], "statistiche migliori")
+	return true
+
+
 func t_sim() -> bool:
 	var rng := RandomNumberGenerator.new()
 	for i in 10:
@@ -757,7 +788,7 @@ func t_layout() -> bool:
 			game.learn(t)
 			game.roster["leo"]["uses"][t] = 9
 	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360), Vector2i(640, 480)]:
-		for n in ["title", "hub", "squad", "training", "shop", "map", "cup", "cup_board", "cup_offer"]:
+		for n in ["title", "hub", "squad", "training", "shop", "map", "cup", "cup_board", "cup_offer", "invite"]:
 			game.cup = {} if n in ["cup", "hub"] else {"star": 2, "round": 1, "teams": ["volpi", "molo", "tigri"], "perks": ["oro"], "offer": ["fuoco", "capitano", "panini"] if n == "cup_offer" else []}
 			var vp := SubViewport.new()
 			vp.size = sz
