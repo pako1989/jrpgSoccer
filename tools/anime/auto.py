@@ -47,7 +47,7 @@ NPC={
 "vesper":(M+"old man, wrinkled skin, elegant","fair skin, long white hair, sharp amber eyes, thick eyebrows, stern","dark purple coat, high collar"),
 "gino":(M+"old man, 60 years old, plump, stout","short grey hair, receding hairline, bushy grey mustache, thick eyebrows, brown eyes, sly smile","green plaid shirt, collared shirt, brown apron, shopkeeper"),
 "cor10":(M+"teenage boy, polynesian","tan, long wavy black hair, hair tied back, teal eyes, open smile, cheerful","plain soccer jersey, coral red sportswear, white v-neck"),
-"kam10":("1girl, teenage girl","dark-skinned, short black braids, gold hair beads, amber eyes, lively eyes, smile","plain soccer jersey, gold sportswear, green v-neck"),
+"kam10":("1girl, teenage girl","dark skin, dark-skinned female, black hair, box braids, short braids, gold hair beads, amber eyes, smile","plain soccer jersey, gold sportswear, green v-neck"),
 "alb9":(M+"teenage boy, tall","fair skin, short red hair, freckles, green eyes, honest smile","plain soccer jersey, white sportswear, dark blue v-neck"),
 "aur10":("1girl, teenage girl","pale skin, straight silver blue hair, bob cut, grey eyes, gentle smile, bright","plain soccer jersey, white sportswear, cyan v-neck"),
 "pia":("1girl, cheerful girl","dark-skinned, black hair, curly hair, brown eyes, big smile","light blue t-shirt"),
@@ -59,7 +59,7 @@ def desc(k):
     ey=cname(ec);ey={'black':'dark brown','orange':'amber','yellow':'yellow','dark brown':'brown','dark grey':'grey','teal':'aqua','dark red':'red','dark green':'green','dark blue':'blue'}.get(ey,ey)
     hair=HAIR[st] if st=='bald' else cname(hc,True)+' '+HAIR[st];k2=KIT[t]
     if p['role']=='GK': k2=cname(D[t]['gk'])+' sportswear, long sleeves'
-    b=', '.join(x for x in (SK[sk],hair,ey+' eyes',EX[ex],{'gia10':'big smile','ecl10':'calm','dra7':'gentle smile','tor10':'confident smile','elia':'smile'}.get(k,MOOD[i%6])) if x)
+    b=', '.join(x for x in ('dark skin, dark-skinned '+('female' if k in GIRLS else 'male') if sk==3 else SK[sk],hair,ey+' eyes',EX[ex],{'gia10':'big smile','ecl10':'calm','dra7':'gentle smile','tor10':'confident smile','elia':'smile'}.get(k,MOOD[i%6])) if x)
     return ("1girl, teenage girl" if k in GIRLS else M+"teenage boy"),b,"plain soccer jersey, "+k2
 def prompt(k):
     a,b,c=desc(k);return f"{a}, {S}, {b}, {c}, light grey background, {Q}"
