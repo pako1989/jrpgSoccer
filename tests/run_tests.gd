@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1332,6 +1332,36 @@ func t_audio() -> bool:
 	snd.music("town")
 	check(snd._mix == null and snd._heat == 0.0, "fuori dalla partita una traccia sola")
 	snd.music("")
+	return true
+
+
+## Presentazione: ogni squadra ci sta, a schermo stretto e largo.
+func t_versus() -> bool:
+	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360)]:
+		var vp := SubViewport.new()
+		vp.size = sz
+		root.add_child(vp)
+		var holder := Control.new()
+		holder.theme = load("res://scripts/ui.gd").theme()
+		holder.size = sz
+		vp.add_child(holder)
+		for ch: Dictionary in db.chapters + [{"opponent": db.dream["team"]}]:
+			var t: Dictionary = db.teams[ch["opponent"]]
+			var v: Control = load("res://scripts/versus.gd").new()
+			v.ours = {"name": "Nazionale dei Due Mari", "col": Color.BLUE, "trim": Color.GOLD, "who": "leo", "line": "Livello medio 30"}
+			v.theirs = {"name": t["name"], "col": Color(t["shirt"]), "trim": Color(t["trim"]), "who": t.get("star", t["players"][9]["id"]), "line": "%s, %s" % ["Montgomery", db.styles[ch["opponent"]]["name"]]}
+			holder.add_child(v)
+			for i in 3:
+				await process_frame
+			for l: Control in v.find_children("*", "Label", true, false):
+				var r := l.get_global_rect()
+				check(l.name == "VS" or r.position.x >= 0 and r.end.x <= sz.x and r.end.y <= sz.y and l.get_minimum_size().x <= r.size.x + 1, "%s fuori: %s" % [l.get("text"), r])
+			var over := [false]
+			v.done.connect(func() -> void: over[0] = true)
+			v.finish()
+			check(over[0], "finisce")
+			await process_frame
+		vp.free()
 	return true
 
 

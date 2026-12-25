@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -576,6 +576,19 @@ func s_stadium(m: Control) -> void:
 		v.sim.carrier = null
 		await secs(1.6)
 		await snap("stadio_%d" % i)
+
+
+func s_versus(m: Control) -> void:
+	game.new_game()
+	for x: Array in [["lupi", 7], ["auravia", 14]]:
+		game.chapter = x[1]
+		game.recruit()
+		game.tutorial_done = true
+		m.play_match(x[0], 30, false)
+		await secs(2.0)
+		await snap("versus_" + x[0])
+		m._screen._quit = true
+		await secs(3.0)
 
 
 func s_packs(m: Control) -> void:

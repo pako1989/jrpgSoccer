@@ -154,6 +154,8 @@ func _exit_tree() -> void:
 
 
 func _intro() -> void:
+	if not autoplay:
+		await _versus()
 	Snd.play("whistle")
 	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!" if sim.weather == "sereno" else DB.weather[sim.weather]["name"] + ": calcio d'inizio!")
 	sim.events = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] != "kickoff")
@@ -170,6 +172,20 @@ func _intro() -> void:
 		await tip("mister", "%s è squalificato per il rosso dell'altra volta. Al suo posto gioca %s." % [DB.people[x[0]]["short"], DB.people[x[1]]["short"]])
 	_show_goals()
 	_busy = false
+
+
+## I due capitani si guardano negli occhi prima del fischio.
+func _versus() -> void:
+	var id: String = DB.people[sim.teams[1][0].id]["team"]
+	var foe: Dictionary = DB.teams[id]
+	var star: String = foe.get("star", foe["players"][9]["id"])
+	var us := Game.club()
+	var v := Versus.new()
+	v.ours = {"name": us["name"], "col": _colors[0][0], "trim": _colors[0][1], "who": "leo" if sim.by_id(0, "leo") else sim.teams[0][9].id, "line": "Livello medio %d" % roundi(Game.avg_level())}
+	v.theirs = {"name": foe["name"], "col": _colors[1][0], "trim": _colors[1][1], "who": star, "line": "%s, %s" % [DB.people[star]["short"], DB.styles[id]["name"].to_lower()] if DB.styles.has(id) else DB.people[star]["short"]}
+	v.note = ("Eliminazione diretta" if sim.knockout else "") + (", " if sim.knockout and sim.weather != "sereno" else "") + ("" if sim.weather == "sereno" else DB.weather[sim.weather]["name"].to_lower() if sim.knockout else DB.weather[sim.weather]["name"])
+	add_child(v)
+	await v.done
 
 
 ## All'inizio gli obiettivi restano qualche secondo a sinistra, senza fermare il gioco.
