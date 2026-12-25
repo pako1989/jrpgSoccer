@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1217,6 +1217,36 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+## Nuova stagione: la squadra resta, la storia riparte, chi arriva dopo aspetta il suo capitolo.
+func t_season() -> bool:
+	game.new_game()
+	game.flags["riccardo"] = 1
+	game.flags["i_nico"] = 4
+	game.flags["pan_ok"] = 1
+	game.chapter = db.chapters.size()
+	game.fx_apply(["!flag:toni", "!learn:tiro_cometa"])
+	for id: String in game.roster:
+		game.roster[id]["lv"] = 35
+	game.coins = 700
+	game.bag["frammento"] = 1
+	game.wear("riccardo", "frammento")
+	check(game.gear.has("riccardo"), "oggetto indossato")
+	game.order[9] = "riccardo"
+	game.new_season()
+	check(game.season == 2 and game.chapter == 0 and game.step == 0 and game.roster.size() == 11, "si riparte in undici")
+	check(game.order.size() == 11 and game.order.all(func(id: String) -> bool: return game.roster.has(id)), "titolari validi")
+	check(game.bag.get("frammento", 0) == 1 and game.coins == 700, "gli oggetti tornano nella borsa")
+	check(game.hearts("nico") == 4 and not game.flags.has("pan_ok") and "tiro_cometa" in game.roster["leo"]["techs"], "intesa e tecniche restano, gli incarichi no")
+	check(game.rival_level(db.chapters[0]) == 35 and game.foe_boost("molo") > 1.0, "avversari all'altezza")
+	check(game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict()))) and game.season == 2 and game.vault.has("riccardo"), "stagione salvata")
+	game.chapter = 5
+	game.fx_apply(["!flag:riccardo"])
+	check(game.roster["riccardo"]["lv"] == 35 and not game.vault.has("riccardo") and game.roster["sveva"]["lv"] == 35, "Riccardo torna com'era")
+	game.new_game()
+	check(game.season == 1 and game.vault.is_empty() and game.foe_boost("molo") == 1.0, "partita nuova da zero")
+	return true
+
+
 func t_weather() -> bool:
 	var w: GDScript = load("res://scripts/weather.gd")
 	var f: Font = load("res://assets/fonts/CometaSans.ttf")

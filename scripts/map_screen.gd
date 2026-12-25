@@ -546,7 +546,7 @@ func _diary() -> void:
 	var v := UI.vbox(5)
 	p.add_child(v)
 	var title := "Storia completata" if Game.finished() else "Capitolo %d di %d: %s" % [Game.chapter + 1, DB.chapters.size(), DB.chapters[Game.chapter]["title"]]
-	v.add_child(UI.label(title, 26, UI.GOLD))
+	v.add_child(UI.label(title + ("" if Game.season == 1 else "  (stagione %d)" % Game.season), 26, UI.GOLD))
 	var sc := UI.scroll()
 	sc.custom_minimum_size = Vector2(520, 200)
 	v.add_child(sc)

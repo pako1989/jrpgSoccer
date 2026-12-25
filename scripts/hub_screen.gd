@@ -63,7 +63,10 @@ func _ready() -> void:
 		var el := UI.label("Campioni del mondo!\nOgni squadra chiede la rivincita.", 22, UI.GOLD)
 		el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		e.add_child(el)
-		v.add_child(UI.button("COPPA DELLA COMETA", func() -> void: main.cup(), Vector2(316, 44)))
+		var two := UI.hbox(7)
+		v.add_child(two)
+		two.add_child(UI.button("COPPA", func() -> void: main.cup(), Vector2(130, 44)))
+		two.add_child(UI.button("NUOVA STAGIONE", _season, Vector2(179, 44), Color("c89a10")))
 	else:
 		var ch: Dictionary = DB.chapters[Game.chapter]
 		var t: Dictionary = DB.teams[ch["opponent"]]
@@ -104,6 +107,16 @@ func _ready() -> void:
 	shop.disabled = Game.chapter == 0
 	g.add_child(shop)
 	g.add_child(UI.button("Torna al titolo", _title, Vector2(154, 40), Color("5a648c")))
+
+
+func _season() -> void:
+	var c := ConfirmPanel.new()
+	c.text = "La storia ricomincia dal primo capitolo con avversari più forti. Tieni livelli, tecniche, monete, oggetti e intesa. Chi si è unito dopo torna al suo capitolo."
+	c.yes.connect(func() -> void:
+		Game.new_season()
+		Game.save_game()
+		get_parent().story())
+	add_child(c)
 
 
 func _go() -> void:

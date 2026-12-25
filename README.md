@@ -19,6 +19,7 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Nazionale:** dal capitolo 11 i vecchi rivali giocano con te. Altri si uniscono se vinci un'amichevole contro la loro squadra (Menu, Amichevole: i nomi con il +).
 - **Coppa della Cometa:** dal capitolo 6, tre partite a eliminazione con squadre a sorpresa (Menu, Amichevole; oppure davanti alla scuola). Dopo ogni vittoria scegli un aiuto; ogni stella vinta ne apre una più difficile.
 - **Il pallone caldo:** finito il mondiale, a casa di Leo si può dormire. Chi si incontra in sogno è una sorpresa.
+- **Nuova stagione:** finito il mondiale, dal Menu si ricomincia la storia con la squadra già cresciuta e avversari alla sua altezza.
 - **Album dei ricordi:** dal Diario si rivedono le scene già vissute (minigiochi compresi, senza premi), con trofei, marcatori e primati.
 - **Cambi:** correndo ci si stanca e si rende meno. Dal capitolo 2 ci sono quattro riserve e tre cambi a partita (Pausa o intervallo).
 - **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
