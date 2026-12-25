@@ -154,7 +154,7 @@ func _exit_tree() -> void:
 
 
 func _intro() -> void:
-	if not autoplay:
+	if not autoplay and not Versus.skip:
 		await _versus()
 	Snd.play("whistle")
 	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!" if sim.weather == "sereno" else DB.weather[sim.weather]["name"] + ": calcio d'inizio!")

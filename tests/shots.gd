@@ -32,6 +32,7 @@ func _initialize() -> void:
 	await secs(1.4)
 	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus"]:
 		if want.is_empty() or t in want:
+			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
 	quit()
 
