@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -57,6 +57,7 @@ func t_data() -> bool:
 					taught = taught or t in ch.get("learn_half", [])
 					for st: Dictionary in ch["steps"]:
 						taught = taught or "!learn:" + t in st["lines"]
+				taught = taught or "!learn:" + t in db.dream["win"]
 				check(taught, "mai insegnata: " + t)
 		check(not d.has("duo") or db.people.has(d["duo"]), "compagno " + t)
 	for ch: Dictionary in db.chapters:
@@ -71,6 +72,8 @@ func t_data() -> bool:
 	for k: String in db.joins:
 		check(db.teams.has(k), "rivincita " + k)
 		check_lines(db.joins[k])
+	for k in ["pre", "again", "win", "lose", "rewin"]:
+		check_lines(db.dream[k])
 	for p: Dictionary in db.world["people"]:
 		check(db.people.has(p["id"]) and ResourceLoader.exists("res://assets/field/%s.png" % db.face(p["id"])), "abitante " + p["id"])
 		for a: Dictionary in p["at"]:
@@ -130,7 +133,7 @@ func check_lines(lines: Array) -> void:
 func t_text() -> bool:
 	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -662,6 +665,63 @@ func t_tactics() -> bool:
 	return true
 
 
+## Le tecniche crescono con l'uso: si salvano, rendono di piu' e il risultato le annuncia.
+func t_grades() -> bool:
+	game.new_game()
+	game.learn("tiro_cometa")
+	check(game.grade("leo", "tiro_cometa") == 1, "grado 1")
+	check(game.practise("leo", {"tiro_cometa": 7}).is_empty(), "sette usi non bastano")
+	check(game.practise("leo", {"tiro_cometa": 1}) == ["tiro_cometa"] and game.grade("leo", "tiro_cometa") == 2, "grado 2")
+	var d: Variant = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.grade("leo", "tiro_cometa") == 2, "grado salvato")
+	d["roster"]["leo"].erase("uses")
+	check(game.from_dict(d) and game.grade("leo", "tiro_cometa") == 1, "salvataggio di prima")
+	game.practise("leo", {"tiro_cometa": 24})
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var o: Dictionary = m.opt(leo, "shot", "tiro_cometa")
+	check(o["grade"] == 3 and is_equal_approx(o["mult"], db.techs["tiro_cometa"]["mult"] * 1.1) and m.title(o).ends_with(" V3"), "grado 3 in partita")
+	m.pay(leo, o)
+	m.pay(leo, m.opt(leo, "shot"))
+	check(leo.used == {"tiro_cometa": 1}, "usi contati")
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	for x: Array in [[5, 1], [14, 2], [30, 3]]:
+		check(setup.enemy("falco", x[0])["players"][9]["grade"] == x[1], "avversari al livello %d" % x[0])
+	return true
+
+
+## Intesa: gelati, cuori, statistiche e costo delle tecniche combinate.
+func t_hearts() -> bool:
+	for id: String in db.bonds:
+		check(id == "tutti" or db.people.has(id) and db.people[id]["team"] == "cometa", "gelato con " + id)
+		for sc: Array in db.bonds[id]:
+			check_lines(sc)
+	game.new_game()
+	game.coins = 1000
+	check(game.invite_problem("nico") != "", "prima di vincere niente gelato")
+	game.wins = 1
+	check(game.can_invite() and game.invite_problem("nico") == "", "dopo una vittoria si'")
+	var first: Array = game.invite("nico")
+	game.fx_apply(first.filter(func(l: String) -> bool: return l.begins_with("!")))
+	check(game.hearts("nico") == 1 and game.coins == 940 and not game.can_invite(), "un cuore, un gelato per vittoria")
+	for i in 6:
+		game.wins += 1
+		var sc: Array = game.invite("nico")
+		check(sc != first and sc.size() >= 2, "scena diversa")
+		game.fx_apply(["!bond:nico:1"])
+	check(game.hearts("nico") == game.MAX_HEARTS, "cinque cuori al massimo")
+	game.wins += 1
+	check(game.invite_problem("nico") != "" and game.invite_problem("mira") == "", "chi ha tutti i cuori non serve invitarlo")
+	game.learn("cometa_gemella")
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	m.by_id(0, "nico").pos = leo.pos
+	check(m.opt(leo, "shot", "cometa_gemella")["cost"] == roundi(db.techs["cometa_gemella"]["cost"] * 0.7), "combinata meno cara")
+	check(m.by_id(0, "nico").st["gri"] > game.stats("nico")["gri"], "statistiche migliori")
+	return true
+
+
 func t_sim() -> bool:
 	var rng := RandomNumberGenerator.new()
 	for i in 10:
@@ -726,8 +786,12 @@ func t_layout() -> bool:
 	game.chapter = 3
 	game.stage = "match"
 	game.sessions = 2
+	for t: String in db.techs:                       # tutte le tecniche, al grado che occupa piu' spazio
+		if db.techs[t]["who"].has("leo"):
+			game.learn(t)
+			game.roster["leo"]["uses"][t] = 9
 	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360), Vector2i(640, 480)]:
-		for n in ["title", "hub", "squad", "training", "shop", "map", "cup", "cup_board", "cup_offer"]:
+		for n in ["title", "hub", "squad", "training", "shop", "map", "cup", "cup_board", "cup_offer", "invite"]:
 			game.cup = {} if n in ["cup", "hub"] else {"star": 2, "round": 1, "teams": ["volpi", "molo", "tigri"], "perks": ["oro"], "offer": ["fuoco", "capitano", "panini"] if n == "cup_offer" else []}
 			var vp := SubViewport.new()
 			vp.size = sz
@@ -750,6 +814,9 @@ func t_layout() -> bool:
 					in_scroll = in_scroll or q is ScrollContainer
 				if b.is_visible_in_tree() and not in_scroll and not Rect2(Vector2(-1, -1), Vector2(sz) + Vector2(2, 2)).encloses(b.get_global_rect()):
 					check(false, "%s fuori schermo a %s: %s %s" % [n, sz, b.get("text"), b.get_global_rect()])
+			if n == "squad":
+				var d: Control = s.find_child("Detail", true, false)
+				check(d.get_global_rect().end.x <= sz.x, "scheda del giocatore fuori schermo a %s: %s" % [sz, d.get_global_rect()])
 			ok += 1
 			vp.free()
 	return true
@@ -972,7 +1039,7 @@ func t_reach() -> bool:
 func t_quests() -> bool:
 	var last: int = db.chapters.size()
 	for q: Dictionary in db.world["quests"]:
-		if q["done"].begins_with("rec_"):       # si fa vincendo amichevoli
+		if q["done"].begins_with("rec_") or q["done"] == "sogno":       # si fanno vincendo una partita
 			continue
 		var offers := 0
 		for c in last + 1:
@@ -1150,6 +1217,44 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+## La partita sognata: si apre dopo il mondiale, il premio arriva una volta sola.
+func t_dream() -> bool:
+	var beds := func() -> Array:
+		return db.world["things"].filter(func(o: Dictionary) -> bool: return o["area"] == "casa" and o["x"] == 392 and game.cond(o.get("if", ""))).map(func(o: Dictionary) -> String: return o["label"])
+	game.new_game()
+	game.chapter = db.chapters.size() - 1
+	check(beds.call() == ["GUARDA"], "prima del finale il letto si guarda soltanto")
+	game.chapter = db.chapters.size()
+	check(beds.call() == ["DORMI"], "dopo il finale si dorme")
+	check(not db.dream["team"] in load("res://scripts/cup.gd").pool(), "la squadra segreta non sta nella Coppa")
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await secs_(0.8)
+	for run: Array in [[0, 1, "lose"], [2, 0, "win"], [1, 0, "rewin"]]:
+		main.play_dream()
+		await secs_(0.8)
+		var v: Control = main._screen
+		check(v.sim.names[1] == "LA FOTO" and v.sim.knockout, "si gioca contro la foto")
+		var before: int = game.coins
+		v.sim.score = [run[0], run[1]]
+		v.finished.emit(v.sim)
+		await secs_(0.8)
+		var r: Control = main._screen
+		check(r.get_script() == load("res://scripts/result_screen.gd"), "risultato " + run[2])
+		check(game.coins - before - r._coins == (1000 if run[2] == "win" else 0), "premio " + run[2])
+		check(game.flags.has("sogno") == (run[2] != "lose") and ("prima_cometa" in game.roster["leo"]["techs"]) == (run[2] != "lose"), "tecnica " + run[2])
+		r.done.emit()
+		await secs_(0.8)
+		check(main._screen.get_script() == load("res://scripts/story_screen.gd"), "scena " + run[2])
+	main.queue_free()
+	await process_frame
+	return true
+
+
+func secs_(t: float) -> void:
+	await create_timer(t).timeout
+
+
 func t_national() -> bool:
 	var setup: GDScript = load("res://scripts/match_setup.gd")
 	game.new_game()

@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,27 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_dream(m: Control) -> void:
+	game.new_game()
+	game.flags["sa_camminare"] = 1
+	game.chapter = db.chapters.size()
+	for id: String in game.roster:
+		game.roster[id]["lv"] = 38
+	await go(m, cls("map_screen").new())
+	m._screen.load_area("casa", Vector2(380, 230), "up")
+	await secs(0.8)
+	await snap("sogno_letto")
+	for l: String in ["old10|happy|Oh, finalmente! Siamo in undici da un'ora e ci mancavano gli avversari.", "old8|determined|E io sono Ada. Se dici che le ragazze stanno a guardare, ti faccio un tunnel.", "old1|normal|Era dentro. Si vedeva benissimo."]:
+		var s: Control = cls("story_screen").new()
+		s.setup(["@bg:stadium_night", l])
+		await go(m, s)
+		await secs(1.6)
+		await snap("sogno_" + l.get_slice("|", 0))
+	m.play_dream()
+	await secs(2.5)
+	await snap("sogno_partita")
+
+
 func s_national(m: Control) -> void:
 	game.new_game()
 	game.flags["riccardo"] = 1
@@ -691,3 +712,41 @@ func s_storydrill(m: Control) -> void:
 		s.stage.game.start()
 		await secs(x[2])
 		await snap("sd_%d" % x[0])
+
+
+func s_grades(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	for id: String in game.roster:
+		game.roster[id]["uses"] = {"tiro_cometa": 12, "scatto_cometa": 5, "supernova": 30}
+	var x := await scene(m, "tigri")
+	x[1]._begin_duel(x[1].by_id(0, "leo"), x[1].by_id(1, "tig2"))
+	x[0]._decide()
+	await secs(0.4)
+	await snap("grade_duello")
+	await go(m, cls("squad_screen").new())
+	await snap("grade_squadra")
+	x[1].by_id(0, "leo").used = {"tiro_cometa": 14}
+	x[1].score = [2, 1]
+	x[1].clock = 90.0
+	var r: Control = cls("result_screen").new()
+	r.setup(x[1], 10, false)
+	await go(m, r)
+	await snap("grade_risultato")
+
+
+func s_hearts(m: Control) -> void:
+	game.new_game()
+	game.wins = 3
+	game.coins = 400
+	for x: Array in [["nico", 3], ["bruno", 5], ["mira", 1]]:
+		game.flags["i_" + x[0]] = x[1]
+	var s := await at(m, 5, 0, "paese", 1060, 420)
+	await snap("cuori_mappa")
+	s._diary()
+	await secs(0.3)
+	await snap("cuori_diario")
+	var q: Control = cls("invite_screen").new()
+	q._sel = "nico"
+	await go(m, q)
+	await snap("cuori_invito")

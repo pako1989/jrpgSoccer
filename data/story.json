@@ -884,7 +884,7 @@
  "tancredi|happy|Io porto i cerotti.",
  "@bg:town_night",
  "nonna|happy|Ventidue panini. Domenica, ventidue panini. Vecchio mio, ci vorrà un tavolo più lungo.",
- "|normal|FINE. Grazie per aver giocato! Il mondo resta aperto: c'è chi vuole ancora la maglia blu, e quattordici squadre che chiedono la rivincita."]}
+ "|normal|FINE. Grazie per aver giocato! Il mondo resta aperto: c'è chi vuole ancora la maglia blu, e quattordici squadre che chiedono la rivincita. E a casa, ai piedi del letto, il pallone del nonno è caldo."]}
 ],
 "joins":{
 "molo":["@bg:school_day","marta|normal|Ehi. Toni dice che da voi si litiga, si ride e si mangia benissimo.","toni|happy|In quest'ordine.","marta|happy|Allora ho portato la borsa. E tre chili di acciughe.","|normal|Marta Onda entra nella nazionale!"],
@@ -892,4 +892,59 @@
 "lago":["@bg:school_day","nevio|normal|Ho parato nella nebbia per tre anni. Vorrei provare con il sole.","dario|shock|Un altro portiere?!","vesper|happy|Mh. Finalmente uno con le mani all'altezza giusta.","|normal|Nevio Brina entra nella nazionale!"],
 "volpi":["@bg:school_day","luca|normal|La punizione è finita.","lino|normal|È finita la punizione.","lara|happy|Il professore li ha interrogati insieme. Hanno risposto in coro. Sbagliato.","|normal|Luca e Lino Volpe entrano nella nazionale!"],
 "falco":["@bg:school_sunset","selene|normal|All'Accademia mi hanno detto che chi viene qui non torna più indietro.","riccardo|happy|È vero.","selene|normal|Bene. Allora non mi serve il biglietto di ritorno.","|normal|Selene Notte entra nella nazionale!"]
-}}
+},
+"dream":{
+ "team":"sogno",
+ "level":38,
+ "coins":1000,
+ "pre":[
+  "@bg:town_night",
+  "@mus:story",
+  "|normal|Il vecchio pallone di cuoio è ai piedi del letto. È caldo. Leo ci appoggia una mano, e si addormenta così.",
+  "@bg:stadium_night",
+  "|normal|Uno stadio vuoto, con i fari accesi per nessuno. Il vento sa di sale. In cielo, ferma, c'è una cometa.",
+  "old10|happy|Oh, finalmente! Siamo in undici da un'ora e ci mancavano gli avversari.",
+  "leo|shock|Quella fascia. Quelle gambe storte. Tu sei...",
+  "old10|normal|Ettore. Lui è Guido, tira forte e parla poco. In porta c'è Aurelio: parla ancora meno.",
+  "old1|normal|Ciao.",
+  "old8|determined|E io sono Ada. Se dici che le ragazze stanno a guardare, ti faccio un tunnel.",
+  "leo|shock|NONNA?!",
+  "old8|shock|Come mi hai chiamata?",
+  {"ask": "old10|happy|Allora, straniero. Giochiamo sul serio o per finta?", "opts": [{"t": "Sul serio. Non ti regalo niente.", "then": ["old10|determined|Bravo. Chi regala un gol se lo riprende con gli interessi."]}, {"t": "Vorrei solo guardarti giocare.", "then": ["old10|happy|Da lì vedi male. Il posto migliore è di fronte a me."]}]},
+  "|normal|Leo si volta. Dietro di lui ci sono tutti i suoi compagni, in pigiama e scarpini. Nessuno sembra stupito."],
+ "again":[
+  "@bg:stadium_night",
+  "|normal|Lo stadio vuoto, i fari accesi, la cometa ferma.",
+  "old10|happy|Sei tornato! Il pallone è lì. Non si è mosso."],
+ "win":[
+  "@bg:stadium_night",
+  "@mus:story",
+  "|normal|Il pallone entra in porta piano, come se tornasse a casa. Aurelio lo raccoglie e lo guarda.",
+  "old1|normal|Era dentro. Si vedeva benissimo.",
+  "old9|happy|Ettore, questo tira come te. Ma gli riesce.",
+  "old10|happy|Guarda bene, straniero. Te lo faccio vedere una volta sola. Il pallone si colpisce sotto, un attimo prima che tocchi terra.",
+  "leo|normal|Lo so. Me l'hai insegnato tu.",
+  "old10|normal|Allora ti insegno il resto. Prima di tirare si guarda chi hai accanto. La cometa è quello. Il tiro viene dopo.",
+  "!learn:prima_cometa",
+  "|normal|Leo ha imparato La Prima Cometa!",
+  "leo|sad|Nonno... rimani ancora un po'?",
+  "old10|happy|Io? Io sono sempre dentro quel pallone. Adesso svegliati, che si raffredda il latte.",
+  "@bg:town_day",
+  "nonna|happy|Buongiorno! Hai riso tutta la notte. Che cosa sognavi?",
+  "leo|happy|Una ragazza con la treccia. Mi ha fatto tre tunnel.",
+  "nonna|shock|...Quattro.",
+  "|normal|Nonna Ada torna ai fornelli canticchiando. Ha del fango sulle pantofole.",
+  "|normal|Nello scarpino sinistro di Leo ci sono mille monete, e un filo d'erba."],
+ "lose":[
+  "@bg:stadium_night",
+  "old10|happy|Bella partita! Hai perso, ma con stile. Come me.",
+  "old8|happy|Domani notte, stessa ora?",
+  "@bg:town_day",
+  "|normal|Leo si sveglia. Il pallone di cuoio è ancora caldo."],
+ "rewin":[
+  "@bg:stadium_night",
+  "old10|happy|Un'altra! Dai, la notte è lunga.",
+  "old9|normal|L'hai detto anche cinquant'anni fa.",
+  "@bg:town_day",
+  "|normal|Leo si sveglia con l'erba tra i capelli."]}
+}

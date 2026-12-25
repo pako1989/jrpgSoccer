@@ -1,0 +1,89 @@
+{
+"_comment": "Gelati con i compagni: due scene a testa, poi una di quelle di 'tutti'. Ogni invito vale un cuore di intesa.",
+"tutti": [
+ ["|normal|Mangiate il gelato guardando le barche. Nessuno dice niente, e va benissimo così."],
+ ["|normal|Oreste vi fa assaggiare un gusto nuovo. Fate la stessa faccia, nello stesso momento."],
+ ["|normal|Parlate della prossima partita per un minuto e di tutto il resto per un'ora."],
+ ["|normal|Una bambina vi chiede se siete davvero quelli delle Comete. Rispondete insieme: «Sì!»"]
+],
+"nico": [
+ ["nico|happy|Offri tu? Allora tre palline. No, quattro. La quarta è per l'amicizia.","leo|happy|E la quinta?","nico|happy|La quinta è perché ho fame."],
+ ["nico|normal|Prima che arrivassi tu segnavo un gol a stagione. Uno. Lo festeggiavo a rate.","leo|happy|Adesso ne segni uno a partita.","nico|happy|Sì. E mi manca un po' la festa a rate."]
+],
+"mira": [
+ ["mira|normal|La gente crede che io sappia dove andrà l'avversario. In realtà guardo le sue scarpe.","leo|shock|Tutto qui?","mira|happy|Tutto qui. Non dirlo a Elia, ha scritto una teoria."],
+ ["mira|happy|Da piccola ballavo. Poi un pallone è entrato nella sala prove.","leo|normal|E tu?","mira|happy|L'ho restituito. In rovesciata."]
+],
+"bruno": [
+ ["bruno|normal|Limone.","leo|normal|Solo limone?","bruno|happy|È un gusto serio."],
+ ["bruno|normal|Quando ero piccolo avevo paura del buio. Mi mettevo davanti alla porta, così il buio non entrava.","leo|sad|E funzionava?","bruno|happy|Non è mai passato niente."]
+],
+"gemma": [
+ ["gemma|normal|Un passaggio è una frase. Se l'altro non capisce, la colpa è di chi parla.","leo|happy|E Omar?","gemma|happy|Con Omar parlo a voce molto alta."],
+ ["gemma|happy|Disegno le partite, sai? Ogni passaggio è una linea. La nostra ultima sembra un gomitolo.","leo|normal|È brutta?","gemma|happy|È bellissima. Il gatto di Oreste ci ha dormito sopra."]
+],
+"omar": [
+ ["omar|happy|Pistacchio, lasagna e fragola!","leo|shock|La lasagna non è un gusto!","omar|determined|Non ANCORA."],
+ ["omar|normal|Mia mamma dice che corro tanto perché ho il cuore grande. Il dottore dice che ho il cuore normale.","leo|happy|Ha ragione tua mamma.","omar|happy|Lo dico anch'io. Al dottore ho portato un panino."]
+],
+"tino": [
+ ["|normal|Tino finisce il gelato prima che tu abbia pagato.","tino|happy|Buono! Credo! Andiamo?"],
+ ["tino|normal|Sai quando mi fermo? Quando dormo. E a volte nemmeno.","leo|normal|Non ti stanchi mai?","tino|happy|Sì. Ma se corro con qualcuno me ne dimentico."]
+],
+"elia": [
+ ["elia|normal|Il cono è il settantuno per cento più efficiente della coppetta: il contenitore si mangia.","leo|happy|E il ventinove che manca?","elia|sad|Cola."],
+ ["elia|normal|Ho un quaderno con tutte le partite. Alla prima vittoria ho scritto un numero solo: uno.","leo|normal|Nient'altro?","elia|happy|Un disegnino. Un sole. Non era scientifico."]
+],
+"sandro": [
+ ["|normal|Sandro pulisce il tavolino. Poi quello accanto. Poi quello degli altri clienti.","sandro|happy|Adesso il gelato è più buono."],
+ ["sandro|normal|I pali li lucido perché una volta il pallone ha preso il palo ed è uscito. Ho pensato: ci ha voluto bene.","leo|happy|E allora tu ne vuoi a lui.","sandro|happy|È il minimo."]
+],
+"pietro": [
+ ["pietro|happy|Da qui si vede tutto il paese. Cioè, io lo vedo. Tu vedi il distributore dei tovaglioli.","leo|happy|Molto spiritoso."],
+ ["pietro|normal|A dodici anni ero il più basso della classe. Saltavo per vedere la lavagna.","leo|shock|Tu?!","pietro|happy|Poi sono cresciuto. Ma non ho smesso di saltare."]
+],
+"dario": [
+ ["dario|sad|E se il gelato mi cade?","leo|happy|Sei un portiere!","dario|shock|...Non ci avevo mai pensato in questo modo."],
+ ["dario|normal|Prima di ogni partita ho paura. Poi vedo le vostre schiene, tutte in fila davanti a me.","leo|normal|E ti passa?","dario|happy|No. Ma diventa una paura in compagnia."]
+],
+"sveva": [
+ ["sveva|determined|Io e Dario non siamo rivali. Lui para meglio, io grido meglio.","leo|happy|Insieme siete completi.","sveva|happy|Insieme siamo rumorosissimi."],
+ ["sveva|normal|I guanti erano di mia sorella. Lei ha smesso, io no.","leo|normal|Le manca?","sveva|happy|Viene a tutte le partite. Dice che controlla i guanti."]
+],
+"febo": [
+ ["febo|normal|Leo, posso entrare?","leo|shock|Dove? Siamo in gelateria.","febo|happy|Abitudine, scusa."],
+ ["febo|determined|So che gioco poco. Però quando entro la gente si alza in piedi!","leo|happy|Per te?","febo|happy|Per andare a casa, di solito. Ma io saluto lo stesso."]
+],
+"ivo": [
+ ["|normal|Ivo indica il mare. Dopo dieci secondi, nel punto preciso, salta un pesce.","leo|shock|Come fai?!","ivo|normal|Guardo."],
+ ["ivo|normal|In panchina ho contato le volte che ti volti a cercare i compagni.","leo|normal|Quante?","ivo|happy|Alla prima partita quattro. All'ultima ho perso il conto."]
+],
+"delia": [
+ ["delia|normal|Bevi anche un po' d'acqua, insieme al gelato.","leo|happy|Sì, mamma.","delia|happy|Ecco. E mettiti la giacca, che tira vento."],
+ ["delia|normal|Studio la sera, quando i miei fratelli dormono. Sono cinque. Il campo è il posto più silenzioso che conosco.","leo|shock|Il campo? Con Omar?","delia|happy|Pensa com'è casa mia."]
+],
+"riccardo": [
+ ["riccardo|normal|Da bambini dividevamo il ghiacciolo a metà. Tu prendevi sempre la parte più grande.","leo|happy|Te ne sei accorto?","riccardo|happy|Te la davo io, scemo."],
+ ["riccardo|normal|All'Accademia nessuno mi chiedeva come stavo. Mi chiedevano quanto facevo sui cento metri.","leo|normal|Come stai?","|normal|Riccardo guarda il gelato a lungo.","riccardo|happy|Undici e due."]
+],
+"toni": [
+ ["toni|happy|Gelato al pesce? No. Ma ci ho pensato, eh. Seriamente. Due inverni.","leo|shock|Due?!"],
+ ["toni|normal|Mio padre dice che il mare non si batte. Si impara quando partire.","leo|normal|Vale anche per il tiro.","toni|happy|Vale per tutto. Tranne che per Zanna, lui parte sempre."]
+],
+"tancredi": [
+ ["tancredi|normal|Non mangio dolci.","|normal|Dopo cinque minuti Tancredi ha finito il suo e guarda il tuo.","tancredi|normal|Lo finisci, quello?"],
+ ["tancredi|normal|A Ferroalto si suda e si tace. Qui parlate tutti, sempre.","leo|happy|Ti dà fastidio?","tancredi|happy|Un po' meno di ieri."]
+],
+"edda": [
+ ["edda|happy|Questo posto ha un gusto che si chiama Ghiaccio.","leo|normal|È solo ghiaccio.","edda|happy|Lo so. È perfetto."],
+ ["edda|normal|Il lago d'inverno canta. Il ghiaccio si muove e fa un suono, come una balena.","leo|shock|Davvero?","edda|happy|Ti porto a sentirlo. Vestiti molto."]
+],
+"lara": [
+ ["|normal|Il tuo cucchiaino è sparito. Lo ritrovi nella tasca di Oreste, che non sa spiegarsi come.","lara|happy|Magia, stellina."],
+ ["lara|normal|Faccio scherzi perché quando la gente ride non ti guarda troppo da vicino.","leo|normal|Io ti sto guardando.","lara|happy|...E infatti ti ho legato le scarpe."]
+],
+"saverio": [
+ ["saverio|normal|Sono le quattro e zero sette. La merenda è alle quattro.","leo|sad|Siamo in ritardo?","saverio|normal|Di sette minuti. È quasi emozionante."],
+ ["saverio|normal|Ho provato a svegliarmi senza sveglia.","leo|normal|E?","saverio|happy|Alle sei e trenta. Identico. Però ero contento."]
+]
+}

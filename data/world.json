@@ -318,6 +318,8 @@
    {"if":"","lines":["alb9|happy|La sala da tè non esiste. Così ho chiesto al bar se potevo aprirne una io. Ora lavoro lì."]}]}
 ],
 "things": [
+ {"area":"paese","x":1070,"y":392,"label":"GELATO","if":"ch>=1","open":"invite"},
+ {"area":"isola","x":830,"y":656,"label":"GELATO","if":"viaggio","open":"invite"},
  {"area":"paese","x":920,"y":620,"label":"PRENDI","img":"cartello","if":"tar1&!tar2","lines":["|normal|Davanti alla vetrina di un negozio c'è un cartello: «Infermeria». Due signore aspettano sedute da mezz'ora.","leo|shock|È della scuola! Signore, il dottore non c'è!","|normal|Hai ritrovato la targa dell'infermeria.","!flag:tar2"]},
  {"area":"porto","x":330,"y":560,"label":"PRENDI","img":"cartello","if":"tar1&!tar3","lines":["|normal|Tra le reti è piantato un cartello: «Biblioteca. Silenzio». I gabbiani, in effetti, tacciono.","leo|normal|Mi dispiace. Vi tocca ricominciare.","|normal|Hai ritrovato la targa della biblioteca. I gabbiani ricominciano.","!flag:tar3"]},
  {"area":"scuola","x":960,"y":620,"label":"PRENDI","img":"cartello","if":"tar1&!tar4","lines":["|normal|In mezzo al prato, davanti a un buco di talpa: «Presidenza. Bussare».","leo|happy|Permesso?","|normal|Hai ritrovato la targa della presidenza. Sotto è rimasto un pelo arancione. Di volpe.","!flag:tar4"]},
@@ -341,7 +343,8 @@
  {"area":"casa","x":240,"y":120,"label":"GUARDA","if":"foto&!fot2","lines":["|normal|È la stessa foto del guardiano, ma qui il terzo ragazzo è stato tagliato via.","leo|sad|Nonno... chi volevi dimenticare?"]},
  {"area":"casa","x":240,"y":120,"label":"ATTACCA","if":"fot2&!fot3","lines":["|normal|Appoggi la striscia al bordo tagliato. Uno. Due. Tre. Al ventinove ti prude il naso.","leo|determined|...Trenta!","|normal|Due ragazzi abbracciati e, dietro, il terzo: guanti da portiere, sguardo da un'altra parte. Però sorride.","!flag:fot3"]},
  {"area":"casa","x":240,"y":120,"label":"GUARDA","if":"fot3","lines":["|normal|Tre ragazzi, una sola estate. La linea della colla si vede appena.","leo|happy|Adesso ci siete tutti."]},
- {"area":"casa","x":392,"y":190,"label":"GUARDA","lines":["|normal|Il letto con la coperta del pallone. Nonna Ada l'ha conservata per cinque anni."]},
+ {"area":"casa","x":392,"y":190,"label":"DORMI","if":"fine2","open":"dream"},
+ {"area":"casa","x":392,"y":190,"label":"GUARDA","if":"!fine2","lines":["|normal|Il letto con la coperta del pallone. Nonna Ada l'ha conservata per cinque anni."]},
  {"area":"isola","x":650,"y":300,"label":"GUARDA","if":"ch<9|fine","lines":["|normal|Da qui si sente già il pubblico, anche quando non c'è nessuno."]},
  {"area":"porto","x":1150,"y":150,"label":"PRENDI","img":"gatto","if":"gatto1&!gatto2","lines":["|normal|Un gatto arancione ti guarda dall'alto in basso, anche se è più in basso.","leo|happy|Rigore! Andiamo, Oreste ti aspetta.","|normal|Rigore ti si arrampica sulla spalla. Pesa quanto un pallone medico.","!flag:gatto2"]}
 ],
@@ -355,6 +358,7 @@
  {"name":"Le targhe del preside","if":"tar1","done":"tar_ok","text":"Ritrovale in paese, al porto e a scuola, poi torna dal preside"},
  {"name":"La lettera di Tancredi","if":"let1","done":"let_ok","text":"Dalla a Marea al porto. Per il francobollo chiedi a Zoe, poi torna da Tancredi"},
  {"name":"Una bella pietra","if":"pie1","done":"pie_ok","text":"Sceglila sulla spiaggia del porto, mostrala a Bruno e portala a Saverio"},
- {"name":"La foto intera","if":"fot1","done":"fot_ok","text":"Fai sistemare il pezzo da Ines, rimettilo a casa, parlane con la nonna e poi con Vesper"}
+ {"name":"La foto intera","if":"fot1","done":"fot_ok","text":"Fai sistemare il pezzo da Ines, rimettilo a casa, parlane con la nonna e poi con Vesper"},
+ {"name":"Il pallone caldo","if":"fine2","done":"sogno","text":"Il pallone del nonno scotta. Vai a casa e dormi: qualcuno ti aspetta"}
 ]
 }

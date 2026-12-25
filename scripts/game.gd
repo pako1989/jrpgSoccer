@@ -2,6 +2,9 @@ extends Node
 ## Stato della partita salvata: capitolo, livelli, tecniche, modulo, opzioni.
 
 const VERSION := 1
+const MASTERY: Array[int] = [8, 24]      # usi per portare una tecnica al grado 2 e al grado 3
+const MAX_HEARTS := 5
+const INVITE := 60            # quanto costa offrire il gelato
 const NATIONAL := 10         # da questo capitolo si gioca con la nazionale
 var save_path := "user://save.json"
 
@@ -66,7 +69,7 @@ func new_game() -> void:
 
 
 func _fresh(id: String, lv: int) -> Dictionary:
-	return {"lv": lv, "xp": 0, "bonus": {}, "techs": DB.techs_at(id, lv)}
+	return {"lv": lv, "xp": 0, "bonus": {}, "techs": DB.techs_at(id, lv), "uses": {}}
 
 
 ## Le riserve entrano in squadra al capitolo "join", con un livello vicino a quello dei titolari.
@@ -196,6 +199,55 @@ func learn(t: String) -> bool:
 	return false
 
 
+## Cuori di intesa con un compagno (0-5): arrivano dalla storia e dai gelati.
+func hearts(id: String) -> int:
+	return clampi(num("i_" + id), 0, MAX_HEARTS)
+
+
+## Un invito dopo ogni vittoria.
+func can_invite() -> bool:
+	return wins > num("inviti") and coins >= INVITE
+
+
+## Perche' non si puo' invitare adesso ("" = si puo').
+func invite_problem(id: String) -> String:
+	if wins <= num("inviti"):
+		return "Il prossimo gelato dopo la prossima vittoria."
+	if coins < INVITE:
+		return "Non hai abbastanza monete."
+	if id != "" and hearts(id) >= MAX_HEARTS:
+		return "Più amici di così non si può!"
+	return ""
+
+
+## Paga e restituisce la scena; il cuore arriva quando la scena finisce.
+func invite(id: String) -> Array:
+	coins -= INVITE
+	flags["inviti"] = wins
+	var n := num("gelati_" + id)
+	flags["gelati_" + id] = n + 1
+	var own: Array = DB.bonds.get(id, [])
+	var all: Array = DB.bonds["tutti"]
+	return (own[n] if n < own.size() else all[(n + id.length()) % all.size()]) + ["!bond:%s:1" % id]
+
+
+## Grado di una tecnica (1-3): cresce a forza di usarla in partita.
+func grade(id: String, t: String) -> int:
+	var n := int(roster[id]["uses"].get(t, 0))
+	return 1 + int(n >= MASTERY[0]) + int(n >= MASTERY[1])
+
+
+## Segna gli usi di una partita; restituisce le tecniche salite di grado.
+func practise(id: String, used: Dictionary) -> Array:
+	var up: Array = []
+	for t: String in used:
+		var before := grade(id, t)
+		roster[id]["uses"][t] = int(roster[id]["uses"].get(t, 0)) + int(used[t])
+		if grade(id, t) > before:
+			up.append(t)
+	return up
+
+
 ## Aggiunge esperienza; restituisce {levels, techs} guadagnati.
 func add_xp(id: String, amount: int) -> Dictionary:
 	var r: Dictionary = roster[id]
@@ -263,6 +315,9 @@ func from_dict(d: Dictionary) -> bool:
 			roster[id]["xp"] = int(r.get("xp", 0))
 			for k: String in r.get("bonus", {}):
 				roster[id]["bonus"][k] = int(r["bonus"][k])
+			for t: String in r.get("uses", {}):
+				if DB.techs.has(t):
+					roster[id]["uses"][t] = int(r["uses"][t])
 			for t: String in r.get("techs", []):
 				if DB.techs.has(t) and not t in roster[id]["techs"]:
 					roster[id]["techs"].append(t)

@@ -31,6 +31,7 @@ const THROW := 330.0          # quanto lontano arriva una rimessa con le mani
 const MIN_TEAM := 9           # sotto questo numero l'arbitro perdona: niente partite senza squadra
 const SURGE := 14.0           # secondi di corsa che dura uno slancio
 const FLOW := {"duel": 13.0, "tech": 6.0, "save": 20.0, "block": 12.0, "goal": 8.0, "hurt": 30.0}      # quanto riempie la barra
+const GRADE := 0.05           # quanto rende in piu' una tecnica per ogni grado
 const DUO_COST := 16.0        # grinta che ci mette il compagno
 
 enum Phase { RUN, FLIGHT, DECIDE, DONE }
@@ -54,6 +55,10 @@ class Player:
 	var gp_max := 100.0
 	var st: Dictionary = {}
 	var techs: Array = []
+	var hearts := 0          # intesa con Leo
+	var grades := {}          # grado delle tecniche, 1-3
+	var grade := 1            # grado di quelle non elencate
+	var used := {}            # quante volte ha usato ogni tecnica
 	var goals := 0
 	var duels := 0
 	var saves := 0
@@ -140,6 +145,9 @@ func _make(t: int, src: Dictionary) -> Player:
 	p.role = DB.people[p.id]["role"]
 	p.st = src["stats"]
 	p.techs = src["techs"]
+	p.hearts = src.get("hearts", 0)
+	p.grades = src.get("grades", {})
+	p.grade = src.get("grade", 1)
 	p.gp_max = p.st["gri"]
 	p.gp = p.gp_max
 	p.tire = 115.0 / DB.people[p.id]["s"][8]
@@ -476,11 +484,17 @@ func _ask(side: int, kind: String, actor: Player, foe: Player, options: Array, h
 	decision = {"side": side, "kind": kind, "actor": actor, "foe": foe, "options": options, "hint": hint}
 
 
+## Nome da mostrare, con il grado della tecnica.
+static func title(o: Dictionary) -> String:
+	return o["label"] + (" V%d" % o["grade"] if o.get("grade", 1) > 1 else "")
+
+
 func opt(p: Player, type: String, tech := "") -> Dictionary:
 	if tech == "":
 		return {"type": type, "tech": "", "label": BASE_LABEL.get(type, type), "cost": BASE_COST.get(type, 0), "mult": 1.0, "enabled": true}
 	var t: Dictionary = DB.techs[tech]
-	var o := {"type": type, "tech": tech, "label": t["name"], "cost": int(t["cost"]), "mult": float(t["mult"])}
+	var o := {"type": type, "tech": tech, "label": t["name"], "cost": int(t["cost"]), "mult": float(t["mult"]), "grade": int(p.grades.get(tech, p.grade))}
+	o["mult"] *= 1.0 + GRADE * (o["grade"] - 1)
 	if surge[p.team] > 0.0:
 		o["cost"] = ceili(o["cost"] / 2.0)
 	o["enabled"] = p.gp >= o["cost"]
@@ -488,6 +502,8 @@ func opt(p: Player, type: String, tech := "") -> Dictionary:
 		var mate := by_id(p.team, t["duo"])
 		o["mate"] = mate
 		if mate:
+			o["cost"] = roundi(o["cost"] * (1.0 - 0.06 * maxi(p.hearts, mate.hearts)))
+			o["enabled"] = p.gp >= o["cost"]
 			o["note"] = duo_problem(p, mate)
 			o["enabled"] = o["enabled"] and o["note"] == ""
 			if o["note"] == "":
@@ -584,6 +600,8 @@ func _keeper_ball() -> void:
 func pay(p: Player, o: Dictionary) -> float:
 	var c: float = o["cost"]
 	var tired := p.gp < c
+	if o["tech"] != "":
+		p.used[o["tech"]] = int(p.used.get(o["tech"], 0)) + 1
 	p.gp = maxf(0.0, p.gp - c)
 	var mate: Player = o.get("mate")
 	if mate:

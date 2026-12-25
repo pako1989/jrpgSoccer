@@ -11,7 +11,8 @@ const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7,
 	["volpi", 9, 10, ["tiro_cometa", "cometa_gemella"]], ["falco", 12, 13, ["tiro_cometa", "cometa_gemella", "supernova"]],
 	["tori", 16, 16, ALL], ["lupi", 19, 19, ALL], ["draghi", 21, 22, ALL], ["giaguari", 24, 25, ALL], ["eclissi", 25, 27, ALL + ["cometa_due_mari"]],
 	["eclissi", 28, 29, NAZ], ["corallo", 30, 31, NAZ], ["kamari", 32, 33, NAZ + ["zanna_mare"]],
-	["albione", 34, 35, NAZ + ["zanna_mare", "volpe_ghiaccio"]], ["auravia", 36, 37, NAZ + ["zanna_mare", "volpe_ghiaccio", "muro_due_mari"]]]
+	["albione", 34, 35, NAZ + ["zanna_mare", "volpe_ghiaccio"]], ["auravia", 36, 37, NAZ + ["zanna_mare", "volpe_ghiaccio", "muro_due_mari"]],
+	["sogno", 38, 39, NAZ + ["zanna_mare", "volpe_ghiaccio", "muro_due_mari"]]]
 var luck := RandomNumberGenerator.new()
 var gear := false             # con "negozio" spende le monete delle vittorie precedenti
 var tactic := "equilibrio"    # con "tattica=nome"
@@ -56,6 +57,8 @@ func _initialize() -> void:
 		for id: String in game.roster:
 			game.roster[id]["lv"] = row[2]
 			game.roster[id]["techs"] = db.techs_at(id, row[2])
+			for t: String in db.techs:      # usi credibili a quel punto della storia
+				game.roster[id]["uses"][t] = r * 3
 		for t: String in row[3]:
 			game.learn(t)
 		if gear:

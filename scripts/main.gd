@@ -125,6 +125,59 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 	show_screen(v)
 
 
+## Una scena breve che poi torna da dove si era.
+func scene(lines: Array, place: String) -> void:
+	var s := StoryScreen.new()
+	s.setup(["@bg:" + place] + lines)
+	s.done.connect(hub)
+	show_screen(s)
+
+
+## La partita sognata contro la squadra del nonno, dopo il finale. Si puo' rifare ogni notte.
+func dream() -> void:
+	var s := StoryScreen.new()
+	s.setup(DB.dream["again" if Game.flags.has("sogno_visto") else "pre"])
+	s.done.connect(func() -> void:
+		Game.flags["sogno_visto"] = 1
+		play_dream())
+	show_screen(s)
+
+
+func play_dream() -> void:
+	var team: String = DB.dream["team"]
+	var level := maxi(int(DB.dream["level"]), int(Game.avg_level()))
+	var v := MatchView.new()
+	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level), {"knockout": true, "night": true, "scout": team, "goals": MatchGoals.pick(team, true)})
+	v.finished.connect(func(sim: MatchSim) -> void:
+		if sim == null:
+			hub()
+			return
+		var won := sim.winner() == 0
+		var r := ResultScreen.new()
+		r.setup(sim, level, true, v.goals)
+		Game.sessions += 1
+		var end := "lose"
+		if won:
+			Game.wins += 1
+			end = "rewin"
+			if not Game.flags.has("sogno"):
+				end = "win"
+				Game.flags["sogno"] = 1
+				Game.coins += int(DB.dream["coins"])
+				Game.learn("prima_cometa")       # subito: chi chiude il gioco durante la scena non la perde
+		else:
+			Game.losses += 1
+		Game.save_game()
+		r.done.connect(func() -> void:
+			var s := StoryScreen.new()
+			s.setup(DB.dream[end])
+			s.done.connect(hub)
+			show_screen(s))
+		show_screen(r))
+	Snd.music("boss")
+	show_screen(v)
+
+
 ## Coppa della Cometa: il tabellone e la partita del turno.
 func cup() -> void:
 	Game.save_game()

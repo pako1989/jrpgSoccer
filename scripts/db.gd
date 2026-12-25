@@ -22,11 +22,13 @@ const FORMATIONS := {
 var teams: Dictionary = {}
 var techs: Dictionary = {}
 var chapters: Array = []
+var bonds: Dictionary = {}    # gelati con i compagni, vedi data/bonds.json
 var tactics: Dictionary = {}  # tattiche da scegliere, vedi data/tactics.json
 var styles: Dictionary = {}   # come giocano le squadre avversarie
 var items: Dictionary = {}    # negozio di Gino
 var people: Dictionary = {}
 var joins: Dictionary = {}    # scena di chi entra in nazionale dopo una rivincita vinta
+var dream: Dictionary = {}    # la partita segreta, dopo il finale
 var map: Dictionary = {}      # geometria delle zone
 var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
 var _tex: Dictionary = {}
@@ -46,9 +48,12 @@ func _init() -> void:
 	styles.erase("_comment")
 	tactics = _json("res://data/tactics.json")
 	tactics.erase("_comment")
+	bonds = _json("res://data/bonds.json")
+	bonds.erase("_comment")
 	var story := _json("res://data/story.json")
 	chapters = story["chapters"]
 	joins = story["joins"]
+	dream = story["dream"]
 	map = _json("res://data/map.json")
 	world = _json("res://data/world.json")
 	action_order = _json("res://data/action_atlas.json")["order"]

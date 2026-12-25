@@ -15,6 +15,10 @@ const DIFF := [
 ]
 
 
+## Livello da cui gli avversari usano tecniche di grado 2 e 3.
+const FOE_GRADE := [14, 26]
+
+
 static func difficulty() -> Dictionary:
 	return DIFF[clampi(int(Game.options["difficulty"]), 0, 2)]
 
@@ -29,7 +33,7 @@ static func enemy(team: String, level: int, boost := 1.0) -> Dictionary:
 		for s: String in st:
 			if s != "gri":
 				st[s] = maxi(1, roundi(st[s] * k))
-		ps.append({"id": p["id"], "stats": st, "techs": DB.techs_at(p["id"], level)})
+		ps.append({"id": p["id"], "stats": st, "techs": DB.techs_at(p["id"], level), "grade": 1 + int(level >= FOE_GRADE[0]) + int(level >= FOE_GRADE[1])})
 	return {"short": t["short"], "formation": t["formation"], "players": ps, "style": style}
 
 
@@ -50,4 +54,14 @@ static func ours(team := "") -> Dictionary:
 
 
 static func _mine(id: String) -> Dictionary:
-	return {"id": id, "stats": Game.stats(id), "techs": Game.roster[id]["techs"].duplicate()}
+	var st := Game.stats(id)
+	for s: String in st:                       # chi e' in sintonia con Leo rende un po' di piu'
+		st[s] = roundi(st[s] * (1.0 + 0.02 * Game.hearts(id)))
+	return {"id": id, "stats": st, "hearts": Game.hearts(id), "techs": Game.roster[id]["techs"].duplicate(), "grades": grades(id)}
+
+
+static func grades(id: String) -> Dictionary:
+	var g := {}
+	for t: String in Game.roster[id]["techs"]:
+		g[t] = Game.grade(id, t)
+	return g

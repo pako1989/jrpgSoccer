@@ -12,10 +12,13 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **COMANDI:** ferma l'azione per passare o tirare.
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
 - **Grinta (G):** serve per le tecniche speciali. Anche i portieri si stancano a forza di parare.
+- **Gradi delle tecniche:** una tecnica usata spesso sale a V2 e poi a V3, e rende di più. Il progresso si vede in Squadra.
+- **Intesa:** dopo ogni vittoria puoi offrire un gelato a un compagno (da Oreste in piazza o al chiosco dell'isola). Ogni cuore migliora le sue statistiche e fa costare meno le tecniche combinate.
 - **Slancio:** la barra sotto il tabellone si riempie con duelli vinti, parate, blocchi e gol (subirne uno la riempie di più). Quando è piena tocca SLANCIO!: per un po' tutta la squadra rende di più e le tecniche costano metà grinta. Vale anche per gli avversari.
 - **Tecniche combinate:** servono due giocatori vicini, e tutti e due spendono grinta.
 - **Nazionale:** dal capitolo 11 i vecchi rivali giocano con te. Altri si uniscono se vinci un'amichevole contro la loro squadra (Menu, Amichevole: i nomi con il +).
 - **Coppa della Cometa:** dal capitolo 6, tre partite a eliminazione con squadre a sorpresa (Menu, Amichevole; oppure davanti alla scuola). Dopo ogni vittoria scegli un aiuto; ogni stella vinta ne apre una più difficile.
+- **Il pallone caldo:** finito il mondiale, a casa di Leo si può dormire. Chi si incontra in sogno è una sorpresa.
 - **Cambi:** correndo ci si stanca e si rende meno. Dal capitolo 2 ci sono quattro riserve e tre cambi a partita (Pausa o intervallo).
 - **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi).
