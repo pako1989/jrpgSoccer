@@ -600,12 +600,19 @@ func s_dash(m: Control) -> void:
 	game.recruit()
 	game.tutorial_done = true
 	game.flags["regola_scatto"] = 1
+	for w: String in db.weather:
+		game.flags["meteo_" + w] = 1
 	game.flags["stile_lupi"] = 1
 	game.flags["regola_scatto"] = 1
 	m.play_match("lupi", 12, true)
-	await secs(5.0)
+	await secs(0.8)
 	var v: Object = m._screen
+	while v._busy:
+		await process_frame
 	v.sim._duel_cd = 9.0
+	v._joy_id = 0
+	v._joy_from = Vector2(110, 250)
+	v._joy = Vector2(1, 0.2)
 	v.sim.start_dash(0)
 	await secs(0.4)
 	await snap("scatto")
