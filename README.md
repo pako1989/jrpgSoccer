@@ -34,6 +34,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Tribune:** i tifosi delle due squadre si agitano con l'azione e saltano ai gol; più l'avversario è forte, più gente c'è (`scripts/stadium.gd`).
 - **Musica e pubblico:** quando l'azione arriva vicino alla porta si aggiunge una seconda traccia e i tifosi alzano la voce (`Snd.heat`, `tools/gen_music.py`).
 - **Sfida del giorno:** ogni giorno un avversario e una di sette regole speciali, con un premio che cresce vincendo di fila (`scripts/daily.gd`).
+- **Battute in campo:** chi segna, chi para e il capitano avversario dicono la loro senza fermare il gioco (`data/banter.json`, `scripts/banter.gd`). Si spengono dalle Opzioni.
 - **Radiocronaca:** una riga sotto il tabellone commenta la partita e avvisa di chi è stanco o senza grinta (`data/radio.json`, `scripts/radio.gd`). Si spegne dalle Opzioni.
 - **Meteo:** pioggia, vento, neve, nebbia e gran caldo cambiano la partita per tutte e due le squadre. Il simbolo accanto alla pausa dice che tempo fa.
 - **Stili avversari:** ogni squadra gioca a modo suo (pressing, contropiede, possesso, fuorigioco...). Falco Nero ed Eclissi imparano le mosse che ripeti.

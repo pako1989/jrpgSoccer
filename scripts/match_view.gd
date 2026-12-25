@@ -38,6 +38,7 @@ var _run: Button             # SCATTO
 var _flowbar: Control
 var _pause: Button
 var _radio: Radio
+var _talk: Banter             # battute in campo
 var _stands: Stadium
 var _colors: Array = []       # maglia e finiture delle due squadre, per i tifosi
 var _crowd := 10.0            # piu' la squadra e' forte, piu' gente c'e'
@@ -195,6 +196,7 @@ func _exit_tree() -> void:
 
 func _intro() -> void:
 	if _again:
+		_talk._queue.clear()
 		await _cut.banner("Si riprende!", "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
 		_cut.end()
 		_busy = false
@@ -254,6 +256,7 @@ func _show_goals() -> void:
 		v.add_child(MatchGoals.row(g, sim))
 	_hud.add_child(pc)
 	_radio.under = pc
+	_talk.under = pc
 	pc.position = Vector2(10 + UI.safe(self).x, 46)
 	var t := pc.create_tween()
 	t.tween_interval(6.0)
@@ -339,6 +342,10 @@ func _build_hud() -> void:
 	_radio = Radio.new(sim)
 	_radio.visible = Game.options["radio"] and not tutorial
 	_hud.add_child(_radio)
+	var foe: Dictionary = DB.teams[DB.people[sim.teams[1][0].id]["team"]]
+	_talk = Banter.new(sim, foe.get("star", foe["players"][9]["id"]))
+	_talk.visible = Game.options["talk"] and not tutorial
+	_hud.add_child(_talk)
 	_joy_node = Control.new()
 	_joy_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_joy_node.draw.connect(_draw_joy)
@@ -356,6 +363,7 @@ func _layout() -> void:
 	_radar.position = Vector2((size.x - 128) / 2, size.y - 84)
 	_name.position = Vector2(10 + sf.x, 4)
 	_gp.position = Vector2(10 + sf.x, 28)
+	_talk.position = Vector2(10 + sf.x, 44)
 	_cmd.position = Vector2(size.x - 130 - sf.y, size.y - 72)
 	_run.position = _cmd.position - Vector2(92, 0)
 	_pause.position = Vector2(size.x - 50 - sf.y, 8)
@@ -587,7 +595,11 @@ func _process(d: float) -> void:
 		if _last_t > 2.0 and sim.events.is_empty():
 			_last_t = 0.0
 			_photo()
-		_radio.play(d)
+		_talk.play(d)
+		if _talk.visible and _talk.modulate.a > 0.0:      # una voce per volta
+			_radio.hush()
+		else:
+			_radio.play(d)
 		_radio.position = Vector2((size.x - _radio.size.x) / 2, _flowbar.position.y + 10)
 		var left := minf(d, 0.1)
 		while left > 0.0 and sim.events.is_empty() and sim.phase != MatchSim.Phase.DECIDE and sim.phase != MatchSim.Phase.DONE:
@@ -671,6 +683,7 @@ func _drain() -> void:
 	while not sim.events.is_empty():
 		var e: Dictionary = sim.events.pop_front()
 		_radio.hear(e)
+		_talk.hear(e)
 		if e["type"] in ["goal", "surge"]:
 			_stands.cheer(e["team"])
 		await _play(e)

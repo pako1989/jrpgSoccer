@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1486,6 +1486,49 @@ func t_dash() -> bool:
 			p.fresh = 0.1
 			check(not m.can_dash(0), "sfinito non scatta")
 	check(far[1] > far[0] * 1.3, "piu' veloce %s" % [far])
+	return true
+
+
+## Battute: ognuno esiste, ogni capitano ha le sue, i fumetti sono piccoli, e nessuno parla da fuori.
+func t_banter() -> bool:
+	var sc: GDScript = load("res://scripts/banter.gd")
+	game.new_game()
+	for who: String in db.banter:
+		check(db.people.has(who), "chi e' %s" % who)
+	for t: String in db.teams:
+		var foe: Dictionary = db.teams[t]
+		if db.styles.has(t) or t == "sogno":
+			var star: String = foe.get("star", foe["players"][9]["id"])
+			for k in ["start", "goal", "hurt", "late"]:
+				check(not sc.lines(star, k).is_empty(), "%s: %s" % [star, k])
+	var sim := new_sim("lupi", 5, [true, false])
+	var holder := Control.new()
+	holder.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(holder)
+	var b: Control = sc.new(sim, "lup4")
+	holder.add_child(b)
+	b.play(0.1)
+	check(b._l.text == db.banter["lup4"]["start"][0] and b.modulate.a == 0.0 or b._left > 0.0, "apre il capitano")
+	for who: String in db.banter:
+		for k: String in db.banter[who]:
+			for x: String in db.banter[who][k]:
+				b._l.text = x
+				b.reset_size()
+				check(b.size.x <= 250 and b.size.y <= 80, "fumetto grande (%s): %s" % [b.size, x])
+	b._queue.clear()
+	b._left = 0.0
+	sim.score[0] = 1
+	b.hear({"type": "goal", "team": 0, "p": sim.by_id(0, "leo"), "minute": 5})
+	check(b._queue == [["leo", "goal"], ["lup4", "hurt"]], "gol nostro: %s" % [b._queue])
+	b.play(0.1)
+	b.play(0.1)
+	check(b.modulate.a > 0.9 and b._l.text in db.banter["leo"]["goal"], "si vede")
+	b._queue.clear()
+	sim.clock = 80.0
+	sim.score = [0, 1]
+	b.play(0.1)
+	check(b._queue.size() == 1 and b._queue[0][1] == "late" and sim.by_id(0, b._queue[0][0]) != null, "nel finale parla chi perde")
+	holder.free()
 	return true
 
 
