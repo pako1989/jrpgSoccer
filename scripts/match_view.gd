@@ -30,6 +30,7 @@ var _hud: Control
 var _score: Label
 var _clock: Label
 var _radar: Control
+var _edges: Control           # compagni liberi fuori dallo schermo
 var _name: Label
 var _gp: ProgressBar
 var _cmd: Button
@@ -49,6 +50,10 @@ var _joy_id := -99
 var _joy_from := Vector2.ZERO
 var _joy := Vector2.ZERO
 var _joy_node: Control
+var _joy_at := 0.0            # quando e quanto si e' mosso il dito: un colpetto e' un passaggio
+var _joy_far := 0.0
+var _mates: Array = []        # compagni a cui passare al volo: p, risk, off, edge (solo se fuori schermo)
+var _mates_at := 0.0
 var _cam := Vector2(800, 480)
 var _seen := {}
 var _t := 0.0
@@ -305,6 +310,10 @@ func _build_hud() -> void:
 	_radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_radar.draw.connect(_draw_radar)
 	_hud.add_child(_radar)
+	_edges = Control.new()
+	_edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edges.draw.connect(_draw_edges)
+	_hud.add_child(_edges)
 	_name = UI.label("", 20, Color.WHITE, 6)
 	_hud.add_child(_name)
 	_gp = UI.bar(100, 100, UI.GOLD, Vector2(110, 8))
@@ -388,9 +397,116 @@ func _draw_marks() -> void:
 			_marks.draw_arc(Vector2.ZERO, 17 + sin(_t * 8) * 1.5, 0, TAU, 20, UI.GOLD, 4)
 		elif p == sim.carrier:
 			_marks.draw_arc(Vector2.ZERO, 16, 0, TAU, 20, UI.RED, 3)
+	for m: Dictionary in _mates:                     # a chi si puo' passare con un tocco
+		_marks.draw_set_transform(m["p"].pos + Vector2(0, 2), 0, Vector2(1, 0.45))
+		if m["off"]:
+			for a: float in [PI / 4, 3 * PI / 4]:
+				_marks.draw_line(Vector2.from_angle(a) * 14, -Vector2.from_angle(a) * 14, Color(UI.RED, 0.8), 3)
+		else:
+			_marks.draw_arc(Vector2.ZERO, 16, 0, TAU, 20, Color(risk_color(m["risk"]), 0.85), 3)
 	_marks.draw_set_transform(sim.ball + Vector2(0, 2), 0, Vector2(1, 0.5))
 	_marks.draw_circle(Vector2.ZERO, 6, Color(0, 0, 0, 0.3))
 	_marks.draw_set_transform(Vector2.ZERO)
+
+
+static func risk_color(r: float) -> Color:
+	return UI.GREEN if r < 0.15 else (UI.GOLD if r < 0.35 else UI.RED)
+
+
+## Rilegge ogni tanto chi e' libero; sui bordi mostra solo i tre fuori schermo messi meglio.
+func _find_mates() -> void:
+	if _busy or not sim.can_command():
+		_mates.clear()
+		return
+	if _t < _mates_at and not _mates.is_empty():
+		_aim_edges()
+		return
+	_mates_at = _t + 0.2
+	_mates.clear()
+	var far: Array = []
+	var from := sim.carrier
+	for p: MatchSim.Player in sim.teams[0]:
+		if p == from or p.role == "GK":
+			continue
+		var m := {"p": p, "risk": sim.pass_risk(from, p, sim.quick_mult()), "off": sim.is_offside(from, p)}
+		if _view().has_point(p.pos + Vector2(0, -18)):
+			_mates.append(m)
+		elif not m["off"] and m["risk"] < 0.5:
+			m["edge"] = Vector2.ZERO
+			m["good"] = (p.pos.x - from.pos.x) * 0.45 - m["risk"] * 420.0 - absf(p.pos.distance_to(from.pos) - 220.0) * 0.45
+			far.append(m)
+	far.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["good"] > b["good"])
+	_mates.append_array(far.slice(0, 3))
+	_aim_edges()
+
+
+func _view() -> Rect2:
+	return Rect2(-_world.position, size)
+
+
+## Mette i segnalini sul bordo, lontano dai pulsanti e uno dall'altro.
+func _aim_edges() -> void:
+	var sf := UI.safe(self)
+	var room := Rect2(24 + sf.x, 80, size.x - 48 - sf.x - sf.y, size.y - 104)
+	var busy: Array = [_radar, _run, _cmd]
+	if _go.visible:
+		busy.append(_go)
+	if _talk.visible and _talk.modulate.a > 0.0:
+		busy.append(_talk)
+	busy = busy.map(func(c: Control) -> Rect2: return Rect2(c.position, c.size).grow(23))
+	for m: Dictionary in _mates:
+		if not m.has("edge"):
+			continue
+		var want: Vector2 = m["p"].pos + _world.position
+		var at := want.clamp(room.position, room.end)
+		var flat := want.x == at.x                    # sopra o sotto: ci si sposta di lato
+		var way := 1.0 if at.distance_to(room.position) < at.distance_to(room.end) else -1.0
+		for k in 40:
+			var free := true
+			for r: Rect2 in busy:
+				free = free and not r.has_point(at)
+			if free:
+				break
+			at += Vector2(12 * way, 0) if flat else Vector2(0, 12 * way)
+			if not room.grow(1).has_point(at):        # in fondo si torna indietro sull'altro asse
+				at = at.clamp(room.position, room.end)
+				flat = not flat
+		busy.append(Rect2(at - Vector2(42, 42), Vector2(84, 84)))
+		m["edge"] = at
+
+
+func _draw_edges() -> void:
+	for m: Dictionary in _mates:
+		if not m.has("edge"):
+			continue
+		var at: Vector2 = m["edge"]
+		var col := risk_color(m["risk"])
+		var to: Vector2 = (m["p"].pos + _world.position - at).normalized()
+		var n := to.orthogonal()
+		_edges.draw_colored_polygon(PackedVector2Array([at + to * 27, at + to * 17 + n * 9, at + to * 17 - n * 9]), col)
+		_edges.draw_circle(at, 19, Color("101840d0"))
+		_edges.draw_texture_rect(DB.portrait(m["p"].id, "normal"), Rect2(at - Vector2(15, 16), Vector2(30, 30)), false)
+		_edges.draw_arc(at, 19, 0, TAU, 28, col, 3)
+
+
+## Un colpetto su un compagno (o sul suo segnalino) gli passa il pallone.
+func _tap(at: Vector2) -> bool:
+	if _busy or not sim.can_command():
+		return false
+	var best: Dictionary = {}
+	var bd := 42.0
+	for m: Dictionary in _mates:
+		var d: float = at.distance_to(m["edge"] if m.has("edge") else m["p"].pos + _world.position + Vector2(0, -16))
+		if d < bd:
+			bd = d
+			best = m
+	if best.is_empty():
+		return false
+	if not sim.quick_pass(best["p"]):
+		Snd.play("click", 0.6)
+		return false
+	_mates.clear()
+	return true
 
 
 func _focus() -> MatchSim.Player:
@@ -454,15 +570,25 @@ func _gui_input(e: InputEvent) -> void:
 		return
 	if e is InputEventScreenTouch:
 		if e.pressed and e.position.x < size.x * 0.62 and _joy_id == -99:
-			_joy_id = e.index
-			_joy_from = e.position
-			_joy = Vector2.ZERO
-		elif not e.pressed and e.index == _joy_id:
-			_release_joy()
+			_grab_joy(e.index, e.position)
+		elif e.pressed:
+			_tap(e.position)
+	elif e is InputEventScreenDrag and _joy_id == -99 and e.position.x < size.x * 0.62:
+		_grab_joy(e.index, e.position)          # il pollice era rimasto giu' dopo un duello
+		_joy_far = 99.0
 	elif e is InputEventScreenDrag and e.index == _joy_id:
+		_joy_far = maxf(_joy_far, e.position.distance_to(_joy_from))
 		var d: Vector2 = (e.position - _joy_from) / 44.0
 		_joy = d.limit_length(1.0)
 	_joy_node.queue_redraw()
+
+
+func _grab_joy(id: int, at: Vector2) -> void:
+	_joy_id = id
+	_joy_from = at
+	_joy = Vector2.ZERO
+	_joy_at = _t
+	_joy_far = 0.0
 
 
 func _release_joy() -> void:
@@ -479,7 +605,10 @@ func _input(e: InputEvent) -> void:       # il rilascio puo' avvenire sopra un a
 				get_viewport().set_input_as_handled()
 				return
 	if e is InputEventScreenTouch and not e.pressed and e.index == _joy_id:
+		var quick := _t - _joy_at < 0.28 and _joy_far < 12.0
 		_release_joy()
+		if quick:
+			_tap(e.position)
 
 
 func _on_command() -> void:
@@ -602,13 +731,24 @@ func _process(d: float) -> void:
 			_radio.play(d)
 		_radio.position = Vector2((size.x - _radio.size.x) / 2, _flowbar.position.y + 10)
 		var left := minf(d, 0.1)
+		_plain_pass()
 		while left > 0.0 and sim.events.is_empty() and sim.phase != MatchSim.Phase.DECIDE and sim.phase != MatchSim.Phase.DONE:
 			var st := minf(left, 1.0 / 60.0)
 			sim.tick(st, _joy if _joy.length() > 0.25 else _keys())
 			left -= st
+			_plain_pass()
 		if not sim.events.is_empty() or sim.phase == MatchSim.Phase.DECIDE or sim.phase == MatchSim.Phase.DONE:
 			_drain()
 	_sync(d)
+
+
+## Un passaggio normale non ferma niente: si sente e basta, e il pollice resta sulla levetta.
+func _plain_pass() -> void:
+	while not sim.events.is_empty() and sim.events[0]["type"] == "pass" and sim.events[0]["opt"]["tech"] == "" and sim.phase == MatchSim.Phase.FLIGHT:
+		var e: Dictionary = sim.events.pop_front()
+		_radio.hear(e)
+		_talk.hear(e)
+		Snd.play("pass")
 
 
 func _keys() -> Vector2:
@@ -655,6 +795,8 @@ func _sync(d: float) -> void:
 	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - Stadium.TOP, MatchSim.H + M - hs.y))
 	_world.position = hs - c
 	_stands.view = Rect2(c - hs, size)
+	_find_mates()
+	_edges.queue_redraw()
 	_marks.queue_redraw()
 	_radar.queue_redraw()
 	_clock.text = "%d° T  %d'" % [sim.half, int(sim.clock)]
@@ -704,6 +846,8 @@ func _drain() -> void:
 	_check_goals()
 	if sim.can_surge(0):
 		await _tip_once("slancio", "La barra dello slancio è piena! Tocca SLANCIO! quando vuoi: per un po' tutta la squadra corre e gioca meglio, e le tecniche costano metà grinta.")
+	elif sim.can_command():
+		await _tip_once("passaggio", "Per passare al volo tocca un compagno: in campo, o il suo volto sul bordo. Verde è sicuro, giallo così così, rosso rischioso.")
 	_busy = false
 
 
@@ -1097,14 +1241,13 @@ func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, ca
 	side.add_child(UI.button("PASSA", func() -> void: done[0] = 1, Vector2(114, 46), TYPE_COL["pass"]))
 	if can_cancel:
 		side.add_child(UI.button("Indietro", func() -> void: done[0] = 2, Vector2(114, 34), Color("5a648c")))
-	var rcol := func(r: float) -> Color: return UI.GREEN if r < 0.15 else (UI.GOLD if r < 0.35 else UI.RED)
 	var upd := func() -> void:
 		var p: MatchSim.Player = sel[0]
 		face.texture = DB.portrait(p.id, "happy")
 		nm.text = p.short
 		var r: float = risk[p]
 		rk.text = "Fuorigioco!" if off.get(p, false) else "Rischio %d%%" % int(r * 100)
-		rk.add_theme_color_override("font_color", UI.RED if off.get(p, false) else rcol.call(r))
+		rk.add_theme_color_override("font_color", UI.RED if off.get(p, false) else risk_color(r))
 		field.queue_redraw()
 	field.draw.connect(func() -> void:
 		field.draw_rect(Rect2(Vector2.ZERO, fs), Color("2f7f3c"))
@@ -1120,7 +1263,7 @@ func _pick_target(from: MatchSim.Player, o: Dictionary, foe: MatchSim.Player, ca
 		if not corner:
 			var lx := maxf(sim.offside_line(0), from.pos.x) * k
 			field.draw_dashed_line(Vector2(lx, 0), Vector2(lx, fs.y), UI.GOLD, 2, 8)
-		field.draw_line(from.pos * k, s.pos * k, UI.RED if off.get(s, false) else rcol.call(risk[s]), 4)
+		field.draw_line(from.pos * k, s.pos * k, UI.RED if off.get(s, false) else risk_color(risk[s]), 4)
 		for p: MatchSim.Player in sim.teams[1]:
 			field.draw_circle(p.pos * k, 6, Color("16224f"))
 			field.draw_circle(p.pos * k, 4.5, Color("7ac0ff") if p.stun <= 0 else Color("50607a"))

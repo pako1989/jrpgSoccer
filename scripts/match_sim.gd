@@ -31,6 +31,8 @@ const THROW := 330.0          # quanto lontano arriva una rimessa con le mani
 const MIN_TEAM := 9           # sotto questo numero l'arbitro perdona: niente partite senza squadra
 const SURGE := 14.0           # secondi di corsa che dura uno slancio
 const FLOW := {"duel": 13.0, "tech": 6.0, "save": 20.0, "block": 12.0, "goal": 8.0, "hurt": 30.0}      # quanto riempie la barra
+const QUICK := 0.86            # un passaggio al volo e' meno preciso di uno scelto con calma
+const HURRY := 0.3           # e lo e' ancora meno se se ne fanno tanti di fila
 const DASH := 1.1              # secondi di uno scatto
 const DASH_CD := 4.5           # riposo prima del prossimo
 const DASH_COST := 0.035       # energia spesa
@@ -103,6 +105,8 @@ var flow: Array = [0.0, 0.0]      # barra dello slancio, 0-100
 var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 
 var dash_cd: Array = [0.0, 0.0]   # riposo dopo lo scatto
+
+var hurry := 0.0                  # passaggi al volo fatti da poco
 
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
 var tactic: Array = ["equilibrio", "equilibrio"]      # vedi data/tactics.json
@@ -454,6 +458,7 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 	var minutes := dt * 45.0 / half_seconds
 	clock += minutes
 	_duel_cd -= dt
+	hurry = maxf(0.0, hurry - dt * 0.3)
 	if phase == Phase.RUN:
 		_rethink()
 	for tm in 2:
@@ -738,6 +743,21 @@ func can_command() -> bool:
 func open_command() -> void:
 	if can_command():
 		_ask(carrier.team, "free", carrier, null, _att_options(carrier, null, true), "Che cosa fai?")
+
+
+func quick_mult() -> float:
+	return QUICK / (1.0 + HURRY * hurry)
+
+
+## Passaggio rapido, senza fermare l'azione. Falso se non si puo' fare.
+func quick_pass(to: Player) -> bool:
+	if not can_command() or to == carrier or not to in teams[carrier.team] or to.role == "GK" or is_offside(carrier, to):
+		return false
+	var p := carrier
+	var o := opt(p, "pass")
+	_launch_pass(p, to, o["mult"] * pay(p, o) * quick_mult(), null, o)
+	hurry += 1.0
+	return true
 
 
 func _keeper_ball() -> void:

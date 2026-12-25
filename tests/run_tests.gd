@@ -866,6 +866,7 @@ func t_touch() -> bool:
 	game.tutorial_done = true
 	game.flags["stile_molo"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	main.play_match("molo", 2, true)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -887,6 +888,27 @@ func t_touch() -> bool:
 	await touch(v._run.get_global_rect().get_center(), false, 1)
 	await touch(Vector2(120, 150), false)
 	check(v._joy == Vector2.ZERO, "levetta rilasciata")
+	for side in 2:                          # passaggio al volo: a sinistra con un colpetto, a destra appena si tocca
+		v.sim._give(v.sim.teams[0][9])
+		v.sim._duel_cd = 9.0
+		for q: Object in v.sim.teams[0] + v.sim.teams[1]:
+			q.stun = 9.0
+			q.pos = Vector2(1500 if q.team == 1 else 60, 60)
+		var from: Object = v.sim.carrier
+		var to: Object = v.sim.teams[0][8]
+		from.pos = Vector2(800, 480)
+		to.pos = from.pos + Vector2(-150 if side == 0 else 150, 40)
+		v.sim.ball = from.pos
+		await create_timer(0.5).timeout
+		v.sim._duel_cd = 9.0
+		var at: Vector2 = to.pos + v._world.position + Vector2(0, -16)
+		check(v._mates.any(func(m: Dictionary) -> bool: return m["p"] == to), "compagno segnato")
+		await touch(at, true)
+		await touch(at, false)
+		check(v.sim.carrier != from and (v.sim._flight.get("to") == to or v.sim.carrier == to), "passaggio al volo %d" % side)
+		check(not v._busy, "l'azione non si ferma")
+		await create_timer(0.6).timeout
+		check(v.sim.carrier == to, "arriva %d" % side)
 	v.sim._duel_cd = 9.0
 	check(await press(v, "II"), "pausa")
 	check(await press(v, "Riprendi"), "riprendi")
@@ -1139,6 +1161,7 @@ func t_halftime() -> bool:
 	await create_timer(0.6).timeout
 	game.flags["stile_falco"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	main.play_match("falco", 12, false)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen

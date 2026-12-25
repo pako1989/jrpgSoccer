@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter", "life"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter", "life", "quick"]:
 		if want.is_empty() or t in want:
 			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
@@ -340,7 +340,7 @@ func s_match(m: Control) -> void:
 func scene(m: Control, team: String) -> Array:
 	var v := await mk(m, team)
 	v._quit = true
-	for k in ["scatto", "tempismo", "slancio"]:
+	for k in ["scatto", "tempismo", "slancio", "passaggio"]:
 		game.flags["regola_" + k] = 1
 	await secs(1.5)
 	return [v, v.sim, v._cut]
@@ -542,6 +542,7 @@ func s_radio(m: Control) -> void:
 	game.tutorial_done = true
 	game.flags["stile_tigri"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	m.play_match("tigri", 5, true)
 	await secs(0.5)
 	var v: Control = m._screen
@@ -571,6 +572,7 @@ func s_stadium(m: Control) -> void:
 		i += 1
 		game.flags["stile_" + t] = 1
 		game.flags["regola_scatto"] = 1
+		game.flags["regola_passaggio"] = 1
 		game.flags["meteo_neve"] = 1
 		m.play_match(t, 5 * i, true)
 		await secs(0.6)
@@ -601,6 +603,25 @@ func s_versus(m: Control) -> void:
 		await secs(3.0)
 
 
+func s_quick(m: Control) -> void:
+	var v: Control = (await scene(m, "tigri"))[0]
+	v._quit = false
+	v.sim._duel_cd = 99.0
+	while v._busy:
+		await process_frame
+	for i in 3:
+		for k in 40:
+			v.sim._duel_cd = 9.0
+			await process_frame
+			if v.sim.can_command() and k > 25:
+				break
+		await snap("quick_%d" % i)
+		var to: Object = v.sim._best_target(v.sim.carrier) if v.sim.carrier else null
+		v.sim.quick_pass(to)
+		await secs(1.0)
+	v._quit = true
+
+
 func s_life(m: Control) -> void:
 	game.new_game()
 	game.flags["sa_camminare"] = 1
@@ -625,6 +646,7 @@ func s_banter(m: Control) -> void:
 	game.chapter = 8
 	game.tutorial_done = true
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	game.flags["stile_lupi"] = 1
 	for w: String in db.weather:
 		game.flags["meteo_" + w] = 1
@@ -650,10 +672,12 @@ func s_dash(m: Control) -> void:
 	game.recruit()
 	game.tutorial_done = true
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	for w: String in db.weather:
 		game.flags["meteo_" + w] = 1
 	game.flags["stile_lupi"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	m.play_match("lupi", 12, true)
 	await secs(0.8)
 	var v: Object = m._screen
@@ -758,6 +782,7 @@ func s_guide(m: Control) -> void:
 	game.tutorial_done = true
 	game.flags["stile_tigri"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	await go(m, cls("hub_screen").new())
 	var o: Control = cls("options_panel").new()
 	m._screen.add_child(o)
@@ -865,6 +890,7 @@ func s_bans(m: Control) -> void:
 	game.banned = ["bruno"]
 	game.flags["stile_tigri"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
 	await go(m, cls("squad_screen").new())
 	m._screen._sel = "bruno"
 	m._screen._refresh()
