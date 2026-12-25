@@ -573,7 +573,14 @@ func _diary() -> void:
 			hb.add_child(nm)
 			hb.add_child(Hearts.make(Game.hearts(id), 16))
 			l.add_child(hb)
-	v.add_child(UI.button("Chiudi", _close_diary, Vector2(200, 42), Color("5a648c")))
+	var foot := UI.hbox(8)
+	v.add_child(foot)
+	foot.add_child(UI.button("Album dei ricordi", func() -> void:
+		Game.save_game()
+		get_parent().show_screen(AlbumScreen.new()), Vector2(230, 42), Color("8a5bd0")))
+	foot.add_child(UI.button("Chiudi", _close_diary, Vector2(200, 42), Color("5a648c")))
+	for b: Button in foot.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
 func _close_diary() -> void:

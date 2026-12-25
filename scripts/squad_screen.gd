@@ -55,7 +55,7 @@ func _players() -> void:
 	sc.add_child(list)
 	for id: String in Game.order + Game.bench():
 		var p: Dictionary = DB.people[id]
-		var b := UI.button("%d  %s  Lv %d" % [p["num"], p["short"], Game.roster[id]["lv"]] + ("  R" if not id in Game.order else ""), func() -> void:
+		var b := UI.button("%d  %s  Lv %d" % [p["num"], p["short"], Game.roster[id]["lv"]] + ("  R" if not id in Game.order else "") + ("  (squal.)" if id in Game.banned else ""), func() -> void:
 			_sel = id
 			_detail(h), Vector2(184, 38), UI.ORANGE if id == _sel else Color("3a4a8a"))
 		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -91,6 +91,8 @@ func _detail(h: Control) -> void:
 	a.add_child(UI.label("%s\nLivello %d" % [DB.ROLE_NAMES[p["role"]], r["lv"]], 18))
 	a.add_child(UI.bar(r["xp"], DB.xp_next(r["lv"]), Color("7ac0ff"), Vector2(112, 8)))
 	a.add_child(UI.label("Esp. %d/%d" % [r["xp"], DB.xp_next(r["lv"])], 16))
+	if _sel in Game.banned:
+		a.add_child(UI.label("Squalificato", 17, UI.RED.lightened(0.3)))
 	a.add_child(UI.label("Gol %d" % int(Game.goals.get(_sel, 0)), 16))
 	var b := UI.vbox(1)
 	b.custom_minimum_size.x = 128
@@ -287,7 +289,7 @@ func _figure(id: String) -> Button:
 	if hd:
 		pc.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	b.add_child(pc)
-	var l := UI.label(DB.people[id]["short"], 16, UI.GOLD if id == _swap else Color.WHITE, 5)
+	var l := UI.label(DB.people[id]["short"], 16, UI.GOLD if id == _swap else UI.RED.lightened(0.3) if id in Game.banned else Color.WHITE, 5)
 	l.position = Vector2(-10, 34)
 	l.size.x = 72
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -133,6 +133,15 @@ func scene(lines: Array, place: String) -> void:
 	show_screen(s)
 
 
+## Una scena gia' vista, dall'album: si torna li' e non cambia niente.
+func remember(lines: Array, title: String) -> void:
+	var s := StoryScreen.new()
+	s.memory = true
+	s.setup(lines, "Ricordi" if title != "" else "", title)
+	s.done.connect(func() -> void: show_screen(AlbumScreen.new()))
+	show_screen(s)
+
+
 ## La partita sognata contro la squadra del nonno, dopo il finale. Si puo' rifare ogni notte.
 func dream() -> void:
 	var s := StoryScreen.new()
