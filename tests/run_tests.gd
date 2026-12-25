@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -92,7 +92,12 @@ func t_data() -> bool:
 func check_lines(lines: Array) -> void:
 	for l: Variant in lines:
 		if l is Dictionary:
-			if l.has("ask"):
+			if l.has("drill"):
+				check(l["title"].length() <= 26 and l["foes"].size() > 0 and db.people.has(l["who"]), "minigioco " + l["title"])
+				check(l["foes"].all(func(id: String) -> bool: return db.people.has(id)), "avversari di " + l["title"])
+				check(l["drill"] in ["tiri", "slalom", "muro", "corsa"], l["drill"])
+				check_lines(l["good"] + l["ok"])
+			elif l.has("ask"):
 				check_lines([l["ask"]])
 				check(l["opts"].size() >= 2, "almeno due scelte")
 				for o: Dictionary in l["opts"]:
@@ -623,6 +628,40 @@ func t_surge() -> bool:
 	return true
 
 
+## Tattiche: si salvano, cambiano la squadra e il computer le usa nel finale.
+func t_tactics() -> bool:
+	game.new_game()
+	for id: String in db.tactics:
+		check(db.tactics[id].has("name") and db.tactics[id].has("tip"), "tattica " + id)
+		for s: String in db.tactics[id].get("mods", {}):
+			check(db.STAT_NAMES.has(s), "statistica %s in %s" % [s, id])
+	game.tactic = "avanti"
+	var d: Variant = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.tactic == "equilibrio" and game.from_dict(d) and game.tactic == "avanti", "tattica salvata")
+	d["tactic"] = "inventata"
+	check(game.from_dict(d) and game.tactic == "equilibrio", "tattica sconosciuta")
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var v: float = m.val(leo, "tir")
+	m.set_tactic(0, "avanti")
+	check(m.val(leo, "tir") > v, "tutti avanti: tiri piu' forti")
+	check(m.trait_of(1, "press", 2) == 3.0, "senza tattica vale lo stile")
+	m.score = [1, 0]
+	m.clock = 61.0
+	m.half = 2
+	m.events.clear()
+	m._rethink()
+	m._rethink()
+	check(m.tactic[1] == "avanti" and m.tactic[0] == "avanti" and m.events.size() == 1, "chi perde si butta avanti, una volta sola")
+	m.score = [0, 1]
+	m.clock = 80.0
+	m._rethink()
+	check(m.tactic[1] == "barricata", "chi vince di misura si chiude")
+	return true
+
+
 func t_sim() -> bool:
 	var rng := RandomNumberGenerator.new()
 	for i in 10:
@@ -983,6 +1022,8 @@ func hear(lines: Array) -> void:
 				game.fx_apply([l])
 		elif l.has("opts"):
 			hear(l["opts"][0]["then"])
+		elif l.has("drill"):
+			hear(l["ok"])
 		else:
 			hear(l["then"] if game.cond(l["if"]) else l["else"])
 
@@ -1071,7 +1112,15 @@ func t_story() -> bool:
 		var n: String = s.get_script().get_global_name()
 		seen[n] = true
 		if n == "StoryScreen":
-			if s.choosing():
+			if s.stage:                       # un minigioco si salta, il successivo si gioca
+				seen["drill"] = int(seen.get("drill", 0)) + 1
+				if seen["drill"] % 2:
+					s.stage.leave()
+				else:
+					s.stage.game.finish()
+					while s.stage:
+						await process_frame
+			elif s.choosing():
 				s.choose(game.num("scelte") % s._opts.size())
 				game.flags["scelte"] = game.num("scelte") + 1
 			s.advance()
@@ -1088,6 +1137,7 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
+	check(int(seen.get("drill", 0)) >= 5, "minigiochi nella storia: %d" % seen.get("drill", 0))
 	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari", "prisma_aurora"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
 	for x: Array in [["tancredi", "zanna_mare"], ["lara", "volpe_ghiaccio"], ["saverio", "muro_due_mari"]]:

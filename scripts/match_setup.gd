@@ -46,7 +46,7 @@ static func ours(team := "") -> Dictionary:
 				fit = bench.filter(func(id: String) -> bool: return DB.people[id]["role"] != "GK")
 			order[i] = fit[0]
 			bench.erase(fit[0])
-	return {"short": Game.club()["short"], "formation": Game.formation, "players": order.map(_mine), "bench": bench.map(_mine)}
+	return {"short": Game.club()["short"], "formation": Game.formation, "tactic": Game.tactic, "players": order.map(_mine), "bench": bench.map(_mine)}
 
 
 static func _mine(id: String) -> Dictionary:

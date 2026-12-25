@@ -93,6 +93,8 @@ var flow: Array = [0.0, 0.0]      # barra dello slancio, 0-100
 var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
+var tactic: Array = ["equilibrio", "equilibrio"]      # vedi data/tactics.json
+var _tac: Array = [{}, {}]
 var used := {"dribble": 0.0, "pass": 0.0, "shot": 0.0}      # mosse del giocatore nei duelli, le ultime contano di piu'
 
 var _duel: Dictionary = {}
@@ -113,6 +115,7 @@ func setup(t0: Dictionary, t1: Dictionary, seed_ := 0) -> void:
 		var d: Dictionary = [t0, t1][t]
 		names[t] = d["short"]
 		style[t] = d.get("style", {})
+		set_tactic(t, d.get("tactic", "equilibrio"))
 		teams[t] = []
 		var f: Array = DB.FORMATIONS[d["formation"]]
 		for i in 11:
@@ -183,8 +186,34 @@ func played(t: int) -> Array:
 
 
 ## Valore di una statistica adesso: chi e' stanco rende meno. Il portiere non si stanca correndo.
+func set_tactic(t: int, id: String) -> void:
+	tactic[t] = id
+	_tac[t] = DB.tactics[id]
+
+
+## La tattica del momento conta piu' dello stile della squadra.
+func trait_of(t: int, key: String, default: float) -> float:
+	return float(_tac[t].get(key, style[t].get(key, default)))
+
+
+## Il computer cambia tattica nel finale: chi perde si butta avanti, chi vince di misura si chiude.
+func _rethink() -> void:
+	for t in 2:
+		if human[t]:
+			continue
+		var gap: int = score[t] - score[1 - t]
+		var want := "equilibrio"
+		if clock > 60.0 and gap < 0:
+			want = "avanti"
+		elif clock > 75.0 and gap == 1:
+			want = "barricata"
+		if want != tactic[t]:
+			set_tactic(t, want)
+			_emit("tactic", {"team": t, "id": want})
+
+
 func val(p: Player, stat: String) -> float:
-	return p.st[stat] * (1.1 if surge[p.team] > 0.0 else 1.0) * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
+	return p.st[stat] * float(_tac[p.team].get("mods", {}).get(stat, 1.0)) * (1.1 if surge[p.team] > 0.0 else 1.0) * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
 
 
 func goal_of(t: int) -> Vector2:      # porta che la squadra t attacca
@@ -272,6 +301,8 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 	var minutes := dt * 45.0 / half_seconds
 	clock += minutes
 	_duel_cd -= dt
+	if phase == Phase.RUN:
+		_rethink()
 	for tm in 2:
 		surge[tm] = maxf(0.0, surge[tm] - dt)
 		if not human[tm] and can_surge(tm) and carrier and carrier.pos.distance_to(goal_of(tm)) < W * 0.6:
@@ -279,7 +310,7 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 			return
 		for p: Player in teams[tm]:
 			p.stun = maxf(0.0, p.stun - dt)
-			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * (0.0085 if p.moving else 0.004))
+			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * trait_of(tm, "tire", 1.0) * (0.0085 if p.moving else 0.004))
 			p.gp = minf(p.gp_max, p.gp + dt * 0.9)
 			p.moving = false
 	if phase == Phase.FLIGHT:
@@ -320,7 +351,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 		if not att and carrier and carrier.role != "GK":
 			var c: Array = teams[tm].slice(1).filter(func(p: Player) -> bool: return p.stun <= 0.0)
 			c.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(ball) < b.pos.distance_squared_to(ball))
-			chasers = c.slice(0, int(style[tm].get("press", 2)))
+			chasers = c.slice(0, int(trait_of(tm, "press", 2)))
 			if human[tm] and not chasers.is_empty():
 				if active_def == null or active_def.stun > 0.0 or active_def.pos.distance_to(ball) > chasers[0].pos.distance_to(ball) + 60.0:
 					active_def = chasers[0]
@@ -334,7 +365,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 			if not att and human[tm] and p == active_def and dir != Vector2.ZERO and carrier:
 				_step(p, p.pos + dir * 60.0, dt, 1.06)
 				continue
-			if p in chasers and (chasers[0] == p or p.pos.distance_to(ball) < float(style[tm].get("reach", 170.0))):
+			if p in chasers and (chasers[0] == p or p.pos.distance_to(ball) < trait_of(tm, "reach", 170.0)):
 				var lead := carrier.face * minf(60.0, p.pos.distance_to(ball) * 0.4)
 				_step(p, ball + lead, dt, 1.0)
 				continue
@@ -342,6 +373,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 			var tx: float
 			if att:
 				tx = hx + prog * 0.52 + (0.10 if p.role == "FW" else 0.0) - 0.04
+				tx += float(_tac[tm].get("push", 0.0))
 				if p.role == "DF":
 					tx = minf(tx, 0.56)
 				tx = minf(tx, 0.93)
@@ -349,7 +381,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 			else:
 				tx = hx * 0.72 + prog * 0.42 - (0.03 if p.role == "DF" else 0.0)
 				if p.role == "DF":
-					tx = clampf(minf(tx, prog - 0.05) + float(style[tm].get("line", 0.0)), 0.08, 0.5)
+					tx = clampf(minf(tx, prog - 0.05) + float(style[tm].get("line", 0.0)) + float(_tac[tm].get("line", 0.0)), 0.08, 0.5)
 			var ty := lerpf(p.home.y, ball.y, 0.14 if att else 0.3)
 			_step(p, Vector2(tx * W if tm == 0 else W - tx * W, ty), dt, 0.82)
 

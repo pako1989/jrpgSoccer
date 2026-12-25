@@ -11,6 +11,7 @@ var chapter := 0:           # capitolo da giocare (quanti sono i capitoli = stor
 		recruit()
 var sessions := 0           # allenamenti disponibili
 var formation := "4-3-3"
+var tactic := "equilibrio"     # vedi data/tactics.json
 var order: Array = []       # id dei titolari, nell'ordine delle posizioni del modulo
 var roster: Dictionary = {} # id -> {lv, xp, bonus, techs}
 var wins := 0
@@ -44,6 +45,7 @@ func new_game() -> void:
 	chapter = 0
 	sessions = 0
 	formation = "4-3-3"
+	tactic = "equilibrio"
 	order = []
 	wins = 0
 	losses = 0
@@ -235,7 +237,7 @@ func match_xp(enemy_level: int, won: bool, friendly: bool) -> int:
 
 
 func to_dict() -> Dictionary:
-	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "order": order,
+	return {"version": VERSION, "chapter": chapter, "stage": stage, "sessions": sessions, "formation": formation, "tactic": tactic, "order": order,
 		"roster": roster, "wins": wins, "losses": losses, "goals": goals, "tutorial_done": tutorial_done,
 		"step": step, "flags": flags, "coins": coins, "bag": bag, "gear": gear, "cup": cup, "stars": stars, "area": area, "pos": [pos.x, pos.y]}
 
@@ -245,6 +247,7 @@ func from_dict(d: Dictionary) -> bool:
 		return false
 	new_game()
 	sessions = int(d.get("sessions", 0))
+	tactic = d.get("tactic", "") if DB.tactics.has(d.get("tactic", "")) else "equilibrio"
 	formation = d["formation"] if DB.FORMATIONS.has(d.get("formation")) else "4-3-3"
 	wins = int(d.get("wins", 0))
 	losses = int(d.get("losses", 0))

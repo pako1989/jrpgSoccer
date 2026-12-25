@@ -20,9 +20,11 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Due tempi:** il tabellone mostra tempo e minuto. All'intervallo si recupera e si fanno i cambi.
 - **Regole:** un contrasto può diventare fallo, più spesso se chi lo fa è stanco: punizione, o rigore in area. Ci sono calci d'angolo e fuorigioco (linea gialla nella mappa dei passaggi).
 - **Cartellini:** due gialli fanno un rosso, e chi è espulso non si può sostituire. Il segno giallo accanto al volto indica chi è ammonito. Sulle fasce il pallone può uscire: rimessa con le mani.
+- **Tattica:** pressing, possesso, contropiede, tutti avanti o barricata, da Squadra o in Pausa. Anche gli avversari la cambiano quando il risultato lo chiede.
 - **Stili avversari:** ogni squadra gioca a modo suo (pressing, contropiede, possesso, fuorigioco...). Falco Nero ed Eclissi imparano le mosse che ripeti.
 - **Obiettivi:** ogni partita ne propone tre facoltativi, con premi in monete.
 - **Difficoltà:** Facile, Normale o Difficile, modificabile nelle Opzioni.
+- **Scene da giocare:** in alcuni momenti della storia si gioca un minigioco, e come va cambia la scena. Si può saltare.
 - **Allenamenti:** sei minigiochi diversi (tiri, slalom, passaggi, muro, corsa, parate). Più punti fai, più crescono le statistiche.
 - **Negozio di Gino:** le partite danno monete. Scarpini, protezioni e portafortuna migliorano chi li indossa.
 - **Tra le partite:** allenamenti, negozio, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico.

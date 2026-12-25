@@ -18,7 +18,8 @@
   "bruno|determined|Dieci contati. Il numero 10 si è trasferito in città.",
   "gemma|happy|Un attimo. Tu quel pallone lo sai anche usare?",
   "leo|determined|Provatemi.",
-  "|normal|Leo parte. Salta Tino, salta Sandro, e calcia da fuori area. Il pallone si stampa sulla traversa così forte che si sente fino al porto.",
+  "bruno|normal|Prima devi passare. Tutti e quattro in mezzo.",
+  {"drill":"slalom","title":"Salta tutta la squadra!","who":"leo","foes":["tino","sandro","omar","bruno"],"good":["|normal|Salta Tino, salta Sandro, salta Omar. Bruno si gira e il pallone non c'è più.","|normal|Poi Leo calcia da fuori area. Il pallone si stampa sulla traversa così forte che si sente fino al porto.","!xp:60"],"ok":["|normal|Bruno ti ferma. Sandro anche. Tu ti rialzi, riprendi il pallone e riparti, ogni volta.","|normal|Poi Leo calcia da fuori area. Il pallone si stampa sulla traversa così forte che si sente fino al porto.","!xp:40"]},
   "nico|shock|...",
   "mira|happy|Io dico che abbiamo trovato il numero 10.",
   "mister|happy|Lo dico anch'io! Mister Gallo, piacere. Ragazzo, hai impegni per questo pomeriggio?",
@@ -74,6 +75,8 @@
   "bruno|normal|Le onde spingono tutte insieme e non si fermano mai. Come le Tigri.",
   "bruno|sad|L'anno scorso contro di loro mi sono spostato. Un passo solo. È bastato.",
   {"ask":"bruno|sad|E se mi sposto ancora?","opts":[{"t":"Ti sposti? E io ti copro.","then":["bruno|happy|Mh. Un muro con qualcuno dietro. Mi piace.","!bond:bruno:1"]},{"t":"Non ti sposterai. Ti ho visto con le onde.","then":["bruno|determined|Hai ragione. Novantotto. Novantanove. Cento.","!stat:bruno:blo:2"]}]},
+  "bruno|normal|Attaccami. Sul serio.",
+  {"drill":"muro","title":"Bruno contro Leo","who":"bruno","foes":["leo"],"good":["bruno|happy|Non sei passato.","leo|happy|Con te dietro dormo tranquillo.","!stat:bruno:con:2"],"ok":["bruno|normal|Qualche onda è passata.","leo|happy|Domani ne passa una di meno.","!xp:40"]},
   "bruno|normal|Andiamo. Il pullman non aspetta."]}],
 "match":{"who":"mister","area":"paese","x":860,"y":470,"goal":"Sali sul pullman in piazza con il mister"},
 "pre":[
@@ -109,6 +112,7 @@
   "leo|shock|Il nonno faceva questo tiro... in due?",
   "nonna|normal|Con il signor Corvi. Il nonno di Riccardo.",
   "leo|determined|...Nico. Ancora una volta. Respira con me.",
+  {"drill":"tiri","title":"Il tiro in due","who":"leo","foes":["dario"],"good":["dario|shock|Io... non l'ho nemmeno vista partire.","!stat:leo:tir:1"],"ok":["dario|happy|Parata! No, aspetta. Mi ha spostato. Con il vento!","!xp:40"]},
   "|normal|Un colpo solo, due scie. Il pallone buca la rete e atterra oltre il faro. Leo e Nico hanno imparato la COMETA GEMELLA!",
   "!learn:cometa_gemella"]},
  {"who":"elia","area":"spogliatoio","x":230,"y":150,"goal":"Studia gli avversari con Elia nello spogliatoio","lines":[
@@ -158,7 +162,7 @@
  {"who":"tino","area":"paese","x":620,"y":640,"goal":"Tino ti sfida in piazza","lines":[
   "@bg:town_day",
   "tino|happy|Leo! Le Volpi corrono forte, no? E allora corriamo anche noi. Fino al faro e ritorno!",
-  {"ask":"tino|determined|Pronto?","opts":[{"t":"Pronto! Chi perde offre il gelato.","then":["|normal|Tino vince di dieci metri. Poi si ferma ad aspettarti e ti offre lui il gelato.","tino|happy|Correre da soli è noioso. Non dirlo a nessuno.","!bond:tino:1"]},{"t":"Corri tu, io ti cronometro.","then":["|normal|Tino torna prima che tu abbia finito di contare fino a cento.","tino|shock|Davvero? Il mio record! Allora rifacciamo!","!stat:tino:vel:2"]}]}]}],
+  {"ask":"tino|determined|Pronto?","opts":[{"t":"Pronto! Chi perde offre il gelato.","then":[{"drill":"corsa","title":"Fino al faro!","who":"leo","foes":["tino"],"good":["|normal|Arrivate al faro insieme. Tino guarda te, guarda il faro, guarda te.","tino|shock|Nessuno arriva insieme a me! Il gelato lo offro io. Doppio!","!stat:leo:vel:2"],"ok":["|normal|Tino vince di dieci metri. Poi si ferma ad aspettarti e ti offre lui il gelato.","!xp:50"],"sky":"town_day"},"tino|happy|Correre da soli è noioso. Non dirlo a nessuno.","!bond:tino:1"]},{"t":"Corri tu, io ti cronometro.","then":["|normal|Tino torna prima che tu abbia finito di contare fino a cento.","tino|shock|Davvero? Il mio record! Allora rifacciamo!","!stat:tino:vel:2"]}]}]}],
 "match":{"who":"mister","area":"paese","x":860,"y":470,"goal":"Sali sul pullman in piazza con il mister"},
 "pre":[
  "@bg:stadium_night",
@@ -437,7 +441,7 @@
   "gia10|happy|Trentotto. L'ultimo l'ho fatto con il cuore.",
   "leo|shock|Tu sei Dudu Marola. Domani giochiamo contro in semifinale!",
   "gia10|happy|Domani. Oggi c'è il sole.",
-  {"ask":"gia10|normal|Allora, vieni?","opts":[{"t":"Arrivo!","then":["|normal|Perdete dodici a undici contro sei bambini e un cane. Era da settimane che non ridevi così.","gia10|happy|Visto? Le gambe pesano meno.","!xp:300","!flag:spiaggia"]},{"t":"Non posso, devo allenarmi.","then":["gia10|normal|Capisco. Ma il pallone sente se sei triste, sai? Poi rimbalza male.","!sessions:2"]}]},
+  {"ask":"gia10|normal|Allora, vieni?","opts":[{"t":"Arrivo!","then":[{"drill":"slalom","title":"Due contro tutti","who":"leo","foes":["gia10","pia"],"good":["gia10|shock|Ehi! Hai saltato anche il cane!","!stat:leo:dri:2"],"ok":["pia|happy|Preso! Preso di nuovo! Sei bravissimo a farti prendere!","!xp:80"]},"|normal|Perdete dodici a undici contro sei bambini e un cane. Era da settimane che non ridevi così.","gia10|happy|Visto? Le gambe pesano meno.","!xp:300","!flag:spiaggia"]},{"t":"Non posso, devo allenarmi.","then":["gia10|normal|Capisco. Ma il pallone sente se sei triste, sai? Poi rimbalza male.","!sessions:2"]}]},
   "gia10|normal|Da noi si dice: chi gioca per non perdere ha già perso la parte migliore."]},
  {"who":"omar","area":"isola","x":760,"y":560,"goal":"La squadra è stanca: parla con Omar","lines":[
   "@bg:island_day",
@@ -667,7 +671,10 @@
   "toni|happy|Da quattro sere.",
   "tancredi|normal|Mio padre lavora in acciaieria. Torna a casa e non parla. Il tuo, Maroso, come sta?",
   "toni|happy|Meglio. Ha chiesto chi era quello che ruggiva sulla spiaggia.",
-  "|normal|Il pallone si alza sulla cresta di un'onda, resta sospeso, e cade. Manca ancora qualcosa. Ma poco."]}],
+  "leo|happy|Fatemi provare. Tancredi, tu in porta.",
+  "tancredi|shock|Io? In porta?",
+  {"drill":"tiri","title":"Tancredi in porta","who":"leo","foes":["tancredi"],"good":["tancredi|normal|Il sole. Avevo il sole negli occhi.","toni|happy|È dietro di te, il sole.","!stat:leo:tir:2"],"ok":["tancredi|happy|Ah! E non sono nemmeno un portiere!","toni|happy|Non dirlo a Dario, che si offende.","!xp:120"]},
+  "|normal|Poi tocca a Toni e Tancredi. Il pallone si alza sulla cresta di un'onda, resta sospeso, e cade. Manca ancora qualcosa. Ma poco."]}],
 "match":{"who":"mister","area":"scuola","x":470,"y":470,"goal":"Arrivano le Onde di Corallo: parla con il mister"},
 "pre":[
  "@bg:stadium_day",
@@ -702,7 +709,7 @@
   "tino|shock|LEO! C'è una che corre più veloce di me! Ho controllato! Tre volte!",
   "kam10|happy|Lui è simpatico. Al terzo giro ha provato a farmi lo sgambetto e si è scusato mentre cadeva.",
   "kam10|happy|Zuri Okoro, Kamari. Dove vivo io la scuola è a dodici chilometri. La campanella non aspetta nessuno.",
-  {"ask":"kam10|happy|Fino al porto e ritorno. Chi perde porta l'acqua. Ci stai?","opts":[{"t":"Ci sto!","then":["|normal|Arrivi secondo. Molto secondo. Ma negli ultimi cento metri Zuri si volta a guardarti, e non sorride più.","!stat:leo:vel:3"]},{"t":"Corre Tino. Ha una rivincita.","then":["|normal|Tino perde di due metri. Poi chiede di rifarla. Poi ancora. Alla settima perde di un palmo.","tino|happy|Lo hai visto?! Un PALMO!","!stat:tino:vel:4"]},{"t":"Porto l'acqua. Così vi guardo.","then":["kam10|shock|Furbo. Studi il mio passo.","!stat:leo:con:3"]}]},
+  {"ask":"kam10|happy|Fino al porto e ritorno. Chi perde porta l'acqua. Ci stai?","opts":[{"t":"Ci sto!","then":[{"drill":"corsa","title":"La leonessa di Kamari","who":"leo","foes":["kam10"],"good":["kam10|shock|Mi hai ripresa. Al porto mi hai RIPRESA!","!stat:leo:gri:6"],"ok":["kam10|happy|Respira. Così. È solo aria, è gratis.","!xp:120"],"sky":"town_day"},"|normal|Arrivi secondo, di niente o di molto. Ma negli ultimi cento metri Zuri si volta a guardarti, e non sorride più.","!stat:leo:vel:3"]},{"t":"Corre Tino. Ha una rivincita.","then":["|normal|Tino perde di due metri. Poi chiede di rifarla. Poi ancora. Alla settima perde di un palmo.","tino|happy|Lo hai visto?! Un PALMO!","!stat:tino:vel:4"]},{"t":"Porto l'acqua. Così vi guardo.","then":["kam10|shock|Furbo. Studi il mio passo.","!stat:leo:con:3"]}]},
   "kam10|determined|Domani i nostri tamburi non si fermeranno mai. Se vi stancate prima voi, è finita."]},
  {"who":"mister","area":"spogliatoio","x":230,"y":150,"goal":"Il mister vi aspetta con una strana lavagna","lines":[
   "@bg:locker",

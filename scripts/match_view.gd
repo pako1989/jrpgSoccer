@@ -365,11 +365,19 @@ func _on_pause() -> void:
 	box.add_child(UI.button("Riprendi", func() -> void:
 		pc.queue_free()
 		_busy = false, Vector2(220, 44)))
+	var two := UI.hbox(10)
+	box.add_child(two)
 	if sim.subs_left(0) > 0:
-		box.add_child(UI.button("Cambi (%d)" % sim.subs_left(0), func() -> void:
+		two.add_child(UI.button("Cambi (%d)" % sim.subs_left(0), func() -> void:
 			pc.queue_free()
 			await _subs()
-			_busy = false, Vector2(220, 44), Color("35a86a")))
+			_busy = false, Vector2(140, 44), Color("35a86a")))
+	two.add_child(UI.button("Tattica", func() -> void:
+		pc.queue_free()
+		await _tactics()
+		_busy = false, Vector2(140, 44), Color("7a52c8")))
+	for b: Button in two.get_children():
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var sp := UI.button("", func() -> void: pass, Vector2(220, 44), Color("3f8fe0"))
 	var upd := func() -> void: sp.text = "Scene: " + ("rapide" if Game.options["fast"] else "complete")
 	upd.call()
@@ -382,6 +390,16 @@ func _on_pause() -> void:
 		pc.queue_free()
 		_quit = true
 		finished.emit(null), Vector2(220, 44), Color("a83a3a")))
+
+
+## Scelta della tattica; quella presa qui resta anche per le partite dopo.
+func _tactics() -> void:
+	var pk := TacticPicker.new()
+	var pc := _modal(pk)
+	var id: String = await pk.picked
+	pc.queue_free()
+	Game.tactic = id
+	sim.set_tactic(0, id)
 
 
 func _modal(content: Control) -> Control:
@@ -577,6 +595,10 @@ func _play(e: Dictionary) -> void:
 			await _face("leo" if ours and sim.by_id(0, "leo") else e["p"].id, "SLANCIO!", "%s: tecniche a metà grinta!" % sim.names[e["team"]])
 			if not ours:
 				await _tip_once("slancio_loro", "Anche gli avversari hanno il loro slancio. Dura poco: difendi la porta e aspetta che passi.")
+		"tactic":
+			if e["id"] != "equilibrio":
+				await _cut.banner(DB.tactics[e["id"]]["name"] + "!", "%s cambia tattica" % sim.names[e["team"]], 1.0)
+				await _tip_once("tattica", "Gli avversari cambiano tattica quando il risultato lo chiede. Puoi farlo anche tu: Pausa, poi Tattica.")
 		"throwin":
 			Snd.play("whistle")
 			await _cut.banner("Rimessa laterale", sim.names[e["team"]], 0.8)

@@ -15,7 +15,6 @@ var _drill := 0
 var _who := "leo"
 var _body: Control
 var _game: Drill
-var _msg: Label
 var _playing := false
 
 
@@ -104,38 +103,13 @@ func _start() -> void:
 	Game.save_game()
 	_clear()
 	_playing = true
-	_game = Drill.make(DRILLS[_drill]["game"])
-	_game.who = _who
-	_game.size = size
-	_game.rng.randomize()
-	_body.add_child(UI.full(_game))
-	_msg = UI.label(DRILLS[_drill]["name"], 32, UI.GOLD, 9)
-	_msg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_msg.position = Vector2(0, 6)
-	_msg.size.x = size.x
-	_body.add_child(_msg)
-	_game.said.connect(func(t: String, good: int) -> void:
-		_msg.text = t
-		_msg.add_theme_color_override("font_color", [Color("ff9a8a"), Color.WHITE, UI.GOLD][good]))
-	_game.done.connect(func(p: int) -> void:
-		await get_tree().create_timer(0.7).timeout
-		if is_inside_tree():
-			_result(p))
-	# prima le istruzioni, poi si parte
-	var card := CenterContainer.new()
-	_body.add_child(UI.full(card))
-	var pc := PanelContainer.new()
-	card.add_child(pc)
-	var v := UI.vbox(10)
-	pc.add_child(v)
-	var l := UI.label(_game.rules(), 22)
-	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	l.custom_minimum_size.x = 380
-	v.add_child(l)
-	v.add_child(UI.button("VIA!", func() -> void:
-		card.queue_free()
-		_game.start(), Vector2(200, 48)))
+	var d: Dictionary = DRILLS[_drill]
+	var stage := DrillStage.new()
+	stage.setup(d["game"], _who, d["name"])
+	stage.size = size
+	_game = stage.game
+	stage.done.connect(_result)
+	_body.add_child(UI.full(stage))
 
 
 ## Punti 0-6: da +1 a +3 divisi tra le statistiche dell'esercizio.
