@@ -98,7 +98,7 @@ func check_lines(lines: Array) -> void:
 			if l.has("drill"):
 				check(l["title"].length() <= 26 and l["foes"].size() > 0 and db.people.has(l["who"]), "minigioco " + l["title"])
 				check(l["foes"].all(func(id: String) -> bool: return db.people.has(id)), "avversari di " + l["title"])
-				check(l["drill"] in ["tiri", "slalom", "muro", "corsa"], l["drill"])
+				check(l["drill"] in ["tiri", "slalom", "passaggi", "muro", "corsa", "parate"], l["drill"])
 				check_lines(l["good"] + l["ok"])
 			elif l.has("ask"):
 				check_lines([l["ask"]])
@@ -1204,7 +1204,7 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
-	check(int(seen.get("drill", 0)) >= 5, "minigiochi nella storia: %d" % seen.get("drill", 0))
+	check(int(seen.get("drill", 0)) >= 10, "minigiochi nella storia: %d" % seen.get("drill", 0))
 	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari", "prisma_aurora"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
 	for x: Array in [["tancredi", "zanna_mare"], ["lara", "volpe_ghiaccio"], ["saverio", "muro_due_mari"]]:

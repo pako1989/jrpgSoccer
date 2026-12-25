@@ -696,7 +696,7 @@ func s_tactics(m: Control) -> void:
 ## Minigiochi dentro la storia.
 func s_storydrill(m: Control) -> void:
 	game.new_game()
-	for x: Array in [[0, 1, 2.0], [1, 1, 1.0], [12, 0, 3.0], [11, 2, 0.3]]:
+	for x: Array in [[0, 1, 2.0], [1, 1, 1.0], [12, 0, 3.0], [11, 2, 0.3], [4, 1, 1.3], [5, 2, 1.5], [6, 1, 0.3], [7, 2, 0.4], [9, 2, 1.0]]:
 		var s: Control = cls("story_screen").new()
 		s.setup(db.chapters[x[0]]["steps"][x[1]]["lines"])
 		await go(m, s)
