@@ -581,6 +581,8 @@ func save(e: Dictionary) -> void:
 		flash(0.9, 0.3)
 		hit(1.0)
 		Snd.play("goal")
+		if e["p"].team == 1:
+			Snd.play("ooh")
 		t = tw()
 		t.tween_property(net, "scale:x", net.scale.y * 1.25, 0.08)
 		t.tween_property(net, "scale:x", net.scale.y, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
@@ -590,6 +592,7 @@ func save(e: Dictionary) -> void:
 		await wait(1.0)
 	else:
 		Snd.play("save")
+		Snd.play("ooh")
 		hit(0.7)
 		flash(0.6, 0.2, kc)
 		_dust(b.position, kc, 18, 200)
@@ -625,7 +628,7 @@ func goal(e: Dictionary, line: String) -> void:
 	shout("%s  %d'" % [DB.people[p.id]["name"], e["minute"]], UI.GOLD, 44, -140)
 	shout(line, Color.WHITE, 40, 142)
 	if p.team == 0:
-		Snd.play("cheer")
+		Snd.play("roar")
 	await wait(1.7)
 	end()
 
@@ -683,10 +686,12 @@ func penalty(e: Dictionary) -> void:
 	b.power = 0
 	if e["ok"]:
 		Snd.play("goal")
+		Snd.play("roar" if good else "ooh")
 		flash()
 		shout("GOL!", UI.GOLD if good else UI.RED, 72, -60)
 	else:
 		Snd.play("save")
+		Snd.play("ooh")
 		if e["shot_dir"] == e["gk_dir"]:
 			tw().tween_property(b, "position", Vector2(-40, -200), 0.4)
 			shout("PARATO!", UI.GOLD if good else UI.RED, 64, -60)

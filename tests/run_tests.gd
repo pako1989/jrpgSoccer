@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1299,6 +1299,39 @@ func t_slots() -> bool:
 	game.options["diffs"] = []
 	game.use_slot(0)
 	game.new_game()
+	return true
+
+
+## Ogni suono chiamato dal codice e dalla storia esiste; le due tracce di una partita durano uguale.
+func t_audio() -> bool:
+	var snd: Node = root.get_node("Snd")
+	var rx := RegEx.create_from_string("Snd\\.(music|play)\\((.*)")
+	var word := RegEx.create_from_string("\"([a-z_0-9]+)\"")
+	var n := 0
+	for f in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd"):
+			continue
+		for m in rx.search_all(FileAccess.get_file_as_string("res://scripts/" + f)):
+			for w in word.search_all(m.get_string(2)):
+				var k := w.get_string(1)
+				if k in ["music", "id", "new", "round"] or db.teams.has(k):
+					continue
+				n += 1
+				check(ResourceLoader.exists("res://assets/audio/%s_%s.ogg" % ["mus" if m.get_string(1) == "music" else "sfx", k]), "suono %s in %s" % [k, f])
+	check(n > 50, "suoni trovati %d" % n)
+	for w in RegEx.create_from_string("@mus:([a-z_]+)").search_all(FileAccess.get_file_as_string("res://data/story.json")):
+		check(ResourceLoader.exists("res://assets/audio/mus_%s.ogg" % w.get_string(1)), "musica " + w.get_string(1))
+	for k in ["match", "boss", "world", "dream"]:
+		snd.music(k)
+		check(snd._mix != null and absf(snd._mix.get_sync_stream(0).get_length() - snd._mix.get_sync_stream(1).get_length()) < 0.002, "due tracce uguali " + k)
+		var cold: float = snd._mix.get_sync_stream_volume(1)
+		snd.heat(1.0)
+		for i in 40:
+			snd._process(0.05)
+		check(cold < -60.0 and snd._mix.get_sync_stream_volume(1) > -0.1, "la traccia calda sale " + k)
+	snd.music("town")
+	check(snd._mix == null and snd._heat == 0.0, "fuori dalla partita una traccia sola")
+	snd.music("")
 	return true
 
 

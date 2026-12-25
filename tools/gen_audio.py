@@ -1,7 +1,8 @@
-"""Musica chiptune ed effetti sonori originali, sintetizzati da zero."""
-import os, subprocess, sys
+"""Effetti sonori originali, sintetizzati da zero, e melodie dei primi brani.
+
+La musica del gioco la fa gen_music.py, che legge da qui accordi e melodie."""
+import os, subprocess
 import numpy as np
-from concurrent.futures import ThreadPoolExecutor
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'audio')
 SR = 32000
 rs = np.random.RandomState(1)
@@ -234,18 +235,13 @@ def sfx():
     n = int(3.2 * SR)
     tt = np.arange(n) / SR
     cr = noise(3.2, 1100, 0) * .23 * np.minimum(tt / .18, 1) * np.minimum((3.2 - tt) / 1.8, 1) * (1 + .25 * np.sin(tt * 19) * np.sin(tt * 7))
-    n2 = int(6 * SR)
-    amb = noise(6, 700, 0) * .06
-    f = np.linspace(0, 1, SR)
-    amb[:SR] = amb[:SR] * f + amb[-SR:] * (1 - f)
-    amb = amb[:-SR]
     k = drum('k')
     S = {
         'click': seq(['A5', 'E6'], .03, .5, .2, 1.5), 'back': seq(['E5', 'A4'], .035, .5, .2, 1.5), 'blip': seq(['B5'], .022, .5, .1, 1),
         'kick': pad((0, k * .9), (0, noise(.09, 3000, 45) * .4)), 'pass': pad((0, k * .5), (0, noise(.05, 4000, 70) * .25)),
         'power_kick': pad((0, k), (.02, noise(.7, 900, 5) * .55), (.02, sweep(900, 70, .6) * .8)),
         'whistle': wh, 'whistle3': pad((0, wh[:int(.25 * SR)]), (.32, wh[:int(.25 * SR)]), (.64, pad((0, wh), (.5, wh)))),
-        'cheer': cr, 'crowd': amb, 'dribble': pad((0, sweep(420, 900, .12)), (.1, sweep(500, 1200, .14))),
+        'dribble': pad((0, sweep(420, 900, .12)), (.1, sweep(500, 1200, .14))),
         'tackle': pad((0, noise(.22, 1200, 16) * .5), (.02, k * .8)), 'charge': sweep(110, 1500, .75) * .7,
         'save': pad((0, noise(.14, 1600, 26) * .6), (0, k)), 'fail': seq(['E4', 'D#4', 'D4', 'C#4'], .11, .5, .22),
         'levelup': seq(['C5', 'E5', 'G5', 'C6', 'E6', 'G6'], .075), 'learn': seq(['D5', 'A5', 'F#5', 'D6', 'A6'], .09),
@@ -258,7 +254,4 @@ def sfx():
 
 
 if __name__ == '__main__':
-    todo = (m_match, m_boss, m_title, m_hub, m_story, m_town, m_island, m_sad, m_win, sfx)
-    with ThreadPoolExecutor(4) as ex:
-        for f in [ex.submit(g) for g in todo if len(sys.argv) < 2 or g.__name__ in sys.argv[1:]]:
-            f.result()
+    sfx()

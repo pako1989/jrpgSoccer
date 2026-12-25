@@ -493,7 +493,19 @@ func _keys() -> Vector2:
 	return Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 
 
+## Quanto e' caldo il momento: pallone vicino a una porta, slancio, ultimi minuti in bilico.
+func _heat() -> float:
+	var near := absf(sim.ball.x / MatchSim.W - 0.5) * 2.0
+	var h := smoothstep(0.35, 0.85, near) * 0.75
+	if sim.surge[0] > 0.0 or sim.surge[1] > 0.0:
+		h = maxf(h, 0.8)
+	if sim.clock > 78.0 and absi(sim.score[0] - sim.score[1]) <= 1:
+		h = maxf(h, 0.55) + 0.2
+	return h
+
+
 func _sync(d: float) -> void:
+	Snd.heat(_heat())
 	for p: MatchSim.Player in _spr:
 		var s: Sprite2D = _spr[p]
 		s.position = p.pos
@@ -621,6 +633,8 @@ func _play(e: Dictionary) -> void:
 		"surge":
 			var ours: bool = e["team"] == 0
 			Snd.play("levelup")
+			if ours:
+				Snd.play("clap")
 			await _face("leo" if ours and sim.by_id(0, "leo") else e["p"].id, "SLANCIO!", "%s: tecniche a metà grinta!" % sim.names[e["team"]])
 			if not ours:
 				await _tip_once("slancio_loro", "Anche gli avversari hanno il loro slancio. Dura poco: difendi la porta e aspetta che passi.")
