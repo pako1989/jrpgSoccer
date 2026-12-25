@@ -18,12 +18,15 @@ class Walker extends Node2D:
 	var goal := Vector2.ZERO
 	var patrol := false
 	var wait := 0.0
+	var rest := "down"          # dove guarda quando non succede niente
+	var idle := randf_range(1.0, 6.0)
 	var story := false          # e' la prossima tappa della storia
 
 	func _init(who: String, at: Vector2, facing: String) -> void:
 		id = who
 		position = at
 		home = at
+		rest = facing
 		spr = Sprite2D.new()
 		DB.dress(spr, who, Vector2(0, -CELL.y / 2 + 3))
 		add_child(spr)
@@ -66,6 +69,7 @@ var world: Node2D             # tutto cio' che si muove con la telecamera
 var _sorted: Node2D
 var _marks: Node2D
 var _water: Node2D
+var life: MapLife              # uccelli, foglie, lucciole; null al chiuso
 var me: Walker
 var people: Array[Walker] = []
 var _solids: Array[Rect2] = []
@@ -168,6 +172,11 @@ func load_area(area: String, at: Vector2, dir: String) -> void:
 	_water = Node2D.new()
 	_water.draw.connect(_draw_water)
 	world.add_child(_water)
+	life = null
+	if MapLife.outdoors(area):
+		life = MapLife.new(self, _map)
+		world.add_child(life)
+		world.add_child(life.low)
 	_sorted = Node2D.new()
 	_sorted.y_sort_enabled = true
 	world.add_child(_sorted)
@@ -183,10 +192,14 @@ func load_area(area: String, at: Vector2, dir: String) -> void:
 	_sorted.add_child(me)
 	_marks = Node2D.new()
 	_marks.draw.connect(_draw_marks)
+	if life:
+		world.add_child(life.high)
 	world.add_child(_marks)
 	refresh()
 	me.position = _free_spot(at)
 	Game.pos = me.position
+	if life:
+		life.settle(_solids, _map["water"])
 	Snd.music(_map["music"])
 	_camera()
 	_fade.color.a = 1.0
@@ -360,6 +373,7 @@ func walk(v: Vector2, dt: float) -> void:
 func _people_walk(dt: float) -> void:
 	for w in people:
 		if not w.patrol:
+			_look_around(w, dt)
 			continue
 		if w.wait > 0.0 or w.position.distance_to(me.position) < 46.0:
 			w.wait = maxf(0.0, w.wait - dt)
@@ -374,6 +388,22 @@ func _people_walk(dt: float) -> void:
 			w.home = w.goal
 			w.goal = h
 			w.wait = randf_range(0.4, 1.6)
+
+
+## Chi sta fermo si guarda intorno, e si gira verso Leo quando passa.
+func _look_around(w: Walker, dt: float) -> void:
+	w.idle -= dt
+	if w.idle > 0.0:
+		return
+	if w.position.distance_to(me.position) < 72.0:
+		w.look_at_point(me.position)
+		w.idle = 0.5
+	elif w.dir != w.rest:
+		w.face(w.rest)
+		w.idle = randf_range(2.5, 7.0)
+	else:
+		w.face(["left", "right", "down"].pick_random())
+		w.idle = randf_range(0.8, 1.8)
 
 
 func _camera() -> void:
@@ -492,6 +522,9 @@ static func tells_new(lines: Array) -> bool:
 			for o: Dictionary in l["opts"]:
 				if tells_new(o["then"]):
 					return true
+		elif l.has("drill"):
+			if tells_new(l["good"] + l["ok"]):
+				return true
 		elif tells_new(l["then"] if Game.cond(l["if"]) else l["else"]):
 			return true
 	return false
@@ -546,7 +579,7 @@ func _diary() -> void:
 	var v := UI.vbox(5)
 	p.add_child(v)
 	var title := "Storia completata" if Game.finished() else "Capitolo %d di %d: %s" % [Game.chapter + 1, DB.chapters.size(), DB.chapters[Game.chapter]["title"]]
-	v.add_child(UI.label(title, 26, UI.GOLD))
+	v.add_child(UI.label(title + ("" if Game.season == 1 else "  (stagione %d)" % Game.season), 26, UI.GOLD))
 	var sc := UI.scroll()
 	sc.custom_minimum_size = Vector2(520, 200)
 	v.add_child(sc)
@@ -575,9 +608,10 @@ func _diary() -> void:
 			l.add_child(hb)
 	var foot := UI.hbox(8)
 	v.add_child(foot)
-	foot.add_child(UI.button("Album dei ricordi", func() -> void:
+	foot.add_child(UI.button("Album" if Awards.waiting() == 0 else "Album (%d)" % Awards.waiting(), func() -> void:
 		Game.save_game()
-		get_parent().show_screen(AlbumScreen.new()), Vector2(230, 42), Color("8a5bd0")))
+		get_parent().show_screen(AlbumScreen.new()), Vector2(150, 42), Color("8a5bd0")))
+	foot.add_child(UI.button("Guida", func() -> void: add_child(GuidePanel.new()), Vector2(150, 42), Color("3f6fc0")))
 	foot.add_child(UI.button("Chiudi", _close_diary, Vector2(200, 42), Color("5a648c")))
 	for b: Button in foot.get_children():
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL

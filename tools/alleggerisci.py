@@ -36,8 +36,8 @@ def param(f, kw):
 
 n = 0
 for f in glob.glob(R + '/assets/field_hd/*.webp.import'):
-    n += param(f, {'compress/mode': 1, 'compress/lossy_quality': 0.6, 'process/size_limit': 0 if os.path.basename(f).split('.')[0] in walk else 1152})
+    n += param(f, {'compress/mode': 1, 'compress/lossy_quality': 0.45, 'process/size_limit': 0 if os.path.basename(f).split('.')[0] in walk else 1152})
 for d in ('portraits_hd', 'heads'):
     for f in glob.glob(f'{R}/assets/{d}/*.webp.import'):
-        n += param(f, {'compress/lossy_quality': 0.75})
+        n += param(f, {'compress/lossy_quality': 0.65})
 print(n, 'immagini da reimportare')

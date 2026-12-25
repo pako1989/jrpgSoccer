@@ -581,6 +581,8 @@ func save(e: Dictionary) -> void:
 		flash(0.9, 0.3)
 		hit(1.0)
 		Snd.play("goal")
+		if e["p"].team == 1:
+			Snd.play("ooh")
 		t = tw()
 		t.tween_property(net, "scale:x", net.scale.y * 1.25, 0.08)
 		t.tween_property(net, "scale:x", net.scale.y, 0.3).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
@@ -590,6 +592,7 @@ func save(e: Dictionary) -> void:
 		await wait(1.0)
 	else:
 		Snd.play("save")
+		Snd.play("ooh")
 		hit(0.7)
 		flash(0.6, 0.2, kc)
 		_dust(b.position, kc, 18, 200)
@@ -609,25 +612,89 @@ func save(e: Dictionary) -> void:
 	end()
 
 
+## L'esultanza: per i nostri arrivano i compagni e piovono coriandoli, per gli altri si fa in fretta.
 func goal(e: Dictionary, line: String) -> void:
 	var p: MatchSim.Player = e["p"]
+	var ours := p.team == 0
 	begin(1.0)
-	var col := Color((Game.club() if p.team == 0 else DB.teams[DB.people[p.id]["team"]])["shirt"])
+	var club: Dictionary = Game.club() if ours else DB.teams[DB.people[p.id]["team"]]
+	var col := Color(club["shirt"])
 	_energy(1.0, col.darkened(0.45), col.lightened(0.45), 1.0)
 	_spd_target = 1.0
-	var s := _spr(p.id, "win", -size.x * 0.24)
-	var t := tw().set_loops(3)
+	var x := -size.x * (0.2 if ours else 0.24)
+	var s := _spr(p.id, "win", x)
+	_cheer(s, 0.0)
+	var f := UI.pic(DB.portrait(p.id, "happy"), Vector2(224, 224))
+	f.position = Vector2(size.x, size.y - 270)
+	_text.add_child(f)
+	tw().tween_property(f, "position:x", size.x - 262, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	shout("%s  %d'" % [DB.people[p.id]["name"], e["minute"]], UI.GOLD, 44, -140)
+	if e.get("assist"):
+		shout("Assist di %s" % e["assist"].short, UI.CREAM, 24, -104)
+	shout(line, Color.WHITE, 40, 142)
+	if not ours:
+		await wait(1.6)
+		end()
+		return
+	Snd.play("roar")
+	await wait(0.3)
+	flash(0.5, 0.2, col.lightened(0.6))
+	_energy(0.0)
+	_spd_target = 0.0
+	_confetti([col, Color(club["trim"]), UI.GOLD])
+	if p.goals > 1:
+		shout("DOPPIETTA!" if p.goals == 2 else ("TRIPLETTA!" if p.goals == 3 else "%d GOL!" % p.goals), Color("ff8a3a"), 42, 96)
+	var mates: Array = e.get("mates", [])
+	for i in mates.size():
+		_join(mates[i].id, x + [-74.0, 72.0, -140.0][i], -1.0 if i != 1 else 1.0, i * 0.1)
+	await wait(1.9)
+	end()
+
+
+## Salta sul posto finche' dura la scena.
+func _cheer(s: Sprite2D, delay: float) -> void:
+	var t := s.create_tween().set_loops(8)
+	t.tween_interval(delay + 0.01)
 	t.tween_property(s, "position:y", GROUND - 36, 0.17).set_ease(Tween.EASE_OUT)
 	t.tween_property(s, "position:y", GROUND, 0.17).set_ease(Tween.EASE_IN)
-	var f := UI.pic(DB.portrait(p.id, "happy"), Vector2(224, 224))
-	f.position = Vector2(size.x - 262, size.y - 270)
-	_text.add_child(f)
-	shout("%s  %d'" % [DB.people[p.id]["name"], e["minute"]], UI.GOLD, 44, -140)
-	shout(line, Color.WHITE, 40, 142)
-	if p.team == 0:
-		Snd.play("cheer")
-	await wait(1.7)
-	end()
+
+
+## Un compagno arriva di corsa e salta anche lui.
+func _join(id: String, x: float, side: float, delay: float) -> void:
+	var s := _spr(id, "run0", side * size.x * 0.62, side > 0.0)
+	_stage.move_child(s, 0)
+	s.set_meta("off", randi() % 4)
+	_run.append(s)
+	var t := s.create_tween()
+	t.tween_interval(delay + 0.01)
+	t.tween_property(s, "position:x", x, 0.42).set_ease(Tween.EASE_OUT)
+	t.tween_callback(func() -> void:
+		_run.erase(s)
+		_pose(s, "win")
+		_cheer(s, delay * 0.6))
+
+
+func _confetti(cols: Array) -> void:
+	for c: Color in cols:
+		var p := CPUParticles2D.new()
+		p.position = Vector2(0, -size.y / 2 - 20)
+		p.amount = 34
+		p.lifetime = 2.4
+		p.preprocess = 0.5
+		p.emission_shape = CPUParticles2D.EMISSION_SHAPE_RECTANGLE
+		p.emission_rect_extents = Vector2(size.x / 2, 10)
+		p.direction = Vector2(0, 1)
+		p.spread = 30
+		p.gravity = Vector2(0, 70)
+		p.initial_velocity_min = 60
+		p.initial_velocity_max = 150
+		p.angular_velocity_min = -300
+		p.angular_velocity_max = 300
+		p.angle_max = 180
+		p.scale_amount_min = 4.0
+		p.scale_amount_max = 7.0
+		p.color = c
+		_stage.add_child(p)
 
 
 func banner(text: String, sub := "", t := 1.3) -> void:
@@ -683,10 +750,12 @@ func penalty(e: Dictionary) -> void:
 	b.power = 0
 	if e["ok"]:
 		Snd.play("goal")
+		Snd.play("roar" if good else "ooh")
 		flash()
 		shout("GOL!", UI.GOLD if good else UI.RED, 72, -60)
 	else:
 		Snd.play("save")
+		Snd.play("ooh")
 		if e["shot_dir"] == e["gk_dir"]:
 			tw().tween_property(b, "position", Vector2(-40, -200), 0.4)
 			shout("PARATO!", UI.GOLD if good else UI.RED, 64, -60)

@@ -5,9 +5,11 @@ extends Control
 const TROPHIES := [["Coppa dei Due Mari", "ch>=5", "ffd84a"], ["Torneo delle Stelle", "fine", "9ad8ff"], ["Mondiale giovanile", "fine2", "ffb04a"], ["Una notte con la cometa", "sogno", "e0cc9e"]]
 
 static var _tab := 0
+static var _team := 0         # squadra aperta nelle carte
 static var _at := 0            # dove si era arrivati a scorrere
 var _body: Control
 var _sc: ScrollContainer
+var _zoom: Control             # carta aperta da vicino
 
 
 func _ready() -> void:
@@ -37,9 +39,9 @@ func _refresh() -> void:
 	var top := UI.hbox(8)
 	v.add_child(top)
 	top.add_child(UI.button("Indietro", back, Vector2(100, 38), Color("5a648c")))
-	var names := ["Ricordi", "Primati"]
+	var names := ["Ricordi", "Primati", "Carte", "Traguardi" if Awards.waiting() == 0 else "Traguardi (%d)" % Awards.waiting()]
 	for i in names.size():
-		top.add_child(UI.button(names[i], _set_tab.bind(i), Vector2(120, 38), UI.ORANGE if i == _tab else Color("3f6fc0")))
+		top.add_child(UI.button(names[i], _set_tab.bind(i), Vector2(112 if i < 3 else 140, 38), UI.ORANGE if i == _tab else Color("3f6fc0")))
 	_sc = UI.scroll()
 	_sc.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	v.add_child(_sc)
@@ -48,8 +50,12 @@ func _refresh() -> void:
 	_sc.add_child(l)
 	if _tab == 0:
 		_memories(l)
-	else:
+	elif _tab == 1:
 		_records(l)
+	elif _tab == 2:
+		_cards(l)
+	else:
+		_awards(l)
 	_scroll.call_deferred()
 
 
@@ -71,7 +77,7 @@ static func before(c: int) -> Array:
 func _memories(l: Control) -> void:
 	for c in DB.chapters.size():
 		var ch: Dictionary = DB.chapters[c]
-		if c >= Game.chapter:
+		if c >= Game.chapter and Game.season == 1:
 			_row(l, "", "Capitolo %d: ???" % (c + 1), [])
 			continue
 		var t: Dictionary = DB.teams[ch["opponent"]]
@@ -113,7 +119,7 @@ func _watch(lines: Array, title: String) -> void:
 func _records(l: Control) -> void:
 	var tr := _line(l)
 	for x: Array in TROPHIES:
-		if Game.cond(x[1]):
+		if Game.cond(x[1]) or Game.season > 1 and x[1] != "sogno":
 			tr.add_child(_trophy(x[0], Color(x[2])))
 	if Game.stars > 0:
 		tr.add_child(_trophy("Coppa della Cometa, stella %d" % Game.stars, Color("c8a0ff")))
@@ -132,6 +138,8 @@ func _records(l: Control) -> void:
 			masters += int(t in Game.roster[id]["techs"] and Game.grade(id, t) == 3)
 			if n > best[2]:
 				best = [id, t, n]
+	if Game.season > 1:
+		_fact(l, "Stagione", str(Game.season))
 	_fact(l, "Partite", "%d vinte, %d perse" % [Game.wins, Game.losses])
 	_fact(l, "Gol segnati", str(total))
 	if best[2] > 0:
@@ -180,4 +188,184 @@ func _trophy(text: String, col: Color) -> Control:
 
 
 func back() -> void:
+	if is_instance_valid(_zoom):
+		_zoom.queue_free()
+		_zoom = null
+		return
 	get_parent().to_map()
+
+
+# ---------------------------------------------------------------- traguardi
+
+## Prima quelli con un premio da ritirare, poi i piu' vicini.
+func _awards(l: Control) -> void:
+	var list: Array = Awards.LIST.duplicate()
+	var near := func(a: Array) -> float:
+		var got := Awards.reached(a)
+		if got > Awards.taken(a[0]):
+			return 2.0
+		return -1.0 if got == 3 else minf(1.0, Awards.value(a[0]) / float(a[3][got]))
+	list.sort_custom(func(a: Array, b: Array) -> bool: return near.call(a) > near.call(b))
+	for a: Array in list:
+		var got := Awards.reached(a)
+		var pay := got > Awards.taken(a[0])
+		var step := mini(Awards.taken(a[0]) if pay else got, 2)
+		var h := _line(l)
+		h.add_child(_medal(got))
+		var v := UI.vbox(-2)
+		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		h.add_child(v)
+		v.add_child(UI.label(a[1], 20, UI.GOLD if got == 3 else UI.CREAM))
+		v.add_child(UI.label(a[2] % a[3][step], 17, UI.GREY.lightened(0.3)))
+		if pay:
+			var b := UI.button("Ritira", _claim.bind(a), Vector2(110, 40), Color("35a86a"))
+			b.mouse_filter = Control.MOUSE_FILTER_PASS
+			h.add_child(b)
+		elif got == 3:
+			h.add_child(UI.label("Completo", 19, UI.GREEN))
+		else:
+			var r := UI.vbox(2)
+			r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			r.alignment = BoxContainer.ALIGNMENT_CENTER
+			h.add_child(r)
+			var n := UI.label("%d / %d" % [Awards.value(a[0]), a[3][got]], 18)
+			n.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			r.add_child(n)
+			r.add_child(UI.bar(Awards.value(a[0]), a[3][got], Awards.METAL[got], Vector2(120, 8)))
+			var c := UI.label("+%d" % Awards.COINS[got], 18, UI.GOLD)
+			c.custom_minimum_size.x = 48
+			c.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+			h.add_child(c)
+
+
+func _claim(a: Array) -> void:
+	_at = _sc.scroll_vertical
+	var c := Awards.claim(a)
+	Game.save_game()
+	Snd.play("levelup")
+	_refresh()
+	var l := UI.label("+%d monete" % c, 40, UI.GOLD, 10)
+	add_child(l)
+	l.reset_size()
+	l.position = (size - l.size) / 2
+	var t := l.create_tween()
+	t.tween_property(l, "position:y", l.position.y - 50, 0.9).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(l, "modulate:a", 0.0, 0.4).set_delay(0.5)
+	t.tween_callback(l.queue_free)
+
+
+## Tre medaglie in fila: quelle vinte sono accese.
+func _medal(n: int) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(66, 34)
+	c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	c.draw.connect(func() -> void:
+		for i in 3:
+			var o := Vector2(12 + i * 21, 19)
+			var col: Color = Awards.METAL[i] if i < n else Color("33406a")
+			c.draw_colored_polygon(PackedVector2Array([o + Vector2(-6, -18), o + Vector2(6, -18), o + Vector2(3, -6), o + Vector2(-3, -6)]), Color("c0403a") if i < n else Color("2a3560"))
+			c.draw_circle(o, 9.5, col.darkened(0.35))
+			c.draw_circle(o, 7.5, col))
+	return c
+
+
+# ---------------------------------------------------------------- carte
+
+func _turn(d: int) -> void:
+	_team = posmod(_team + d, Cards.teams().size())
+	_at = 0
+	Snd.play("click")
+	_refresh()
+
+
+## Una squadra alla volta: undici carte, quelle che mancano sono sagome.
+func _cards(l: Control) -> void:
+	var team: String = Cards.teams()[_team]
+	var ids := Cards.ids(team)
+	var n := Cards.have(team)
+	var total := 0
+	for t: String in Cards.teams():
+		total += Cards.have(t)
+	var h := _line(l)
+	h.add_child(UI.button("<", _turn.bind(-1), Vector2(52, 40), Color("8a5bd0")))
+	var t := UI.label("%s  %d/11" % [DB.teams[team]["name"], n] if n > 0 else "Squadra misteriosa", 21, UI.GOLD if n == 11 else UI.CREAM)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	t.clip_text = true
+	h.add_child(t)
+	h.add_child(UI.label("Tutte: %d/%d" % [total, Cards.teams().size() * 11], 18, UI.GREY.lightened(0.3)))
+	h.add_child(UI.button(">", _turn.bind(1), Vector2(52, 40), Color("8a5bd0")))
+	var g := HFlowContainer.new()
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
+	g.alignment = FlowContainer.ALIGNMENT_CENTER
+	g.mouse_filter = Control.MOUSE_FILTER_PASS
+	l.add_child(g)
+	for id: String in ids:
+		var c := Cards.make(id, 94, Game.cards.has(id))
+		c.mouse_filter = Control.MOUSE_FILTER_PASS
+		if Game.cards.has(id):
+			var b := Button.new()          # tutta la carta si tocca
+			b.flat = true
+			b.focus_mode = Control.FOCUS_NONE
+			b.mouse_filter = Control.MOUSE_FILTER_PASS
+			b.pressed.connect(_detail.bind(id))
+			for st in ["normal", "hover", "pressed"]:
+				b.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+			c.add_child(b)
+		g.add_child(c)
+	if n < 11:
+		var tip := UI.label("Batti questa squadra, anche in amichevole, per trovare le carte che mancano." if n > 0 else "Le carte arrivano dopo la prima partita contro di loro.", 18, UI.GREY.lightened(0.3))
+		tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		l.add_child(tip)
+
+
+## La carta da vicino, con le statistiche al livello della squadra.
+func _detail(id: String) -> void:
+	Snd.play("click")
+	var p: Dictionary = DB.people[id]
+	var team: Dictionary = DB.teams[p["team"]]
+	var lv := int(team["level"])
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.1, 0.85)
+	add_child(UI.full(dim))
+	_zoom = dim
+	var cc := CenterContainer.new()
+	dim.add_child(UI.full(cc))
+	var h := UI.hbox(14)
+	cc.add_child(h)
+	var big := Cards.make(id, 220)
+	big.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	h.add_child(big)
+	var pc := PanelContainer.new()
+	pc.custom_minimum_size.x = 320
+	h.add_child(pc)
+	var v := UI.vbox(2)
+	pc.add_child(v)
+	v.add_child(UI.label(p["name"], 24, UI.GOLD))
+	v.add_child(UI.label("%s, livello %d" % [DB.ROLE_NAMES[p["role"]], lv], 18, Color("7ac0ff")))
+	var st := DB.stats_at(id, lv)
+	var top := 1
+	for s: String in st:
+		if s != "gri":
+			top = maxi(top, st[s])
+	for s: String in DB.STATS:
+		if s == "gri" or (s == "par") != (p["role"] == "GK") and (s == "par" or s in ["dri", "tir"]):
+			continue
+		var r := UI.hbox(8)
+		var a := UI.label(DB.STAT_NAMES[s], 17)
+		a.custom_minimum_size.x = 100
+		r.add_child(a)
+		var b := UI.bar(st[s], top, UI.GOLD if st[s] == top else Color("7ac0ff"), Vector2(130, 9))
+		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		r.add_child(b)
+		r.add_child(UI.label(str(st[s]), 17))
+		v.add_child(r)
+	var te: Array = DB.techs_at(id, lv).map(func(t: String) -> String: return DB.techs[t]["name"])
+	if not te.is_empty():
+		var tl := UI.label(", ".join(te), 18, UI.GREEN)
+		tl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(tl)
+	v.add_child(UI.button("Chiudi", back, Vector2(140, 40), Color("5a648c")))

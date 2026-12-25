@@ -30,8 +30,9 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter", "life"]:
 		if want.is_empty() or t in want:
+			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
 	quit()
 
@@ -339,6 +340,8 @@ func s_match(m: Control) -> void:
 func scene(m: Control, team: String) -> Array:
 	var v := await mk(m, team)
 	v._quit = true
+	for k in ["scatto", "tempismo", "slancio"]:
+		game.flags["regola_" + k] = 1
 	await secs(1.5)
 	return [v, v.sim, v._cut]
 
@@ -399,9 +402,14 @@ func s_save(m: Control) -> void:
 	await secs(0.85)
 	await snap("goal_1")
 	await secs(1.2)
-	x[2].goal({"p": leo, "team": 0, "minute": 23}, "COMETE 1 - 0 FALCO NERO")
-	await secs(0.6)
+	leo.goals = 2
+	x[2].goal({"p": leo, "team": 0, "minute": 23, "assist": s.by_id(0, "nico"), "mates": [s.by_id(0, "nico"), s.by_id(0, "mira"), s.by_id(0, "omar")]}, "COMETE 2 - 0 FALCO NERO")
+	await secs(1.3)
 	await snap("goal_2")
+	await secs(1.5)
+	x[2].goal({"p": c, "team": 1, "minute": 41, "assist": null, "mates": []}, "COMETE 2 - 1 FALCO NERO")
+	await secs(0.7)
+	await snap("goal_3")
 
 
 func s_aerial(m: Control) -> void:
@@ -510,6 +518,316 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_slots(m: Control) -> void:
+	for i in 2:
+		game.use_slot(i)
+		game.new_game()
+		game.chapter = [7, 15][i]
+		game.season = i + 1
+		game.wins = 9 + i * 14
+		game.save_game()
+	var t := await go(m, cls("title_screen").new())
+	await snap("slots_titolo")
+	t._slots()
+	await secs(0.3)
+	await snap("slots")
+	for i in 2:
+		game.erase(i)
+	game.use_slot(0)
+
+
+func s_radio(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	game.tutorial_done = true
+	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
+	m.play_match("tigri", 5, true)
+	await secs(0.5)
+	var v: Control = m._screen
+	v.autoplay = true
+	for i in 200:
+		if v._radio.modulate.a > 0.9 and not v._busy:
+			break
+		await secs(0.1)
+	await snap("radio_1")
+	await secs(4.0)
+	for i in 300:
+		if v._radio.modulate.a > 0.9 and not v._busy:
+			break
+		await secs(0.1)
+	await snap("radio_2")
+	v.add_child(cls("options_panel").new())
+	await secs(0.2)
+	await snap("radio_opzioni")
+
+
+func s_stadium(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	game.tutorial_done = true
+	var i := 0
+	for t in ["tigri", "lupi", "auravia"]:
+		i += 1
+		game.flags["stile_" + t] = 1
+		game.flags["regola_scatto"] = 1
+		game.flags["meteo_neve"] = 1
+		m.play_match(t, 5 * i, true)
+		await secs(0.6)
+		var v: Control = m._screen
+		v.autoplay = true
+		await secs(1.5)
+		v._quit = true
+		root.get_node("Snd").heat([0.0, 0.7, 1.0][i - 1])
+		if i > 1:
+			v._stands.cheer(0)
+		v.sim.ball = Vector2([500, 900, 1300][i - 1], 30 if i != 2 else 940)
+		v.sim.carrier.pos = v.sim.ball
+		v.sim.carrier = null
+		await secs(1.6)
+		await snap("stadio_%d" % i)
+
+
+func s_versus(m: Control) -> void:
+	game.new_game()
+	for x: Array in [["lupi", 7], ["auravia", 14]]:
+		game.chapter = x[1]
+		game.recruit()
+		game.tutorial_done = true
+		m.play_match(x[0], 30, false)
+		await secs(2.0)
+		await snap("versus_" + x[0])
+		m._screen._quit = true
+		await secs(3.0)
+
+
+func s_life(m: Control) -> void:
+	game.new_game()
+	game.flags["sa_camminare"] = 1
+	var s := await at(m, 2, 2, "paese", 760, 500)
+	var l: Object = s.life
+	for i in l.birds.size():
+		l.birds[i].home = s.me.position + Vector2(-90 + (i % 4) * 24, 40 + (i / 4) * 22)
+		l.birds[i].pos = l.birds[i].home
+		l.birds[i].left = i % 3 == 0
+	l._gull = 5.2
+	l._gull_dir = 1.0
+	l._gull_y = s.me.position.y - 60
+	s.set_process(false)
+	await snap("viva_1")
+	s.me.position += Vector2(-60, 20)
+	await secs(0.35)
+	await snap("viva_2")
+
+
+func s_banter(m: Control) -> void:
+	game.new_game()
+	game.chapter = 8
+	game.tutorial_done = true
+	game.flags["regola_scatto"] = 1
+	game.flags["stile_lupi"] = 1
+	for w: String in db.weather:
+		game.flags["meteo_" + w] = 1
+	m.play_match("lupi", 12, true)
+	await secs(0.8)
+	var v: Object = m._screen
+	while v._busy:
+		await process_frame
+	v._hud.get_node("Obiettivi").free()
+	v.sim._duel_cd = 9.0
+	v._talk._show("lup4", "goal")
+	await secs(0.3)
+	await snap("battuta")
+	await go(m, cls("title_screen").new())
+	m._screen._open(cls("options_panel").new())
+	await secs(0.3)
+	await snap("battuta_opzioni")
+
+
+func s_dash(m: Control) -> void:
+	game.new_game()
+	game.chapter = 8
+	game.recruit()
+	game.tutorial_done = true
+	game.flags["regola_scatto"] = 1
+	for w: String in db.weather:
+		game.flags["meteo_" + w] = 1
+	game.flags["stile_lupi"] = 1
+	game.flags["regola_scatto"] = 1
+	m.play_match("lupi", 12, true)
+	await secs(0.8)
+	var v: Object = m._screen
+	while v._busy:
+		await process_frame
+	v.sim._duel_cd = 9.0
+	v._joy_id = 0
+	v._joy_from = Vector2(110, 250)
+	v._joy = Vector2(1, 0.2)
+	v.sim.start_dash(0)
+	await secs(0.4)
+	await snap("scatto")
+
+
+func s_timing(m: Control) -> void:
+	for x: Array in [["leo", false, 0.6, 9.0], ["dario", true, 1.13, 1.0]]:
+		var r: Control = cls("timing_ring").new()
+		r.who = x[0]
+		r.keeper = x[1]
+		m._screen.add_child(r)
+		r.set_process(false)
+		r._t = x[2]
+		if x[3] == 1.0:
+			r._judge("perfect")
+			r._pop = 0.6
+		r._ring.queue_redraw()
+		await snap("tempo_" + x[0])
+		r.queue_free()
+	await go(m, cls("title_screen").new())
+	m._screen._open(cls("options_panel").new())
+	await secs(0.3)
+	await snap("tempo_opzioni")
+
+
+func s_held(m: Control) -> void:
+	game.new_game()
+	game.chapter = 8
+	game.recruit()
+	game.tutorial_done = true
+	cls("versus").skip = true
+	m.play_match("lupi", 12, true)
+	await secs(2.5)
+	var s: Object = m._screen.sim
+	s.score = [2, 1]
+	s.half = 2
+	s.clock = 63.0
+	s.events.clear()
+	game.save_game()
+	m._screen.keep()
+	m.title()
+	await secs(1.0)
+	m._screen._continue()
+	await secs(0.3)
+	await snap("ripresa_chiede")
+	m._screen._panel.yes.emit()
+	await secs(1.3)
+	await snap("ripresa_banner")
+	await secs(2.5)
+	await snap("ripresa_campo")
+
+
+func s_daily(m: Control) -> void:
+	game.new_game()
+	game.chapter = 8
+	game.stage = "match"
+	game.daily = {"day": "", "team": "lupi", "won": Time.get_date_string_from_unix_time(int(Time.get_unix_time_from_system()) - 86400), "streak": 3}
+	var h := await go(m, cls("hub_screen").new())
+	await snap("sfida_menu")
+	h._daily()
+	await secs(0.3)
+	await snap("sfida")
+
+
+func s_packs(m: Control) -> void:
+	game.new_game()
+	seed(4)
+	var x := await scene(m, "lupi")
+	x[1].score = [3, 1]
+	x[1].phase = 3
+	game.cards = {"lup1": 1, "lup2": 1, "lup4": 1, "lup7": 1, "lup9": 2, "vol3": 1, "vol5": 1}
+	var r: Control = cls("result_screen").new()
+	r.setup(x[1], 19, true)
+	await go(m, r)
+	r.back()
+	await secs(2.4)
+	await snap("carte_bustina")
+	var a := await go(m, cls("album_screen").new())
+	a._team = 6
+	a._set_tab(2)
+	await secs(0.3)
+	await snap("carte_album")
+	a._detail("lup4")
+	await secs(0.3)
+	await snap("carte_scheda")
+	a._tab = 0
+	a._team = 0
+
+
+func s_guide(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	game.tutorial_done = true
+	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
+	await go(m, cls("hub_screen").new())
+	var o: Control = cls("options_panel").new()
+	m._screen.add_child(o)
+	await secs(0.3)
+	await snap("guida_opzioni")
+	m.play_match("tigri", 5, true)
+	await secs(3.0)
+	m._screen._busy = false
+	m._screen._on_pause()
+	await secs(0.3)
+	await snap("guida_pausa")
+	m._screen.add_child(cls("guide_panel").new())
+	await secs(0.3)
+	await snap("guida_partita")
+	var s := await at(m, 5, 0, "paese", 800, 480)
+	s._diary()
+	await secs(0.3)
+	await snap("guida_diario")
+
+
+func s_mapdrill(m: Control) -> void:
+	game.new_game()
+	game.flags["sa_camminare"] = 1
+	game.chapter = 12
+	game.fx_apply(["!flag:toni", "!flag:edda", "!flag:lara", "!flag:saverio", "!flag:pic1", "!flag:pic_c", "!flag:pic_r", "!flag:pic_s", "!flag:zoe1"])
+	for x: Array in [["zoe", "paese", 500, 590], ["faro", "porto", 1090, 330]]:
+		var s := await at(m, 12, 0, x[1], x[2], x[3])
+		await snap("md_mappa_" + x[0])
+		s.talk(cls("map_screen").lines_for(x[0]))
+		await secs(0.4)
+		var st: Control = s.get_child(-1)
+		while st.stage == null:
+			if st.choosing():
+				st.choose(0)
+			st.advance()
+			await process_frame
+		await snap("md_carta_" + x[0])
+		st.stage.get_node("Card").queue_free()
+		st.stage.game.start()
+		await secs(1.5)
+		await snap("md_gioco_" + x[0])
+		st.stage.game.points = 6
+		st.stage.game.finish()
+		await secs(1.4)
+		await snap("md_dopo_" + x[0])
+
+
+func s_season(m: Control) -> void:
+	game.new_game()
+	game.chapter = db.chapters.size()
+	var h := await go(m, cls("hub_screen").new())
+	await snap("stagione_menu")
+	h._season()
+	await secs(0.3)
+	await snap("stagione_conferma")
+
+
+func s_weather(m: Control) -> void:
+	game.new_game()
+	game.tutorial_done = true
+	for k: String in ["pioggia", "vento", "neve", "nebbia", "caldo"]:
+		game.flags["meteo_" + k] = 1
+		var v: Control = cls("match_view").new()
+		var su: GDScript = cls("match_setup")
+		v.setup(su.ours(), su.enemy("tigri", 5), {"weather": k, "seed": 4})
+		await go(m, v)
+		await secs(3.2)
+		await snap("meteo_" + k)
+
+
 func s_album(m: Control) -> void:
 	game.new_game()
 	game.chapter = db.chapters.size()
@@ -532,6 +850,11 @@ func s_album(m: Control) -> void:
 	s._sc.scroll_vertical = 999
 	await secs(0.2)
 	await snap("album_primati2")
+	game.tally = {"saves": 44, "duels": 212, "assists": 21, "tech": 38, "clean": 9, "hat": 4, "big": 16, "perfect": 31}
+	game.awards = {"wins": 1, "goals": 2, "saves": 1}
+	s._set_tab(3)
+	await secs(0.3)
+	await snap("album_traguardi")
 	s._set_tab(0)
 
 
@@ -541,6 +864,7 @@ func s_bans(m: Control) -> void:
 	game.recruit()
 	game.banned = ["bruno"]
 	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
 	await go(m, cls("squad_screen").new())
 	m._screen._sel = "bruno"
 	m._screen._refresh()
@@ -749,7 +1073,7 @@ func s_tactics(m: Control) -> void:
 ## Minigiochi dentro la storia.
 func s_storydrill(m: Control) -> void:
 	game.new_game()
-	for x: Array in [[0, 1, 2.0], [1, 1, 1.0], [12, 0, 3.0], [11, 2, 0.3], [4, 1, 1.3], [5, 2, 1.5], [6, 1, 0.3], [7, 2, 0.4], [9, 2, 1.0]]:
+	for x: Array in [[0, 1, 2.0], [1, 1, 1.0], [12, 0, 3.0], [11, 2, 0.3], [4, 1, 1.3], [5, 2, 1.5], [6, 1, 0.3], [7, 2, 0.4], [9, 2, 1.0], [10, 4, 1.5], [13, 1, 1.0], [14, 2, 0.3]]:
 		var s: Control = cls("story_screen").new()
 		s.setup(db.chapters[x[0]]["steps"][x[1]]["lines"])
 		await go(m, s)

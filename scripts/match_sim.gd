@@ -31,6 +31,9 @@ const THROW := 330.0          # quanto lontano arriva una rimessa con le mani
 const MIN_TEAM := 9           # sotto questo numero l'arbitro perdona: niente partite senza squadra
 const SURGE := 14.0           # secondi di corsa che dura uno slancio
 const FLOW := {"duel": 13.0, "tech": 6.0, "save": 20.0, "block": 12.0, "goal": 8.0, "hurt": 30.0}      # quanto riempie la barra
+const DASH := 1.1              # secondi di uno scatto
+const DASH_CD := 4.5           # riposo prima del prossimo
+const DASH_COST := 0.035       # energia spesa
 const GRADE := 0.05           # quanto rende in piu' una tecnica per ogni grado
 const DUO_COST := 16.0        # grinta che ci mette il compagno
 
@@ -48,6 +51,7 @@ class Player:
 	var face := Vector2.RIGHT
 	var moving := false
 	var stun := 0.0
+	var dash := 0.0           # secondi di scatto rimasti
 	var fresh := 1.0          # energia: cala correndo, 0-1
 	var drift := 0.0          # quanto anticipa o ritarda sulla linea del fuorigioco
 	var tire := 1.0           # quanto in fretta si stanca
@@ -60,6 +64,7 @@ class Player:
 	var grade := 1            # grado di quelle non elencate
 	var used := {}            # quante volte ha usato ogni tecnica
 	var goals := 0
+	var assists := 0
 	var duels := 0
 	var saves := 0
 	var yellow := 0
@@ -86,7 +91,7 @@ var possession: Array = [0.0, 0.0]
 var pens: Dictionary = {}
 var stats := {"fouls": [0, 0], "corners": [0, 0], "offsides": [0, 0], "yellow": [0, 0], "red": [0, 0], "throws": [0, 0]}
 
-var feats := {"tech": 0, "duo": 0, "air": 0, "early": 0, "glove": 0}      # imprese della squadra 0, per gli obiettivi
+var feats := {"tech": 0, "duo": 0, "air": 0, "early": 0, "glove": 0, "perfect": 0}      # imprese della squadra 0, per gli obiettivi
 
 var bench: Array = [[], []]       # riserve che possono ancora entrare
 var off: Array = [[], []]         # giocatori sostituiti
@@ -97,10 +102,18 @@ var ai_tech := 1.0                # quanto l'avversario usa le tecniche
 var flow: Array = [0.0, 0.0]      # barra dello slancio, 0-100
 var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 
+var dash_cd: Array = [0.0, 0.0]   # riposo dopo lo scatto
+
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
 var tactic: Array = ["equilibrio", "equilibrio"]      # vedi data/tactics.json
 var _tac: Array = [{}, {}]
+var rule := ""                    # regola speciale della sfida del giorno, vedi Daily
+var weather := "sereno"           # vedi data/weather.json
+var _sky: Dictionary = {}
+var wind := 0                     # squadra con il vento alle spalle nel primo tempo
 var used := {"dribble": 0.0, "pass": 0.0, "shot": 0.0}      # mosse del giocatore nei duelli, le ultime contano di piu'
+
+var fed := ["", ""]              # ultimo passaggio riuscito: chi ha il pallone e chi gliel'ha dato
 
 var _duel: Dictionary = {}
 var _shot: Dictionary = {}
@@ -135,6 +148,90 @@ func setup(t0: Dictionary, t1: Dictionary, seed_ := 0) -> void:
 		off[t] = []
 		sent[t] = []
 	_kickoff(0)
+
+
+## Applica la regola della sfida del giorno. Si chiama subito dopo setup.
+func play_by(r: String) -> void:
+	rule = r
+	match r:
+		"rimonta":
+			score = [0, 1]
+			half = 2
+			clock = 45.0
+		"rigori":
+			half = 2
+			events.clear()
+			_end_half()
+		"dieci":
+			for p: Player in teams[0]:
+				if p.role == "DF" and p.id != "leo":
+					teams[0].erase(p)
+					bench[0].append(p)
+					_renumber(0)
+					break
+		"piedi":
+			for t in 2:
+				for p: Player in teams[t] + bench[t]:
+					p.techs = []
+
+
+# ---------------------------------------------------------------- partita interrotta
+
+const LISTS := ["teams", "bench", "off", "sent"]
+## Riferimenti e azioni in corso: si fotografa solo mentre si corre, quando non servono.
+const LOOSE := ["carrier", "active_def", "events", "decision", "rng", "_duel", "_shot", "_pk", "_flight"]
+
+
+static func _vars(o: Object) -> Array:
+	return o.get_property_list().filter(func(p: Dictionary) -> bool: return p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(p: Dictionary) -> String: return p["name"])
+
+
+## Tutto quello che serve per riprendere da qui. Vuoto se c'e' un'azione a meta'.
+func freeze() -> Dictionary:
+	if phase != Phase.RUN or carrier == null:
+		return {}
+	var out := {"sim": {}, "lists": {}, "carrier": [carrier.team, carrier.idx], "rng": [rng.seed, rng.state]}
+	for k: String in _vars(self):
+		if not k in LISTS and not k in LOOSE:
+			var v: Variant = get(k)
+			out["sim"][k] = v.duplicate(true) if v is Array or v is Dictionary else v
+	var names_ := _vars(carrier)
+	for k: String in LISTS:
+		out["lists"][k] = get(k).map(func(l: Array) -> Array: return l.map(func(p: Player) -> Dictionary:
+			var d := {}
+			for n: String in names_:
+				var v: Variant = p.get(n)
+				d[n] = v.duplicate(true) if v is Array or v is Dictionary else v
+			return d))
+	return out
+
+
+## Il contrario di freeze. Si chiama dopo setup.
+func thaw(d: Dictionary) -> void:
+	for k: String in d["sim"]:
+		set(k, d["sim"][k])
+	for k: String in LISTS:
+		set(k, d["lists"][k].map(func(l: Array) -> Array: return l.map(func(s: Dictionary) -> Player:
+			var p := Player.new()
+			for n: String in s:
+				p.set(n, s[n])
+			return p)))
+	rng.seed = d["rng"][0]
+	rng.state = d["rng"][1]
+	carrier = teams[d["carrier"][0]][d["carrier"][1]]
+	active_def = null
+	events.clear()
+	decision = {}
+	_flight = {}
+
+
+## Dopo un gol si riparte dal centro, a meno che non valga il primo che segna.
+func _restart(t: int) -> void:
+	if rule == "golden":
+		phase = Phase.DONE
+		_emit("end")
+	else:
+		_kickoff(t)
 
 
 func _make(t: int, src: Dictionary) -> Player:
@@ -193,7 +290,6 @@ func played(t: int) -> Array:
 	return teams[t] + off[t] + sent[t]
 
 
-## Valore di una statistica adesso: chi e' stanco rende meno. Il portiere non si stanca correndo.
 func set_tactic(t: int, id: String) -> void:
 	tactic[t] = id
 	_tac[t] = DB.tactics[id]
@@ -220,8 +316,29 @@ func _rethink() -> void:
 			_emit("tactic", {"team": t, "id": want})
 
 
+func set_weather(id: String) -> void:
+	weather = id
+	_sky = DB.weather[id]
+	hint_truth -= float(_sky.get("hint", 0.0))
+	wind = rng.randi() % 2 if id == "vento" else 0
+
+
+## Squadra che adesso ha il vento alle spalle.
+func upwind() -> int:
+	return wind if half == 1 else 1 - wind
+
+
+## Quanto il meteo cambia una statistica.
+func sky(t: int, stat: String) -> float:
+	var k := float(_sky.get("mods", {}).get(stat, 1.0))
+	if _sky.has("with"):
+		k *= float(_sky["with" if t == upwind() else "against"].get(stat, 1.0))
+	return k
+
+
+## Valore di una statistica adesso: chi e' stanco rende meno. Il portiere non si stanca correndo.
 func val(p: Player, stat: String) -> float:
-	return p.st[stat] * float(_tac[p.team].get("mods", {}).get(stat, 1.0)) * (1.1 if surge[p.team] > 0.0 else 1.0) * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
+	return p.st[stat] * sky(p.team, stat) * float(_tac[p.team].get("mods", {}).get(stat, 1.0)) * (1.1 if surge[p.team] > 0.0 else 1.0) * (1.0 if p.role == "GK" else 0.84 + 0.16 * p.fresh)
 
 
 func goal_of(t: int) -> Vector2:      # porta che la squadra t attacca
@@ -248,6 +365,7 @@ func _kickoff(t: int) -> void:
 		for p: Player in teams[tm]:
 			p.pos = p.home
 			p.stun = 0.0
+			p.dash = 0.0
 			p.face = Vector2(dir_of(tm), 0)
 			p.moving = false
 	var best: Player = teams[t].back()
@@ -265,6 +383,8 @@ func _kickoff(t: int) -> void:
 
 
 func _give(p: Player) -> void:
+	if p.id != fed[0]:
+		fed = ["", ""]
 	carrier = p
 	ball = p.pos
 	ball_h = 0.0
@@ -276,17 +396,20 @@ func _give(p: Player) -> void:
 
 func speed(p: Player) -> float:
 	var v := 74.0 + 46.0 * (1.0 - exp(-p.st["vel"] / 26.0))
+	v *= float(_sky.get("speed", 1.0))
 	if p == carrier:
 		v *= 0.93
 	if surge[p.team] > 0.0:
 		v *= 1.06
+	if p.dash > 0.0:
+		v *= 1.45
 	return v * (0.88 + 0.12 * p.gp / p.gp_max) * (0.92 + 0.08 * p.fresh)
 
 
 ## La barra dello slancio si riempie con duelli vinti, tecniche, parate e gol; un gol subito la riempie di piu'.
 func _flow(t: int, why: String) -> void:
 	if surge[t] <= 0.0:
-		flow[t] = minf(100.0, flow[t] + FLOW[why])
+		flow[t] = minf(100.0, flow[t] + FLOW[why] * (3.0 if rule == "slancio" else 1.0))
 
 
 func can_surge(t: int) -> bool:
@@ -302,6 +425,28 @@ func start_surge(t: int) -> void:
 	_emit("surge", {"team": t, "p": _best_at(t, "tir")})
 
 
+## Chi scatterebbe adesso: chi ha il pallone o il difensore guidato.
+func dasher(t: int) -> Player:
+	if carrier == null:
+		return null
+	return carrier if carrier.team == t else active_def
+
+
+func can_dash(t: int) -> bool:
+	var p := dasher(t)
+	return phase == Phase.RUN and dash_cd[t] <= 0.0 and p != null and p.team == t and p.role != "GK" and p.stun <= 0.0 and p.fresh > 0.2
+
+
+## Scatto: per poco piu' di un secondo si corre molto piu' forte, ma costa energia.
+func start_dash(t: int) -> void:
+	if not can_dash(t):
+		return
+	var p := dasher(t)
+	p.dash = DASH
+	p.fresh = maxf(0.0, p.fresh - DASH_COST)
+	dash_cd[t] = DASH_CD
+
+
 ## Avanza la simulazione. dir = comando del giocatore (zero = automatico).
 func tick(dt: float, dir := Vector2.ZERO) -> void:
 	if phase == Phase.DECIDE or phase == Phase.DONE:
@@ -313,12 +458,14 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 		_rethink()
 	for tm in 2:
 		surge[tm] = maxf(0.0, surge[tm] - dt)
+		dash_cd[tm] = maxf(0.0, dash_cd[tm] - dt)
 		if not human[tm] and can_surge(tm) and carrier and carrier.pos.distance_to(goal_of(tm)) < W * 0.6:
 			start_surge(tm)
 			return
 		for p: Player in teams[tm]:
 			p.stun = maxf(0.0, p.stun - dt)
-			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * trait_of(tm, "tire", 1.0) * (0.0085 if p.moving else 0.004))
+			p.dash = maxf(0.0, p.dash - dt)
+			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * trait_of(tm, "tire", 1.0) * float(_sky.get("tire", 1.0)) * (0.0085 if p.moving else 0.004))
 			p.gp = minf(p.gp_max, p.gp + dt * 0.9)
 			p.moving = false
 	if phase == Phase.FLIGHT:
@@ -424,13 +571,15 @@ func _run_carrier(dt: float, dir: Vector2) -> void:
 		return
 	if _duel_cd <= 0.0:
 		for o: Player in teams[1 - p.team]:
-			if o.stun <= 0.0 and o.role != "GK" and o.pos.distance_to(p.pos) < CONTACT:
+			if o.stun <= 0.0 and o.role != "GK" and o.pos.distance_to(p.pos) < CONTACT * (0.75 if p.dash > 0.0 else 1.0):
 				_begin_duel(p, o)
 				return
 	if not human[p.team]:
 		_ai_think -= dt
 		if _ai_think <= 0.0:
 			_ai_think = rng.randf_range(0.6, 1.3)
+			if rng.randf() < 0.3:
+				start_dash(p.team)
 			if dist < float(style[p.team].get("far", 280.0)) and rng.randf() < 0.5:
 				_begin_shot(p, _ai_shot(p, false), false, null)
 			elif rng.randf() < float(style[p.team].get("pass", 0.22)):
@@ -454,6 +603,8 @@ func _tick_flight(dt: float) -> void:
 	_flight = {}
 	to.pos = to.pos.lerp(ball, 0.7)
 	_give(to)
+	if f["kind"] == "pass" and to.team == f["team"]:
+		fed = [to.id, f["by"]]
 	phase = Phase.RUN
 	_duel_cd = 0.9
 	if f["kind"] == "pass" and to.team == f["team"] and to.role != "GK":
@@ -632,7 +783,7 @@ func _dist_factor(d: float) -> float:
 
 
 func _save_value(k: Player, mult: float) -> float:
-	return k.st["par"] * (1.05 if surge[k.team] > 0.0 else 1.0) * 1.22 * mult * (0.72 + 0.28 * k.gp / k.gp_max)
+	return k.st["par"] * sky(k.team, "par") * (1.05 if surge[k.team] > 0.0 else 1.0) * 1.22 * mult * (0.72 + 0.28 * k.gp / k.gp_max)
 
 
 ## Stima della probabilita' di segnare, mostrata nel menu.
@@ -844,11 +995,16 @@ func _book(d: Player, card: int) -> int:
 	stats["red"][d.team] += 1
 	teams[d.team].erase(d)
 	sent[d.team].append(d)
-	for i in teams[d.team].size():
-		teams[d.team][i].idx = i
+	_renumber(d.team)
 	if active_def == d:
 		active_def = null
 	return 2
+
+
+## In dieci: i posti restano in ordine, senza buchi.
+func _renumber(t: int) -> void:
+	for i in teams[t].size():
+		teams[t][i].idx = i
 
 
 ## Il punto e' nell'area difesa dalla squadra t?
@@ -857,6 +1013,7 @@ func in_area(at: Vector2, t: int) -> bool:
 
 
 func _foul(a: Player, d: Player, o := {}) -> void:
+	fed = ["", ""]
 	stats["fouls"][d.team] += 1
 	var pen := in_area(a.pos, d.team)
 	var had := d.yellow
@@ -1183,7 +1340,7 @@ func _launch_pass(p: Player, to: Player, mult: float, skip: Player, o: Dictionar
 		b += Vector2(dir_of(p.team) * 26.0, 0)
 		b = b.clamp(Vector2(20, 20), Vector2(W - 20, H - 20))
 	var l := p.pos.distance_to(b)
-	_flight = {"a": p.pos, "b": b, "t": 0.0, "dur": maxf(0.3, l / (430.0 + 60.0 * mult)), "arc": minf(60.0, l * 0.12), "to": dest, "team": p.team, "kind": "pass"}
+	_flight = {"a": p.pos, "b": b, "t": 0.0, "dur": maxf(0.3, l / (430.0 + 60.0 * mult)), "arc": minf(60.0, l * 0.12), "to": dest, "team": p.team, "kind": "pass", "by": p.id}
 	phase = Phase.FLIGHT
 	carrier = null
 	p.stun = 0.3
@@ -1292,8 +1449,11 @@ func _finish_shot(ko: Dictionary) -> void:
 			feats["tech"] += int(o["tech"] != "")
 			feats["air"] += int(air)
 			feats["early"] += int(half == 1)
-		_emit("goal", {"p": p, "team": p.team, "minute": int(clock) + 1})
-		_kickoff(1 - p.team)
+		var mate := by_id(p.team, fed[1]) if fed[0] == p.id else null
+		if mate:
+			mate.assists += 1
+		_emit("goal", {"p": p, "team": p.team, "minute": int(clock) + 1, "assist": mate})
+		_restart(1 - p.team)
 	elif res == "catch":
 		_give(gk)
 		phase = Phase.RUN
@@ -1393,7 +1553,7 @@ func _pen_resolve(dir: int) -> void:
 			if t == 0:
 				feats["early"] += int(half == 1)
 			_emit("goal", {"p": p, "team": t, "minute": int(clock) + 1})
-			_kickoff(1 - t)
+			_restart(1 - t)
 			return
 		if same:
 			gk.saves += 1

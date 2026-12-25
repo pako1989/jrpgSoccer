@@ -1,0 +1,9 @@
+{
+"_comment": "Meteo in partita, uguale per le due squadre. mods moltiplica le statistiche; speed = velocita'; tire = fatica; hint = quanto spesso in meno l'indizio e' vero; with e against = vento a favore e contro. w = peso nelle amichevoli e nella Coppa.",
+"sereno": {"name": "Sereno", "w": 6},
+"pioggia": {"name": "Pioggia", "w": 2, "tip": "Piove! L'erba è scivolosa: il dribbling rende meno e i portieri perdono la presa. Con la pioggia si passa e si tira.", "mods": {"dri": 0.92, "par": 0.95, "con": 1.03}},
+"vento": {"name": "Vento", "w": 2, "tip": "Che vento! Chi lo ha alle spalle tira e passa meglio, e all'intervallo cambia direzione. La freccia in alto dice dove soffia.", "with": {"tir": 1.07, "pas": 1.07}, "against": {"tir": 0.94, "pas": 0.94}},
+"neve": {"name": "Neve", "w": 1, "tip": "Neve! Si corre più piano e ci si stanca prima. Tieni pronti i cambi.", "speed": 0.93, "tire": 1.35, "mods": {"dri": 0.96}},
+"nebbia": {"name": "Nebbia", "w": 1, "tip": "Con questa nebbia gli indizi nei duelli sbagliano più spesso, e i passaggi si leggono meglio di quanto si facciano.", "hint": 0.12, "mods": {"pas": 0.95}},
+"caldo": {"name": "Gran caldo", "w": 1, "tip": "Che caldo! La fatica si sente il doppio. Meglio il possesso del pressing, e tre cambi freschi.", "tire": 1.7}
+}

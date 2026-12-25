@@ -51,6 +51,11 @@ func _ready() -> void:
 	bl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	b.add_child(bl)
 	left.add_child(UI.label("%s  Liv. medio %.1f   V %d  P %d" % [Game.club()["short"], Game.avg_level(), Game.wins, Game.losses], 22, Color.WHITE, 6))
+	if Daily.open():
+		var day := UI.button("Sfida del giorno" if not Daily.done() else "Sfida del giorno: vinta!", _daily, Vector2(0, 42), Color("c89a10") if not Daily.done() else Color("35a86a"))
+		day.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+		day.offset_top = -42
+		left.add_child(day)
 	# a destra: menu
 	var v := UI.vbox(7)
 	v.custom_minimum_size.x = 316
@@ -63,7 +68,10 @@ func _ready() -> void:
 		var el := UI.label("Campioni del mondo!\nOgni squadra chiede la rivincita.", 22, UI.GOLD)
 		el.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		e.add_child(el)
-		v.add_child(UI.button("COPPA DELLA COMETA", func() -> void: main.cup(), Vector2(316, 44)))
+		var two := UI.hbox(7)
+		v.add_child(two)
+		two.add_child(UI.button("COPPA", func() -> void: main.cup(), Vector2(130, 44)))
+		two.add_child(UI.button("NUOVA STAGIONE", _season, Vector2(179, 44), Color("c89a10")))
 	else:
 		var ch: Dictionary = DB.chapters[Game.chapter]
 		var t: Dictionary = DB.teams[ch["opponent"]]
@@ -104,6 +112,22 @@ func _ready() -> void:
 	shop.disabled = Game.chapter == 0
 	g.add_child(shop)
 	g.add_child(UI.button("Torna al titolo", _title, Vector2(154, 40), Color("5a648c")))
+
+
+func _daily() -> void:
+	var p := DailyPanel.new()
+	p.play.connect(func() -> void: get_parent().play_daily())
+	add_child(p)
+
+
+func _season() -> void:
+	var c := ConfirmPanel.new()
+	c.text = "La storia ricomincia dal primo capitolo con avversari più forti. Tieni livelli, tecniche, monete, oggetti e intesa. Chi si è unito dopo torna al suo capitolo."
+	c.yes.connect(func() -> void:
+		Game.new_season()
+		Game.save_game()
+		get_parent().story())
+	add_child(c)
 
 
 func _go() -> void:

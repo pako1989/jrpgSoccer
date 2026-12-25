@@ -4,6 +4,7 @@ extends Control
 
 signal finished(sim: MatchSim)
 
+const SPRINT := "SCATTO fa correre molto più forte per un attimo, con il pallone o in difesa. Costa energia, poi bisogna riprendere fiato."
 const M := 120.0          # margine del campo nella texture
 const TYPE_COL := {"dribble": Color("3f8fe0"), "pass": Color("35a86a"), "onetwo": Color("2f9aa8"), "shot": Color("e0503a"),
 	"tackle": Color("e0503a"), "intercept": Color("3f8fe0"), "block": Color("b07a3a"), "save": Color("35a86a"), "cancel": Color("5a648c"), "pen": Color("f07a20")}
@@ -16,6 +17,7 @@ var tutorial := false
 var autoplay := false         # per i test: sceglie da solo
 var story_halftime := Callable()
 
+var _badge: Weather            # simbolo del meteo
 var _out: Array = []          # squalificati e chi li sostituisce
 var _world: Node2D
 var _actors: Node2D
@@ -32,8 +34,14 @@ var _name: Label
 var _gp: ProgressBar
 var _cmd: Button
 var _go: Button              # SLANCIO!
+var _run: Button             # SCATTO
 var _flowbar: Control
 var _pause: Button
+var _radio: Radio
+var _talk: Banter             # battute in campo
+var _stands: Stadium
+var _colors: Array = []       # maglia e finiture delle due squadre, per i tifosi
+var _crowd := 10.0            # piu' la squadra e' forte, piu' gente c'e'
 var _cut: Cutscene
 var _panel: Control
 var _busy := true
@@ -47,9 +55,15 @@ var _t := 0.0
 var _quit := false
 var goals: Array = []         # obiettivi facoltativi, vedi MatchGoals
 var _told := {}
+var ticket := {}              # che partita e', per riprenderla se l'app viene chiusa: vedi Held
+var _last := {}               # ultimo momento buono da cui riprendere
+var _last_t := 0.0
+var _break := false           # intervallo in corso
+var _again := false           # partita ripresa
 
 
 func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
+	ticket.merge({"t0": t0, "t1": t1, "opts": opts})
 	sim.half_seconds = [60.0, 80.0, 110.0][Game.options["half"]]
 	sim.hint_truth = MatchSetup.difficulty()["hint"]
 	sim.ai_tech = MatchSetup.difficulty()["tech"]
@@ -59,7 +73,44 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	night = opts.get("night", false)
 	tutorial = opts.get("tutorial", false)
 	_out = t0.get("out", [])
+	var foe: Dictionary = DB.teams[DB.people[t1["players"][0]["id"]]["team"]]
+	for c: Dictionary in [Game.club(), foe]:
+		_colors.append([Color(c["shirt"]), Color(c["trim"])])
+	_crowd = float(foe["level"])
 	sim.setup(t0, t1, opts.get("seed", 0))
+	sim.set_weather(opts.get("weather", "sereno"))
+	if opts.has("rule"):
+		sim.play_by(opts["rule"])
+
+
+## Rimette la partita com'era quando si e' interrotta. Dopo setup.
+func resume(state: Dictionary) -> void:
+	sim.thaw(state)
+	_seen = state["seen"]
+	_again = true
+	_last = state
+	for g: Dictionary in goals:
+		if MatchGoals.met(g, sim):
+			_told[g["k"]] = true
+
+
+func _photo() -> void:
+	if _break or sim.events.any(func(e: Dictionary) -> bool: return e["type"] == "halftime"):
+		return
+	var s := sim.freeze()
+	if not s.is_empty():
+		s["seen"] = _seen.duplicate()
+		_last = s
+
+
+## Scrive la partita su file: l'app sta per andare in secondo piano e il telefono potrebbe chiuderla.
+func keep() -> void:
+	if _quit or not ticket.has("kind"):
+		return
+	if sim.phase == MatchSim.Phase.RUN:
+		_photo()
+	if not _last.is_empty():
+		Held.write(ticket.merged({"state": _last, "day": Daily.today()}))
 
 
 func _ready() -> void:
@@ -73,9 +124,13 @@ func _ready() -> void:
 	pitch.position = Vector2(-M, -M)
 	pitch.scale = Vector2.ONE * 1840.0 / pitch.texture.get_width()
 	pitch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_world.add_child(pitch)
+	_stands = Stadium.new(sim, _colors, clampf(0.45 + _crowd / 40.0, 0.5, 0.97))
+	_world.add_child(_stands)
+	_stands.modulate = Color(0.9, 0.9, 0.95)          # un po' in ombra: si devono vedere prima i giocatori
 	if night:
 		pitch.modulate = Color(0.72, 0.76, 0.98)
-	_world.add_child(pitch)
+		_stands.modulate = Color(0.7, 0.72, 0.92)
 	_marks = Node2D.new()
 	_marks.draw.connect(_draw_marks)
 	_world.add_child(_marks)
@@ -91,6 +146,8 @@ func _ready() -> void:
 	_ball.scale = Vector2.ONE * 12.0 / _ball.texture.get_height()
 	_ball.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_actors.add_child(_ball)
+	if sim.weather != "sereno":
+		add_child(UI.full(Weather.make(sim)))
 	_build_hud()
 	_cut = Cutscene.new()
 	_cut.night = night
@@ -138,19 +195,50 @@ func _exit_tree() -> void:
 
 
 func _intro() -> void:
+	if _again:
+		_talk._queue.clear()
+		await _cut.banner("Si riprende!", "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
+		_cut.end()
+		_busy = false
+		return
+	if not autoplay and not Versus.skip:
+		await _versus()
 	Snd.play("whistle")
-	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!")
+	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], Daily.RULES[sim.rule]["name"] + "!" if sim.rule != "" else ("Primo tempo: calcio d'inizio!" if sim.weather == "sereno" else DB.weather[sim.weather]["name"] + ": calcio d'inizio!"))
 	sim.events = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] != "kickoff")
 	if tutorial:
 		await tip("mister", "La palla è nostra! Trascina il dito sulla metà sinistra dello schermo per guidare chi ha il pallone. Se non tocchi nulla, corre da solo verso la porta.")
 		await tip("mister", "Con COMANDI fermi l'azione quando vuoi, per passare o tirare. Quando un avversario ti raggiunge, si apre il duello.")
+		await _tip_once("scatto", SPRINT)
 	elif scout != "" and not Game.flags.has("stile_" + scout):      # la prima volta Elia spiega come giocano
 		Game.flags["stile_" + scout] = 1
 		await tip("elia", DB.styles[scout]["tip"])
+	if sim.weather != "sereno" and not Game.flags.has("meteo_" + sim.weather):
+		Game.flags["meteo_" + sim.weather] = 1
+		await tip("gemma", DB.weather[sim.weather]["tip"])
+	if not tutorial:
+		await _tip_once("scatto", SPRINT)
 	for x: Array in _out:
 		await tip("mister", "%s è squalificato per il rosso dell'altra volta. Al suo posto gioca %s." % [DB.people[x[0]]["short"], DB.people[x[1]]["short"]])
 	_show_goals()
 	_busy = false
+
+
+## I due capitani si guardano negli occhi prima del fischio.
+func _versus() -> void:
+	var id: String = DB.people[sim.teams[1][0].id]["team"]
+	var foe: Dictionary = DB.teams[id]
+	var star: String = foe.get("star", foe["players"][9]["id"])
+	var us := Game.club()
+	var v := Versus.new()
+	v.ours = {"name": us["name"], "col": _colors[0][0], "trim": _colors[0][1], "who": "leo" if sim.by_id(0, "leo") else sim.teams[0][9].id, "line": "Livello medio %d" % roundi(Game.avg_level())}
+	v.theirs = {"name": foe["name"], "col": _colors[1][0], "trim": _colors[1][1], "who": star, "line": "%s, %s" % [DB.people[star]["short"], DB.styles[id]["name"].to_lower()] if DB.styles.has(id) else DB.people[star]["short"]}
+	if sim.rule != "":
+		v.note = "Sfida del giorno: " + Daily.RULES[sim.rule]["name"].to_lower()
+	else:
+		v.note = ("Eliminazione diretta" if sim.knockout else "") + (", " if sim.knockout and sim.weather != "sereno" else "") + ("" if sim.weather == "sereno" else DB.weather[sim.weather]["name"].to_lower() if sim.knockout else DB.weather[sim.weather]["name"])
+	add_child(v)
+	await v.done
 
 
 ## All'inizio gli obiettivi restano qualche secondo a sinistra, senza fermare il gioco.
@@ -167,6 +255,8 @@ func _show_goals() -> void:
 	for g: Dictionary in goals:
 		v.add_child(MatchGoals.row(g, sim))
 	_hud.add_child(pc)
+	_radio.under = pc
+	_talk.under = pc
 	pc.position = Vector2(10 + UI.safe(self).x, 46)
 	var t := pc.create_tween()
 	t.tween_interval(6.0)
@@ -181,6 +271,7 @@ func _check_goals() -> void:
 			_told[g["k"]] = true
 			var l := UI.label("Obiettivo: %s! +%d" % [MatchGoals.text(g), g["coins"]], 22, UI.GREEN, 7)
 			_hud.add_child(l)
+			_radio.under = l
 			l.reset_size()
 			l.position = Vector2((size.x - l.size.x) / 2, 46 + 26 * (_told.size() - 1))
 			Snd.play("perfect")
@@ -229,6 +320,14 @@ func _build_hud() -> void:
 	_go.pivot_offset = _go.size / 2
 	_go.hide()
 	_hud.add_child(_go)
+	_run = UI.button("SCATTO", _on_dash, Vector2(84, 58), Color("2f8fc0"))
+	_run.add_theme_font_size_override("font_size", 20)
+	_run.size = Vector2(84, 58)
+	_run.draw.connect(func() -> void:             # si riempie mentre riprende fiato
+		var k: float = 1.0 - sim.dash_cd[0] / MatchSim.DASH_CD
+		if k < 1.0:
+			_run.draw_rect(Rect2(8, 48, 68 * k, 4), UI.GOLD))
+	_hud.add_child(_run)
 	_flowbar = Control.new()
 	_flowbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_flowbar.draw.connect(_draw_flow)
@@ -236,6 +335,17 @@ func _build_hud() -> void:
 	_pause = UI.button("II", _on_pause, Vector2(40, 34), Color("5a648c"))
 	_pause.size = Vector2(40, 34)
 	_hud.add_child(_pause)
+	if sim.weather != "sereno":
+		_badge = Weather.make(sim, true)
+		_badge.size = Vector2(34, 34)
+		_hud.add_child(_badge)
+	_radio = Radio.new(sim)
+	_radio.visible = Game.options["radio"] and not tutorial
+	_hud.add_child(_radio)
+	var foe: Dictionary = DB.teams[DB.people[sim.teams[1][0].id]["team"]]
+	_talk = Banter.new(sim, foe.get("star", foe["players"][9]["id"]))
+	_talk.visible = Game.options["talk"] and not tutorial
+	_hud.add_child(_talk)
 	_joy_node = Control.new()
 	_joy_node.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_joy_node.draw.connect(_draw_joy)
@@ -253,12 +363,22 @@ func _layout() -> void:
 	_radar.position = Vector2((size.x - 128) / 2, size.y - 84)
 	_name.position = Vector2(10 + sf.x, 4)
 	_gp.position = Vector2(10 + sf.x, 28)
+	_talk.position = Vector2(10 + sf.x, 44)
 	_cmd.position = Vector2(size.x - 130 - sf.y, size.y - 72)
+	_run.position = _cmd.position - Vector2(92, 0)
 	_pause.position = Vector2(size.x - 50 - sf.y, 8)
+	if _badge:
+		_badge.position = _pause.position - Vector2(42, 0)
 
 
 func _draw_marks() -> void:
 	for p: MatchSim.Player in _spr:
+		if p.dash > 0.0:                             # scia dello scatto
+			_marks.draw_set_transform(Vector2.ZERO)
+			for i in 4:
+				var side := p.face.orthogonal() * (i * 7.0 - 10.5) + Vector2(0, -12)
+				var from := p.pos + side - p.face * (14.0 + 6.0 * (i % 2))
+				_marks.draw_line(from, from - p.face * (26.0 + 14.0 * sin(_t * 30.0 + i * 2.0)), Color(1, 1, 1, 0.75 * p.dash / MatchSim.DASH), 3)
 		_marks.draw_set_transform(p.pos + Vector2(0, 2), 0, Vector2(1, 0.45))
 		_marks.draw_circle(Vector2.ZERO, 11, Color(0, 0, 0, 0.28))
 		if sim.surge[p.team] > 0.0:                  # aura dello slancio
@@ -291,6 +411,13 @@ func _draw_flow() -> void:
 		if on or k >= 1.0:
 			c = c.lerp(Color.WHITE, 0.5 + 0.5 * sin(_t * 9.0))
 		_flowbar.draw_rect(Rect2(x + 1 if t == 0 else x + w - 1 - (w - 2) * k, 1, (w - 2) * k, 4), c)
+
+
+func _on_dash() -> void:
+	if _busy or not sim.can_dash(0):
+		return
+	Snd.play("swoosh")
+	sim.start_dash(0)
 
 
 func _on_surge() -> void:
@@ -345,6 +472,12 @@ func _release_joy() -> void:
 
 
 func _input(e: InputEvent) -> void:       # il rilascio puo' avvenire sopra un altro controllo
+	if e is InputEventScreenTouch and e.pressed and not _busy and _joy_id != -99 and e.index != _joy_id:
+		for x: Array in [[_run, _on_dash], [_go, _on_surge], [_cmd, _on_command], [_pause, _on_pause]]:      # con il pollice sulla levetta Godot non passa il secondo dito ai pulsanti
+			if x[0].is_visible_in_tree() and x[0].get_global_rect().has_point(e.position):
+				x[1].call()
+				get_viewport().set_input_as_handled()
+				return
 	if e is InputEventScreenTouch and not e.pressed and e.index == _joy_id:
 		_release_joy()
 
@@ -389,7 +522,10 @@ func _on_pause() -> void:
 		Game.options["fast"] = not Game.options["fast"]
 		Game.save_options()
 		upd.call())
-	box.add_child(sp)
+	var low := UI.hbox(10)
+	box.add_child(low)
+	low.add_child(sp)
+	low.add_child(UI.button("Guida", func() -> void: add_child(GuidePanel.new()), Vector2(90, 44), Color("8a5bd0")))
 	box.add_child(UI.button("Abbandona partita", func() -> void:
 		pc.queue_free()
 		_quit = true
@@ -455,6 +591,16 @@ func tip(who: String, text: String) -> void:
 func _process(d: float) -> void:
 	_t += d
 	if not _busy and not _quit:
+		_last_t += d
+		if _last_t > 2.0 and sim.events.is_empty():
+			_last_t = 0.0
+			_photo()
+		_talk.play(d)
+		if _talk.visible and _talk.modulate.a > 0.0:      # una voce per volta
+			_radio.hush()
+		else:
+			_radio.play(d)
+		_radio.position = Vector2((size.x - _radio.size.x) / 2, _flowbar.position.y + 10)
 		var left := minf(d, 0.1)
 		while left > 0.0 and sim.events.is_empty() and sim.phase != MatchSim.Phase.DECIDE and sim.phase != MatchSim.Phase.DONE:
 			var st := minf(left, 1.0 / 60.0)
@@ -469,7 +615,19 @@ func _keys() -> Vector2:
 	return Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 
 
+## Quanto e' caldo il momento: pallone vicino a una porta, slancio, ultimi minuti in bilico.
+func _heat() -> float:
+	var near := absf(sim.ball.x / MatchSim.W - 0.5) * 2.0
+	var h := smoothstep(0.35, 0.85, near) * 0.75
+	if sim.surge[0] > 0.0 or sim.surge[1] > 0.0:
+		h = maxf(h, 0.8)
+	if sim.clock > 78.0 and absi(sim.score[0] - sim.score[1]) <= 1:
+		h = maxf(h, 0.55) + 0.2
+	return h
+
+
 func _sync(d: float) -> void:
+	Snd.heat(_heat())
 	for p: MatchSim.Player in _spr:
 		var s: Sprite2D = _spr[p]
 		s.position = p.pos
@@ -494,8 +652,9 @@ func _sync(d: float) -> void:
 		_ball.frame = int(_t * 20) % 8
 	_cam = _cam.lerp(sim.ball + (sim.carrier.face * 50 if sim.carrier else Vector2.ZERO), minf(1.0, d * 5) if d > 0 else 1.0)
 	var hs := size / 2
-	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - M, MatchSim.H + M - hs.y))
+	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - Stadium.TOP, MatchSim.H + M - hs.y))
 	_world.position = hs - c
+	_stands.view = Rect2(c - hs, size)
 	_marks.queue_redraw()
 	_radar.queue_redraw()
 	_clock.text = "%d° T  %d'" % [sim.half, int(sim.clock)]
@@ -508,6 +667,9 @@ func _sync(d: float) -> void:
 		_gp.max_value = fo.gp_max
 		_gp.value = fo.gp
 	_cmd.visible = not _busy and sim.can_command()
+	_run.visible = not _busy and sim.carrier != null and sim.carrier.role != "GK" and sim.dasher(0) != null
+	_run.disabled = not sim.can_dash(0)
+	_run.queue_redraw()
 	_go.visible = not _busy and sim.can_surge(0)
 	_go.scale = Vector2.ONE * (1.0 + 0.04 * sin(_t * 7.0))
 	_flowbar.queue_redraw()
@@ -520,6 +682,10 @@ func _drain() -> void:
 	_release_joy()
 	while not sim.events.is_empty():
 		var e: Dictionary = sim.events.pop_front()
+		_radio.hear(e)
+		_talk.hear(e)
+		if e["type"] in ["goal", "surge"]:
+			_stands.cheer(e["team"])
 		await _play(e)
 		if _quit or not is_inside_tree():
 			return
@@ -552,6 +718,12 @@ func _play(e: Dictionary) -> void:
 			await _cut.save(e)
 		"goal":
 			var ours: bool = e["team"] == 0
+			var near: Array = sim.teams[e["team"]].slice(1).filter(func(p: MatchSim.Player) -> bool: return p != e["p"])
+			near.sort_custom(func(a: MatchSim.Player, b: MatchSim.Player) -> bool: return a.home.distance_to(e["p"].home) < b.home.distance_to(e["p"].home))
+			if e.get("assist") in near:          # chi ha fatto l'assist arriva per primo
+				near.erase(e["assist"])
+				near.push_front(e["assist"])
+			e["mates"] = near.slice(0, 3)
 			await _cut.goal(e, "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
 			if ours:
 				Game.vibrate(120)
@@ -563,6 +735,7 @@ func _play(e: Dictionary) -> void:
 				await _cut.cutin(e["from"].id, e["opt"]["tech"], e["from"].team == 1)
 				_cut.end()
 		"halftime":
+			_break = true
 			Snd.play("whistle")
 			await _cut.banner("Fine primo tempo", "%d - %d" % [sim.score[0], sim.score[1]])
 			if story_halftime.is_valid():
@@ -570,6 +743,7 @@ func _play(e: Dictionary) -> void:
 				_refresh_techs()
 			if not autoplay and sim.subs_left(0) > 0:
 				await _subs("Intervallo")
+			_break = false
 			Snd.play("whistle")
 			await _cut.banner("Secondo tempo", "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
 			_cam = Vector2(800, 480)
@@ -596,6 +770,8 @@ func _play(e: Dictionary) -> void:
 		"surge":
 			var ours: bool = e["team"] == 0
 			Snd.play("levelup")
+			if ours:
+				Snd.play("clap")
 			await _face("leo" if ours and sim.by_id(0, "leo") else e["p"].id, "SLANCIO!", "%s: tecniche a metà grinta!" % sim.names[e["team"]])
 			if not ours:
 				await _tip_once("slancio_loro", "Anche gli avversari hanno il loro slancio. Dura poco: difendi la porta e aspetta che passi.")
@@ -743,7 +919,29 @@ func _decide() -> void:
 				continue
 			sim.choose(picked, target)
 			return
+	if picked["type"] in ["shot", "save"] and not d["kind"] in ["pen_shoot", "pen_save"]:
+		picked = await _timed(d["actor"], picked)
 	sim.choose(picked)
+
+
+## Il tocco a tempo: il giudizio cambia la forza del tiro o della parata.
+func _timed(p: MatchSim.Player, o: Dictionary) -> Dictionary:
+	o = o.duplicate()
+	if not Game.options["timing"]:
+		o["mult"] *= TimingRing.OFF
+		return o
+	await _tip_once("tempismo", "Tiri e parate vanno fatti a tempo! Il cerchio si stringe: tocca quando combacia con quello bianco. Se sbagli non perdi niente.")
+	var r := TimingRing.new()
+	r.who = p.id
+	r.keeper = o["type"] == "save"
+	r.close = [0.95, 0.8, 0.65][Game.options["difficulty"]]
+	add_child(r)
+	_panel = r
+	var k: float = await r.done
+	o["mult"] *= k
+	sim.feats["perfect"] += int(k == TimingRing.GAIN["perfect"])
+	_panel = null
+	return o
 
 
 func _side_card(p: MatchSim.Player, expr: String, flip: bool) -> Control:

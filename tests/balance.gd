@@ -16,6 +16,11 @@ const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7,
 var luck := RandomNumberGenerator.new()
 var gear := false             # con "negozio" spende le monete delle vittorie precedenti
 var tactic := "equilibrio"    # con "tattica=nome"
+var season := 1              # con "stagione=n": storia ricominciata, tutti al livello 39
+var sky := "sereno"           # con "meteo=nome"
+var dashes := true           # "piano" = senza scatti
+var timing := true           # "fermo" = senza tocchi a tempo
+var daily := ""               # con "sfida=regola": partita della sfida del giorno, al livello che avrebbe
 var sloppy := 0.25            # quota di scelte a caso
 
 
@@ -32,6 +37,16 @@ func _initialize() -> void:
 			n = int(a.substr(2))
 		elif a.begins_with("caso="):
 			sloppy = float(a.substr(5))
+		elif a.begins_with("stagione="):
+			season = int(a.substr(9))
+		elif a.begins_with("meteo="):
+			sky = a.substr(6)
+		elif a == "piano":
+			dashes = false
+		elif a == "fermo":
+			timing = false
+		elif a.begins_with("sfida="):
+			daily = a.substr(6)
 		elif a.begins_with("tattica="):
 			tactic = a.substr(8)
 		elif a.begins_with("coppa="):
@@ -61,6 +76,16 @@ func _initialize() -> void:
 				game.roster[id]["uses"][t] = r * 3
 		for t: String in row[3]:
 			game.learn(t)
+		if season > 1:
+			game.season = season
+			for id: String in game.roster:
+				game.roster[id]["lv"] = 39
+				game.roster[id]["techs"] = db.techs_at(id, 39)
+				for t: String in db.techs:
+					game.roster[id]["uses"][t] = 30
+			for t: String in ROWS[14][3]:
+				game.learn(t)
+			row = [row[0], game.rival_level(db.chapters[r]) if r < 15 else 39]
 		if gear:
 			shop(game, db, r)
 		for diff in 3:
@@ -75,7 +100,13 @@ func _initialize() -> void:
 				m.hint_truth = setup.difficulty()["hint"]
 				m.ai_tech = setup.difficulty()["tech"]
 				m.knockout = r > 0
-				m.setup(setup.ours(), setup.enemy(row[0], row[1]), i + 1)
+				m.setup(setup.ours(), setup.enemy(row[0], row[1], game.foe_boost(row[0])), i + 1)
+				m.set_weather(sky)
+				if daily != "":
+					var d: GDScript = load("res://scripts/daily.gd")
+					m.knockout = daily in ["golden", "rigori"]
+					m.setup(setup.ours(), setup.enemy(row[0], d.level(), load("res://scripts/cup.gd").even(row[0]) * (1.1 if daily == "giganti" else 1.0)), i + 1)
+					m.play_by(daily)
 				play(m, ev)
 				for k in 2:
 					g[k] += m.score[k]
@@ -115,10 +146,15 @@ func play(m: Object, ev: Dictionary) -> void:
 	var half := 1
 	while m.phase != 3:
 		if m.phase == 2:
-			m.choose(pick(m.decision))
+			var o := pick(m.decision)
+			if o["type"] in ["shot", "save"] and not m.decision["kind"] in ["pen_shoot", "pen_save"]:      # tocco a tempo: un terzo perfetti, un terzo buoni
+				o["mult"] *= [1.0, 1.05, 1.12][luck.randi() % 3] if timing else 1.0
+			m.choose(o)
 			count(m, ev)
 			continue
 		m.tick(1.0 / 20.0)
+		if dashes and m.can_dash(0) and luck.randf() < 0.1:
+			m.start_dash(0)
 		if m.can_surge(0) and m.carrier and m.carrier.team == 0:      # come un giocatore attento: si parte con il pallone
 			m.start_surge(0)
 		if m.can_command() and m.carrier.pos.distance_to(m.goal_of(0)) < 260.0 and luck.randf() < 0.05:

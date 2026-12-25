@@ -2,7 +2,9 @@ class_name ConfirmPanel
 extends ColorRect
 
 signal yes
+signal no
 var text := ""
+var labels := ["Annulla", "Sì"]
 
 
 func _ready() -> void:
@@ -22,7 +24,9 @@ func _ready() -> void:
 	var h := UI.hbox(12)
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.add_child(h)
-	h.add_child(UI.button("Annulla", queue_free, Vector2(130, 44), Color("5a648c")))
-	h.add_child(UI.button("Sì", func() -> void:
+	h.add_child(UI.button(labels[0], func() -> void:
+		no.emit()
+		queue_free(), Vector2(130, 44), Color("5a648c")))
+	h.add_child(UI.button(labels[1], func() -> void:
 		yes.emit()
 		queue_free(), Vector2(130, 44)))

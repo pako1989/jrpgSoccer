@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -133,7 +133,7 @@ func check_lines(lines: Array) -> void:
 func t_text() -> bool:
 	var f: Font = load("res://assets/fonts/CometaSans.ttf")
 	var all := ""
-	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json"]:
+	for p in ["res://data/story.json", "res://data/techniques.json", "res://data/teams.json", "res://data/world.json", "res://data/items.json", "res://data/bonds.json", "res://data/tactics.json", "res://data/weather.json", "res://data/styles.json", "res://data/guide.json", "res://data/radio.json"]:
 		all += FileAccess.get_file_as_string(p)
 	for n in DirAccess.get_files_at("res://scripts"):
 		if n.ends_with(".gd"):
@@ -166,8 +166,9 @@ func t_save() -> bool:
 		var f := FileAccess.open(game.save_path, FileAccess.WRITE)
 		f.store_string(junk)
 		f.close()
+		DirAccess.remove_absolute(game.save_path + ".bak")
 		check(not game.load_game(), "salvataggio rovinato rifiutato: " + junk)
-	DirAccess.remove_absolute(game.save_path)
+	game.erase(0)
 	game.new_game()
 	return true
 
@@ -864,6 +865,7 @@ func t_touch() -> bool:
 	await create_timer(0.6).timeout
 	game.tutorial_done = true
 	game.flags["stile_molo"] = 1
+	game.flags["regola_scatto"] = 1
 	main.play_match("molo", 2, true)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -879,6 +881,10 @@ func t_touch() -> bool:
 	await create_timer(0.7).timeout
 	check(v._joy.y < -0.8, "levetta %s" % v._joy)
 	check(p.pos.y < y - 25.0, "il giocatore va dove punta il dito (%.0f)" % (p.pos.y - y))
+	v.sim._duel_cd = 9.0
+	await touch(v._run.get_global_rect().get_center(), true, 1)
+	check(p.dash > 0.0 and not v.sim.can_dash(0) and v._joy.y < -0.8, "scatto con il secondo dito mentre si guida")
+	await touch(v._run.get_global_rect().get_center(), false, 1)
 	await touch(Vector2(120, 150), false)
 	check(v._joy == Vector2.ZERO, "levetta rilasciata")
 	v.sim._duel_cd = 9.0
@@ -1090,7 +1096,7 @@ func hear(lines: Array) -> void:
 		elif l.has("opts"):
 			hear(l["opts"][0]["then"])
 		elif l.has("drill"):
-			hear(l["ok"])
+			hear(l["good"])
 		else:
 			hear(l["then"] if game.cond(l["if"]) else l["else"])
 
@@ -1132,6 +1138,7 @@ func t_halftime() -> bool:
 	root.add_child(main)
 	await create_timer(0.6).timeout
 	game.flags["stile_falco"] = 1
+	game.flags["regola_scatto"] = 1
 	main.play_match("falco", 12, false)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -1204,7 +1211,7 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
-	check(int(seen.get("drill", 0)) >= 10, "minigiochi nella storia: %d" % seen.get("drill", 0))
+	check(int(seen.get("drill", 0)) >= 13, "minigiochi nella storia: %d" % seen.get("drill", 0))
 	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari", "prisma_aurora"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
 	for x: Array in [["tancredi", "zanna_mare"], ["lara", "volpe_ghiaccio"], ["saverio", "muro_due_mari"]]:
@@ -1217,6 +1224,741 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+func t_guide() -> bool:
+	var g: Control = load("res://scripts/guide_panel.gd").new()
+	root.add_child(g)
+	await process_frame
+	for i in db.guide.size():
+		g.open(i)
+		await process_frame
+		check(g._text.get_child_count() == db.guide[i]["x"].size() + 1, "argomento " + db.guide[i]["t"])
+		check(g._text.get_combined_minimum_size().x <= g._sc.size.x, "larghezza " + db.guide[i]["t"])
+	g.back()
+	await process_frame
+	check(not is_instance_valid(g), "si chiude")
+	return true
+
+
+func t_slots() -> bool:
+	for i in game.SLOTS:
+		game.erase(i)
+	check(not game.any_save() and game.free_slot() == 0, "nessuna partita")
+	game.options["diffs"] = []
+	for i in game.SLOTS:
+		game.use_slot(i)
+		game.options["difficulty"] = i
+		game.save_options()
+		game.new_game()
+		game.chapter = [2, 9, db.chapters.size()][i]
+		game.wins = i + 3
+		game.season = i + 1
+		game.save_game()
+	check(game.free_slot() == -1, "posti finiti")
+	for i in game.SLOTS:
+		game.use_slot(i)
+		check(game.load_game() and game.wins == i + 3 and game.chapter == [2, 9, db.chapters.size()][i], "partita %d separata" % i)
+		check(game.options["difficulty"] == i, "difficolta' della partita %d" % i)
+		check(game.summary(i)["wins"] == i + 3, "riassunto %d" % i)
+	# l'ultimo file si rovina: torna quello prima
+	game.use_slot(1)
+	game.load_game()
+	game.coins = 77
+	game.save_game()
+	game.coins = 99
+	game.save_game()
+	var f := FileAccess.open(game.slot_path(1), FileAccess.WRITE)
+	f.store_string("{rotto")
+	f.close()
+	check(game.load_game() and game.coins == 77, "copia di riserva")
+	DirAccess.remove_absolute(game.slot_path(1) + ".bak")
+	check(game.summary(1).has("broken") and not game.load_game(), "rovinata senza copia")
+	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360)]:
+		var vp := SubViewport.new()
+		vp.size = sz
+		root.add_child(vp)
+		var holder := Control.new()
+		holder.theme = load("res://scripts/ui.gd").theme()
+		holder.size = sz
+		vp.add_child(holder)
+		var p: Control = load("res://scripts/slots_panel.gd").new()
+		holder.add_child(p)
+		for n in 3:
+			await process_frame
+		var bs := p.find_children("*", "Button", true, false)
+		check(bs.size() == 6, "pulsanti delle partite")
+		for b: Control in bs:
+			check(Rect2(Vector2.ZERO, sz).encloses(b.get_global_rect()), "pulsante fuori schermo %s" % b.get_global_rect())
+		vp.free()
+	game.erase(1)
+	check(game.free_slot() == 1 and game.has_save(0) and game.has_save(2), "cancellata solo una")
+	var c := ConfigFile.new()                  # opzioni di una versione con una partita sola
+	c.set_value("opzioni", "difficulty", 2)
+	c.save("user://options.cfg")
+	game.options["diffs"] = []
+	game.options["slot"] = 0
+	game.load_options()
+	game.use_slot(1)
+	game.use_slot(0)
+	check(game.options["difficulty"] == 2, "difficolta' vecchia conservata")
+	for i in game.SLOTS:
+		game.erase(i)
+	game.options["diffs"] = []
+	game.use_slot(0)
+	game.new_game()
+	return true
+
+
+## Ogni suono chiamato dal codice e dalla storia esiste; le due tracce di una partita durano uguale.
+func t_audio() -> bool:
+	var snd: Node = root.get_node("Snd")
+	var rx := RegEx.create_from_string("Snd\\.(music|play)\\((.*)")
+	var word := RegEx.create_from_string("\"([a-z_0-9]+)\"")
+	var n := 0
+	for f in DirAccess.get_files_at("res://scripts"):
+		if not f.ends_with(".gd"):
+			continue
+		for m in rx.search_all(FileAccess.get_file_as_string("res://scripts/" + f)):
+			for w in word.search_all(m.get_string(2)):
+				var k := w.get_string(1)
+				if k in ["music", "id", "new", "round"] or db.teams.has(k):
+					continue
+				n += 1
+				check(ResourceLoader.exists("res://assets/audio/%s_%s.ogg" % ["mus" if m.get_string(1) == "music" else "sfx", k]), "suono %s in %s" % [k, f])
+	check(n > 50, "suoni trovati %d" % n)
+	for w in RegEx.create_from_string("@mus:([a-z_]+)").search_all(FileAccess.get_file_as_string("res://data/story.json")):
+		check(ResourceLoader.exists("res://assets/audio/mus_%s.ogg" % w.get_string(1)), "musica " + w.get_string(1))
+	for k in ["match", "boss", "world", "dream"]:
+		snd.music(k)
+		check(snd._mix != null and absf(snd._mix.get_sync_stream(0).get_length() - snd._mix.get_sync_stream(1).get_length()) < 0.002, "due tracce uguali " + k)
+		var cold: float = snd._mix.get_sync_stream_volume(1)
+		snd.heat(1.0)
+		for i in 40:
+			snd._process(0.05)
+		check(cold < -60.0 and snd._mix.get_sync_stream_volume(1) > -0.1, "la traccia calda sale " + k)
+	snd.music("town")
+	check(snd._mix == null and snd._heat == 0.0, "fuori dalla partita una traccia sola")
+	snd.music("")
+	return true
+
+
+## Sfida del giorno: regole, premi, giorni di fila, partite intere con ogni regola.
+## Una partita fotografata a meta' e ripresa deve continuare identica all'originale.
+func t_held() -> bool:
+	var Held: GDScript = load("res://scripts/held.gd")
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	var Sim: GDScript = load("res://scripts/match_sim.gd")
+	game.new_game()
+	game.chapter = 6
+	game.recruit()
+	for n in 6:
+		var a: Object = Sim.new()
+		a.setup(setup.ours(), setup.enemy("volpi", 8), 40 + n)
+		a.set_weather(["sereno", "vento", "neve"][n % 3])
+		_advance(a, 10.0 + n * 13.0)
+		if a.subs_left(0) > 0:
+			a.substitute(a.teams[0][5], a.bench[0].filter(func(p: Object) -> bool: return db.people[p.id]["role"] != "GK")[0])
+		var s: Dictionary = bytes_to_var(var_to_bytes(a.freeze()))
+		check(not s.is_empty(), "fotografia al %d'" % a.clock)
+		var b: Object = Sim.new()
+		b.setup(setup.ours(), setup.enemy("volpi", 8), 999)
+		b.thaw(s)
+		check(b.score == a.score and b.clock == a.clock and b.off[0].size() == 1 and b.weather == a.weather and b.carrier.id == a.carrier.id, "ripresa uguale")
+		for m: Object in [a, b]:
+			m.active_def = null
+			_advance(m, 88.0)
+		check(a.score == b.score and a.shots == b.shots and is_equal_approx(a.clock, b.clock) and a.stats == b.stats, "continua uguale (%s, %s)" % [a.score, b.score])
+	# dall'inizio alla fine attraverso la schermata
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 30:
+		await process_frame
+	load("res://scripts/versus.gd").skip = true
+	for kind: String in ["match", "cup", "daily", "dream"]:
+		game.new_game()
+		game.chapter = db.chapters.size() if kind == "dream" else 7
+		game.recruit()
+		game.tutorial_done = true
+		if kind == "cup":
+			load("res://scripts/cup.gd").start(1)
+		main.callv({"match": "play_match", "cup": "play_cup", "daily": "play_daily", "dream": "play_dream"}[kind], ["volpi", 9, true] if kind == "match" else [])
+		await _until(func() -> bool: return not main._busy and is_a(main._screen, "MatchView"))
+		var v: Object = main._screen
+		_advance(v.sim, 20.0 if v.sim.half == 1 else 60.0)
+		v.sim.score[0] = 3
+		v.sim.events.clear()
+		main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		if v.sim.rule == "rigori":
+			check(Held.read().is_empty(), "ai rigori non si salva")
+			main.title()
+		else:
+			var at: float = v.sim.clock
+			var rule: String = v.sim.rule
+			check(FileAccess.file_exists(Held.path()), "%s: scritta" % kind)
+			main.title()
+			await _until(func() -> bool: return not main._busy and is_a(main._screen, "TitleScreen"))
+			main._screen._continue()
+			await process_frame
+			var ask: Object = main._screen._panel
+			check(is_a(ask, "ConfirmPanel") and "3 - " in ask.text, "%s: chiede" % kind)
+			ask.yes.emit()
+			await _until(func() -> bool: return not main._busy and is_a(main._screen, "MatchView"))
+			var w: Object = main._screen
+			check(w.sim.score[0] == 3 and is_equal_approx(w.sim.clock, at) and w.ticket["kind"] == kind and w.sim.rule == rule, "%s: ripresa" % kind)
+			w._quit = true
+			w.finished.emit(null)
+			check(not FileAccess.file_exists(Held.path()), "%s: finita, via il file" % kind)
+		await _until(func() -> bool: return not main._busy and not is_a(main._screen, "MatchView"))
+	var big: Object = new_sim("volpi", 5, [true, false])
+	var t0 := Time.get_ticks_usec()
+	for i in 100:
+		big.freeze()
+	print("  una fotografia: %.2f ms" % ((Time.get_ticks_usec() - t0) / 100000.0))
+	# un salvataggio andato avanti, o un file rovinato, non riprende niente
+	for bad in 2:
+		Held.write({"kind": "match", "state": {"sim": {}}})
+		check(not Held.read().is_empty(), "valida")
+		if bad == 0:
+			game.wins += 1
+		else:
+			var f := FileAccess.open(Held.path(), FileAccess.WRITE)
+			f.store_string("{}")
+			f.close()
+		check(Held.read().is_empty() and not FileAccess.file_exists(Held.path()), "scartata")
+	main.queue_free()
+	await process_frame
+	return true
+
+
+## Il tocco a tempo: giudizi, tocco vero sullo schermo, effetto sulla scelta.
+func t_timing() -> bool:
+	var Ring: GDScript = load("res://scripts/timing_ring.gd")
+	for x: Array in [[0.0, "perfect"], [-0.06, "perfect"], [0.12, "good"], [-0.15, "good"], [-0.3, "early"], [0.3, "late"]]:
+		check(Ring.grade(x[0]) == x[1], "scarto %s" % x[0])
+	check(Ring.gain("early") == 1.0 and Ring.gain("late") == 1.0, "sbagliare non toglie niente")
+	for x: Array in [[0.0, 1.12], [-0.5, 1.0], [99.0, 1.0]]:      # a tempo, presto, mai
+		var r: Control = Ring.new()
+		r.who = "leo"
+		root.add_child(r)
+		var got := [0.0]
+		r.done.connect(func(k: float) -> void: got[0] = k)
+		if x[0] < 10.0:
+			r._t = Ring.WAIT + r.close + x[0]
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = true
+			r._gui_input(e)
+			r._gui_input(e)
+		for i in 60:
+			if is_instance_valid(r) and not r.is_queued_for_deletion():
+				r._process(0.05)
+		check(is_equal_approx(got[0], x[1]), "tocco %s: %s" % [x[0], got[0]])
+		await process_frame
+		check(not is_instance_valid(r), "si toglie")
+	return true
+
+
+## Lo scatto: corre di piu', stanca, poi deve riprendere fiato; dopo una fotografia continua.
+func t_dash() -> bool:
+	game.new_game()
+	var far := []
+	for quick: bool in [false, true]:
+		var m := new_sim("tigri", 3, [true, true])
+		m._duel_cd = 99.0
+		var p: Object = m.carrier
+		var x: float = p.pos.x
+		var f: float = p.fresh
+		if quick:
+			m.start_dash(0)
+			check(p.dash > 0.0 and p.fresh < f and not m.can_dash(0), "parte")
+			m.start_dash(1)
+			check(m.dash_cd[1] == 0.0 or m.active_def != null, "chi non ha nessuno non scatta")
+		for i in 20:
+			m.tick(0.05, Vector2(1, 0))
+		far.append(p.pos.x - x)
+		if quick:
+			var b := new_sim("tigri", 3, [true, true])
+			b.thaw(m.freeze())
+			check(is_equal_approx(b.carrier.dash, p.dash) and b.dash_cd == m.dash_cd, "nella fotografia")
+			for i in 100:
+				m._duel_cd = 9.0
+				m.dash_cd[0] = maxf(0.0, m.dash_cd[0] - 0.05)
+			check(m.can_dash(0), "dopo il riposo si riparte")
+			p.fresh = 0.1
+			check(not m.can_dash(0), "sfinito non scatta")
+	check(far[1] > far[0] * 1.3, "piu' veloce %s" % [far])
+	return true
+
+
+## Battute: ognuno esiste, ogni capitano ha le sue, i fumetti sono piccoli, e nessuno parla da fuori.
+func t_banter() -> bool:
+	var sc: GDScript = load("res://scripts/banter.gd")
+	game.new_game()
+	for who: String in db.banter:
+		check(db.people.has(who), "chi e' %s" % who)
+	for t: String in db.teams:
+		var foe: Dictionary = db.teams[t]
+		if db.styles.has(t) or t == "sogno":
+			var star: String = foe.get("star", foe["players"][9]["id"])
+			for k in ["start", "goal", "hurt", "late"]:
+				check(not sc.lines(star, k).is_empty(), "%s: %s" % [star, k])
+	var sim := new_sim("lupi", 5, [true, false])
+	var holder := Control.new()
+	holder.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(holder)
+	var b: Control = sc.new(sim, "lup4")
+	holder.add_child(b)
+	b.play(0.1)
+	check(b._l.text == db.banter["lup4"]["start"][0] and b.modulate.a == 0.0 or b._left > 0.0, "apre il capitano")
+	for who: String in db.banter:
+		for k: String in db.banter[who]:
+			for x: String in db.banter[who][k]:
+				b._l.text = x
+				b.reset_size()
+				check(b.size.x <= 250 and b.size.y <= 80, "fumetto grande (%s): %s" % [b.size, x])
+	b._queue.clear()
+	b._left = 0.0
+	sim.score[0] = 1
+	b.hear({"type": "goal", "team": 0, "p": sim.by_id(0, "leo"), "minute": 5})
+	check(b._queue == [["leo", "goal"], ["lup4", "hurt"]], "gol nostro: %s" % [b._queue])
+	b.play(0.1)
+	b.play(0.1)
+	check(b.modulate.a > 0.9 and b._l.text in db.banter["leo"]["goal"], "si vede")
+	b._queue.clear()
+	sim.clock = 80.0
+	sim.score = [0, 1]
+	b.play(0.1)
+	check(b._queue.size() == 1 and b._queue[0][1] == "late" and sim.by_id(0, b._queue[0][0]) != null, "nel finale parla chi perde")
+	holder.free()
+	return true
+
+
+## Assist: conta solo l'ultimo passaggio a chi segna, e non se nel frattempo la palla e' passata ad altri.
+func t_assist() -> bool:
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var nico: Object = m.by_id(0, "nico")
+	var leo: Object = m.by_id(0, "leo")
+	for lost: bool in [false, true]:
+		m._give(nico)
+		leo.pos = Vector2(600, 480)
+		m._flight = {"a": nico.pos, "b": leo.pos, "t": 0.0, "dur": 0.1, "arc": 0.0, "to": leo, "team": 0, "kind": "pass", "by": "nico"}
+		m.phase = 1
+		m.carrier = null
+		for i in 5:
+			if m.phase == 1:
+				m._tick_flight(0.05)
+		check(m.carrier == leo and m.fed == ["leo", "nico"], "passaggio ricordato %s" % [m.fed])
+		if lost:
+			m._give(m.teams[1][5])
+			m._give(leo)
+		m.events.clear()
+		var n: int = m.score[0]
+		for i in 200:
+			if m.score[0] > n:
+				break
+			m._shot = {"p": leo, "o": m.opt(leo, "shot"), "pw": 9999.0, "aerial": false}
+			m._finish_shot(m.opt(m.keeper(1), "save"))
+		var g: Array = m.events.filter(func(e: Dictionary) -> bool: return e["type"] == "goal")
+		check(g.size() == 1 and g[0]["assist"] == (null if lost else nico), "assist nel gol")
+	check(nico.assists == 1 and leo.goals == 2, "conteggio")
+	return true
+
+
+## Traguardi: si contano, si ritirano una volta sola, restano nel salvataggio e nella nuova stagione.
+func t_awards() -> bool:
+	var A: GDScript = load("res://scripts/awards.gd")
+	game.new_game()
+	for a: Array in A.LIST:
+		check(A.value(a[0]) >= 0 and a[3][0] < a[3][1] and a[3][1] < a[3][2], "gradini di " + a[0])
+		check(not "%" in a[2] % 5, "testo di " + a[0])
+	check(A.LIST.filter(func(a: Array) -> bool: return a[0] == "cards")[0][3][2] <= load("res://scripts/cards.gd").teams().size() * 11, "carte abbastanza")
+	check(A.LIST.filter(func(a: Array) -> bool: return a[0] == "quests")[0][3][2] <= db.world["quests"].size(), "incarichi abbastanza")
+	check(A.waiting() == 0, "all'inizio niente")
+	var m := new_sim("tigri", 3, [true, false])
+	m.score = [4, 0]
+	m.by_id(0, "leo").goals = 3
+	m.by_id(0, "nico").assists = 5
+	m.keeper(0).saves = 11
+	m.feats["perfect"] = 6
+	A.count(m)
+	check(game.tally["hat"] == 1 and game.tally["clean"] == 1 and game.tally["big"] == 1, "conti %s" % game.tally)
+	check(A.waiting() == 4, "da ritirare %d" % A.waiting())
+	var saves: Array = A.LIST.filter(func(a: Array) -> bool: return a[0] == "saves")[0]
+	game.tally["saves"] = 70
+	var c: int = game.coins
+	check(A.claim(saves) == 140 and game.coins == c + 140, "due gradini insieme")
+	check(A.claim(saves) == 0 and game.coins == c + 140, "una volta sola")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.from_dict(d) and game.tally["saves"] == 70 and A.taken("saves") == 2, "nel salvataggio")
+	game.new_season()
+	check(A.taken("saves") == 2 and game.tally["saves"] == 70, "nella nuova stagione")
+	var s: Control = load("res://scripts/album_screen.gd").new()
+	s.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(s)
+	s.size = Vector2(640, 360)
+	s._set_tab(3)
+	await process_frame
+	await process_frame
+	check(s._body.get_combined_minimum_size().x <= 640, "larghezza %d" % s._body.get_combined_minimum_size().x)
+	check(await press(s, "Ritira"), "pulsante")
+	check(A.waiting() == 2, "ne resta uno in meno: %d" % A.waiting())
+	s._set_tab(0)
+	s.queue_free()
+	await process_frame
+	game.new_game()
+	return true
+
+
+## Mappa viva: solo all'aperto, i piccioni scappano e tornano, non cambiano il salvataggio.
+func t_life() -> bool:
+	game.new_game()
+	var s: Control = load("res://scripts/map_screen.gd").new()
+	s.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(s)
+	for area: String in db.map:
+		s.load_area(area, Vector2(db.map[area]["w"], db.map[area]["h"]) / 2, "down")
+		check((s.life != null) == (area in ["paese", "scuola", "porto", "isola"]), "aperto o chiuso: " + area)
+		if s.life == null:
+			continue
+		check(s.life.birds.size() >= 3, "%s: piccioni %d" % [area, s.life.birds.size()])
+		await process_frame
+		await process_frame
+	s.set_process(false)
+	s.load_area("paese", Vector2(640, 600), "down")
+	var was := JSON.stringify(game.to_dict())
+	var l: Object = s.life
+	var b: Object = l.birds[0]
+	s.me.position = b.pos + Vector2(20, 0)
+	l._process(0.1)
+	check(b.away > 0.0, "scappa")
+	for i in 5:
+		l._process(0.1)
+	check(b.up > 30.0 and b.pos.distance_to(s.me.position) > 60.0, "vola via")
+	s.me.position = b.home + Vector2(500 if b.home.x < 640 else -500, 0)
+	for i in 300:
+		l._process(0.1)
+	check(b.away <= 0.0 and b.pos == b.home, "torna")
+	check(JSON.stringify(game.to_dict()) == was, "il salvataggio non cambia")
+	s.queue_free()
+	await process_frame
+	return true
+
+
+## Porta avanti la partita, tutta al computer, finche' si corre almeno al minuto dato.
+func _advance(m: Object, minute: float) -> void:
+	m.human = [false, false]
+	while m.phase != 3 and (m.clock < minute or m.phase != 0):
+		m.tick(0.05)
+		m.events.clear()
+
+
+func _until(f: Callable) -> void:
+	for i in 600:
+		if f.call():
+			return
+		await process_frame
+	check(false, "attesa troppo lunga")
+
+
+func t_daily() -> bool:
+	var k: GDScript = load("res://scripts/daily.gd")
+	game.new_game()
+	game.chapter = 8
+	var seen := {}
+	for i in 7:
+		seen[k.rule("2026-12-%02d" % (20 + i))] = 1
+	check(seen.size() == k.RULES.size(), "tutte le regole in una settimana")
+	var a: String = k.rival("2026-12-25")
+	game.chapter = 9
+	check(k.rival("2026-12-25") == a, "stessa squadra tutto il giorno")
+	var c: int = game.coins
+	check(k.win("2026-12-25") == 250 and game.coins == c + 250 and k.win("2026-12-25") == 0, "un premio al giorno")
+	check(k.streak("2026-12-26") == 1 and k.prize("2026-12-26") == 300, "il premio cresce")
+	check(k.win("2026-12-26") == 300 and k.streak("2026-12-26") == 2 and k.streak("2026-12-28") == 0, "giorni di fila")
+	check(k.prize("2027-01-01") == 250, "saltare un giorno azzera")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	check(game.from_dict(d) and k.streak("2026-12-26") == 2 and k.valid({"team": "boh"}) == {} and k.valid(3) == {}, "salvataggio")
+	for r: String in k.RULES:
+		for s in 3:
+			var m := new_sim("volpi", s + 1, [true, false])
+			m.knockout = r in ["golden", "rigori"]
+			m.half_seconds = 40.0
+			m.play_by(r)
+			if r == "dieci":
+				check(m.teams[0].size() == 10 and m.by_id(0, "leo") != null, "in dieci")
+				var last: Object = m.teams[0][9]
+				check(m.substitute(last, m.bench[0].filter(func(p: Object) -> bool: return db.people[p.id]["role"] != "GK")[0]) and m.teams[0].size() == 10 and not last in m.teams[0], "cambio in dieci")
+			var n := 0
+			var goals := 0
+			while m.phase != 3 and n < 40000:
+				n += 1
+				for e: Dictionary in m.events:
+					goals += int(e["type"] == "goal")
+				m.events.clear()
+				if m.phase == 2:
+					var en: Array = m.decision["options"].filter(func(o: Dictionary) -> bool: return o["enabled"])
+					if r == "piedi":
+						check(en.all(func(o: Dictionary) -> bool: return o["tech"] == ""), "niente tecniche")
+					m.choose(en[n % en.size()])
+				else:
+					m.tick(1.0 / 30.0)
+			check(m.phase == 3, "finisce " + r)
+			if r == "golden":
+				check(m.score[0] + m.score[1] <= 1 and m.winner() >= 0, "un gol solo")
+			if r == "rigori":
+				check(m.score == [0, 0] and m.winner() >= 0, "solo rigori")
+			if r == "rimonta":
+				check(m.score[1] >= 1, "si parte sotto")
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await secs_(0.6)
+	main.menu()
+	await secs_(0.7)
+	main._screen._daily()
+	await process_frame
+	main.play_daily()
+	await secs_(0.7)
+	var v: Control = main._screen
+	v.autoplay = true
+	v.sim.score = [3, 0]
+	v.sim.pens = {}
+	v.finished.emit(v.sim)
+	await secs_(0.8)
+	check(k.done() and main._screen.extra.begins_with("Sfida vinta"), "vittoria segnata")
+	main.queue_free()
+	await process_frame
+	game.new_game()
+	return true
+
+
+## Presentazione: ogni squadra ci sta, a schermo stretto e largo.
+func t_versus() -> bool:
+	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360)]:
+		var vp := SubViewport.new()
+		vp.size = sz
+		root.add_child(vp)
+		var holder := Control.new()
+		holder.theme = load("res://scripts/ui.gd").theme()
+		holder.size = sz
+		vp.add_child(holder)
+		for ch: Dictionary in db.chapters + [{"opponent": db.dream["team"]}]:
+			var t: Dictionary = db.teams[ch["opponent"]]
+			var v: Control = load("res://scripts/versus.gd").new()
+			v.ours = {"name": "Nazionale dei Due Mari", "col": Color.BLUE, "trim": Color.GOLD, "who": "leo", "line": "Livello medio 30"}
+			v.theirs = {"name": t["name"], "col": Color(t["shirt"]), "trim": Color(t["trim"]), "who": t.get("star", t["players"][9]["id"]), "line": "%s, %s" % ["Montgomery", db.styles[ch["opponent"]]["name"]]}
+			holder.add_child(v)
+			for i in 3:
+				await process_frame
+			for l: Control in v.find_children("*", "Label", true, false):
+				var r := l.get_global_rect()
+				check(l.name == "VS" or r.position.x >= 0 and r.end.x <= sz.x and r.end.y <= sz.y and l.get_minimum_size().x <= r.size.x + 1, "%s fuori: %s" % [l.get("text"), r])
+			var over := [false]
+			v.done.connect(func() -> void: over[0] = true)
+			v.finish()
+			check(over[0], "finisce")
+			await process_frame
+		vp.free()
+	return true
+
+
+## Carte: bustine, doppioni, squadre complete, salvataggio e album.
+func t_cards() -> bool:
+	var k: GDScript = load("res://scripts/cards.gd")
+	game.new_game()
+	game.cards = {}
+	check(k.teams().size() == 15 and k.teams().all(func(t: String) -> bool: return k.ids(t).size() == 11), "squadre con le carte")
+	var wins := 0
+	while k.have("molo") < 11 and wins < 40:
+		wins += 1
+		var had: int = k.have("molo")
+		var money: int = game.coins
+		var p: Dictionary = k.open("molo", true)
+		check(p["cards"].size() == 4 and p["cards"][0]["new"] and k.have("molo") > had, "almeno una nuova")
+		var seen := {}
+		for c: Dictionary in p["cards"]:
+			seen[c["id"]] = 1
+		check(seen.size() == 4, "carte diverse nella bustina")
+		check(game.coins == money + p["coins"], "monete")
+		check((p["full"] == ["molo"]) == (k.have("molo") == 11), "squadra completa annunciata una volta")
+	check(wins <= 11, "undici vittorie bastano")
+	print("  molo completo in ", wins, " vittorie")
+	check(k.open("molo", false)["cards"].size() == 1 and k.open("molo", true)["full"].is_empty(), "sconfitta e squadra gia' completa")
+	check(k.open("cometa", true)["cards"].is_empty(), "nessuna carta nostra")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	var was: Dictionary = game.cards.duplicate()
+	game.new_game()
+	check(game.cards.is_empty() and game.from_dict(d) and game.cards == was, "salvate")
+	d.erase("cards")
+	d["chapter"] = 4
+	check(game.from_dict(d) and game.cards.size() == 12, "regalo a chi arriva da una versione vecchia")
+	for sz: Vector2i in [Vector2i(640, 360), Vector2i(800, 360)]:
+		var vp := SubViewport.new()
+		vp.size = sz
+		root.add_child(vp)
+		var holder := Control.new()
+		holder.theme = load("res://scripts/ui.gd").theme()
+		holder.size = sz
+		vp.add_child(holder)
+		var pp: Control = load("res://scripts/pack_panel.gd").new()
+		game.cards = {}
+		pp.pack = k.open("auravia", true)
+		pp.pack["full"] = ["kamari"]
+		holder.add_child(pp)
+		for i in 3:
+			await process_frame
+		check(Rect2(Vector2.ZERO, sz).encloses(pp._btn.get_global_rect()), "Avanti sullo schermo %s" % pp._btn.get_global_rect())
+		check(pp._cards[3][1].get_global_rect().end.x <= sz.x, "quarta carta sullo schermo")
+		pp.back()
+		await process_frame
+		check(is_instance_valid(pp) and pp._open == 4, "il primo tocco gira le carte")
+		pp.back()
+		await process_frame
+		var a: Control = load("res://scripts/album_screen.gd").new()
+		holder.add_child(a)
+		a.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		for t: String in k.teams():
+			for id: String in k.ids(t):
+				game.cards[id] = 1
+		a._set_tab(2)
+		for t: String in k.teams():
+			for id: String in k.ids(t):
+				a._detail(id)
+				await process_frame
+				await process_frame
+				var box: Rect2 = a._zoom.get_child(0).get_child(0).get_global_rect()
+				check(Rect2(Vector2.ZERO, sz).encloses(box), "scheda di %s fuori schermo %s" % [id, box])
+				a.back()
+			a._turn(1)
+			await process_frame
+		a._set_tab(0)
+		a._team = 0
+		vp.free()
+	game.new_game()
+	return true
+
+
+## Radiocronaca: ogni frase si completa e sta in una riga, e una partita intera non la mette in crisi.
+func t_radio() -> bool:
+	var sc: GDScript = load("res://scripts/radio.gd")
+	game.new_game()
+	var sim := new_sim("lupi", 5, [true, false])
+	var holder := Control.new()
+	holder.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(holder)
+	var r: Control = sc.new(sim)
+	holder.add_child(r)
+	var d := {"p": "Montgomery", "q": "Montgomery", "t": sim.names[1], "u": sim.names[1], "n": 10, "m": 88}
+	var all: Dictionary = db.radio["idle"].duplicate()
+	for k: String in db.radio:
+		if db.radio[k] is Array:
+			all[k] = db.radio[k]
+	for k: String in all:
+		check(all[k].size() >= 2, "varianti di " + k)
+		for x: String in all[k]:
+			r._say(k, [x], d)
+			check(not "{" in r._l.text, "segnaposto rimasto: " + r._l.text)
+			check(r.size.x <= 560, "riga troppo lunga (%d): %s" % [r.size.x, r._l.text])
+	var heard := {}
+	var n := 0
+	while sim.phase != 3 and n < 40000:
+		n += 1
+		for e: Dictionary in sim.events:
+			r.hear(e)
+		sim.events.clear()
+		if sim.phase == 2:
+			sim.choose(sim.decision["options"].filter(func(o: Dictionary) -> bool: return o["enabled"])[0])
+			continue
+		sim.tick(1.0 / 30.0, Vector2.RIGHT)
+		r.play(1.0 / 30.0)
+		check(not "{" in r._l.text, "segnaposto in partita: " + r._l.text)
+		heard[r._l.text] = 1
+	check(sim.phase == 3, "partita finita")
+	check(heard.size() > 12, "poche frasi: %d" % heard.size())
+	print("  frasi diverse: ", heard.size(), " ", heard.keys().slice(0, 12))
+	holder.free()
+	return true
+
+
+## Le immagini pesanti non si accumulano, e quella appena chiesta c'e' sempre.
+func t_memory() -> bool:
+	db.free_textures()
+	for id: String in db.people:
+		for e: String in ["normal", "happy", "shout"]:
+			check(db.portrait(id, e).atlas != null, "ritratto %s %s" % [id, e])
+		db.art("bodies/fall")
+	var mb := 0.0
+	for k: String in db._big:
+		mb += db._big[k]
+	check(mb <= db.HEAVY_MB and db._big.size() > 5, "%.0f MB in memoria" % mb)
+	check(db._tex.has("bodies/fall"), "chi si usa spesso resta")
+	db.free_textures()
+	return true
+
+
+## Nuova stagione: la squadra resta, la storia riparte, chi arriva dopo aspetta il suo capitolo.
+func t_season() -> bool:
+	game.new_game()
+	game.flags["riccardo"] = 1
+	game.flags["i_nico"] = 4
+	game.flags["pan_ok"] = 1
+	game.chapter = db.chapters.size()
+	game.fx_apply(["!flag:toni", "!learn:tiro_cometa"])
+	for id: String in game.roster:
+		game.roster[id]["lv"] = 35
+	game.coins = 700
+	game.bag["frammento"] = 1
+	game.wear("riccardo", "frammento")
+	check(game.gear.has("riccardo"), "oggetto indossato")
+	game.order[9] = "riccardo"
+	game.new_season()
+	check(game.season == 2 and game.chapter == 0 and game.step == 0 and game.roster.size() == 11, "si riparte in undici")
+	check(game.order.size() == 11 and game.order.all(func(id: String) -> bool: return game.roster.has(id)), "titolari validi")
+	check(game.bag.get("frammento", 0) == 1 and game.coins == 700, "gli oggetti tornano nella borsa")
+	check(game.hearts("nico") == 4 and not game.flags.has("pan_ok") and "tiro_cometa" in game.roster["leo"]["techs"], "intesa e tecniche restano, gli incarichi no")
+	check(game.rival_level(db.chapters[0]) == 35 and game.foe_boost("molo") > 1.0, "avversari all'altezza")
+	check(game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict()))) and game.season == 2 and game.vault.has("riccardo"), "stagione salvata")
+	game.chapter = 5
+	game.fx_apply(["!flag:riccardo"])
+	check(game.roster["riccardo"]["lv"] == 35 and not game.vault.has("riccardo") and game.roster["sveva"]["lv"] == 35, "Riccardo torna com'era")
+	game.new_game()
+	check(game.season == 1 and game.vault.is_empty() and game.foe_boost("molo") == 1.0, "partita nuova da zero")
+	return true
+
+
+func t_weather() -> bool:
+	var w: GDScript = load("res://scripts/weather.gd")
+	var f: Font = load("res://assets/fonts/CometaSans.ttf")
+	for k: String in db.weather:
+		var tip: String = db.weather[k].get("tip", "")
+		check(k == "sereno" or tip != "", "consiglio per " + k)
+		check(f.get_multiline_string_size(tip, HORIZONTAL_ALIGNMENT_LEFT, 440, 22).y <= f.get_height(22) * 4 + 1, "consiglio lungo " + k)
+	for ch: Dictionary in db.chapters:
+		check(db.weather.has(w.pick(ch["opponent"], ch)), "meteo di " + ch["title"])
+	game.new_game()
+	var seen := {}
+	for i in 60:
+		game.wins = i
+		seen[w.pick("tori")] = true
+		check(w.pick("tori") == w.pick("tori"), "non cambia rientrando")
+	check(seen.size() == db.weather.size(), "prima o poi capitano tutti")
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var dry: float = m.val(leo, "dri")
+	var fast: float = m.speed(leo)
+	m.set_weather("pioggia")
+	check(m.val(leo, "dri") < dry, "la pioggia frena il dribbling")
+	m.set_weather("neve")
+	check(m.speed(leo) < fast, "sulla neve si corre piano")
+	m.set_weather("vento")
+	m.wind = 0
+	var good: float = m.val(leo, "tir")
+	check(m.upwind() == 0, "vento a favore")
+	m.half = 2
+	check(m.upwind() == 1 and m.val(leo, "tir") < good, "all'intervallo gira")
+	return true
+
+
 ## Rivedere una scena non cambia il salvataggio.
 func t_album() -> bool:
 	game.new_game()
@@ -1307,7 +2049,7 @@ func t_dream() -> bool:
 		await secs_(0.8)
 		var r: Control = main._screen
 		check(r.get_script() == load("res://scripts/result_screen.gd"), "risultato " + run[2])
-		check(game.coins - before - r._coins == (1000 if run[2] == "win" else 0), "premio " + run[2])
+		check(game.coins - before - r._coins - r._pack["coins"] == (1000 if run[2] == "win" else 0), "premio " + run[2])
 		check(game.flags.has("sogno") == (run[2] != "lose") and ("prima_cometa" in game.roster["leo"]["techs"]) == (run[2] != "lose"), "tecnica " + run[2])
 		r.done.emit()
 		await secs_(0.8)

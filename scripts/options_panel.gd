@@ -9,20 +9,23 @@ func _ready() -> void:
 	add_child(UI.full(c))
 	var p := PanelContainer.new()
 	c.add_child(p)
-	var v := UI.vbox(7)
+	var v := UI.vbox(5)
 	p.add_child(v)
 	var close := UI.button("Chiudi", func() -> void:
 		Game.save_options()
 		queue_free(), Vector2(180, 38))
-	v.add_child(_row("Opzioni", close))
+	var top := _row("Opzioni", UI.button("Guida", func() -> void: get_parent().add_child(GuidePanel.new()), Vector2(120, 38), Color("8a5bd0")))
+	top.add_child(close)
+	v.add_child(top)
 	for k: Array in [["music", "Musica"], ["sfx", "Effetti"]]:
 		v.add_child(_row(k[1], _volume(k[0])))
 	v.add_child(_row("Difficoltà (dalla prossima partita)", _cycle("difficulty", MatchSetup.DIFF_NAMES)))
 	v.add_child(_row("Durata partita", _cycle("half", ["Breve", "Normale", "Lunga"])))
+	v.add_child(_row("Tiri e parate con il tocco a tempo", _toggle("timing", "Sì", "No")))
 	v.add_child(_row("Scene d'azione", _toggle("fast", "Rapide", "Complete")))
 	var h := UI.hbox(8)
-	for k: Array in [["vibrate", "Vibrazione"], ["flash", "Lampi"], ["shake", "Scosse"]]:
-		h.add_child(_toggle(k[0], k[1] + ": sì", k[1] + ": no", 140))
+	for k: Array in [["vibrate", "Vibrazione"], ["flash", "Lampi"], ["shake", "Scosse"], ["radio", "Radio"], ["talk", "Battute"]]:
+		h.add_child(_toggle(k[0], k[1] + ": sì", k[1] + ": no", 104))
 	v.add_child(h)
 
 
