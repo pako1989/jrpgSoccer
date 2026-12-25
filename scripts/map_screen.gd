@@ -492,6 +492,9 @@ static func tells_new(lines: Array) -> bool:
 			for o: Dictionary in l["opts"]:
 				if tells_new(o["then"]):
 					return true
+		elif l.has("drill"):
+			if tells_new(l["good"] + l["ok"]):
+				return true
 		elif tells_new(l["then"] if Game.cond(l["if"]) else l["else"]):
 			return true
 	return false

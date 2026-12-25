@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,33 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_mapdrill(m: Control) -> void:
+	game.new_game()
+	game.flags["sa_camminare"] = 1
+	game.chapter = 12
+	game.fx_apply(["!flag:toni", "!flag:edda", "!flag:lara", "!flag:saverio", "!flag:pic1", "!flag:pic_c", "!flag:pic_r", "!flag:pic_s", "!flag:zoe1"])
+	for x: Array in [["zoe", "paese", 500, 590], ["faro", "porto", 1090, 330]]:
+		var s := await at(m, 12, 0, x[1], x[2], x[3])
+		await snap("md_mappa_" + x[0])
+		s.talk(cls("map_screen").lines_for(x[0]))
+		await secs(0.4)
+		var st: Control = s.get_child(-1)
+		while st.stage == null:
+			if st.choosing():
+				st.choose(0)
+			st.advance()
+			await process_frame
+		await snap("md_carta_" + x[0])
+		st.stage.get_node("Card").queue_free()
+		st.stage.game.start()
+		await secs(1.5)
+		await snap("md_gioco_" + x[0])
+		st.stage.game.points = 6
+		st.stage.game.finish()
+		await secs(1.4)
+		await snap("md_dopo_" + x[0])
+
+
 func s_season(m: Control) -> void:
 	game.new_game()
 	game.chapter = db.chapters.size()

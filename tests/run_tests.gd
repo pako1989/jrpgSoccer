@@ -1090,7 +1090,7 @@ func hear(lines: Array) -> void:
 		elif l.has("opts"):
 			hear(l["opts"][0]["then"])
 		elif l.has("drill"):
-			hear(l["ok"])
+			hear(l["good"])
 		else:
 			hear(l["then"] if game.cond(l["if"]) else l["else"])
 

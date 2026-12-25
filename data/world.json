@@ -90,6 +90,7 @@
  {"id":"sveva",
   "at":[{"area":"scuola","x":95,"y":650,"dir":"right","if":"!viaggio&ch>0"},{"area":"isola","x":920,"y":350,"dir":"left","if":"viaggio"}],
   "say":[
+   {"if":"pic1&!pic_s","lines":["sveva|shock|Io? Allenare? Io sono la seconda di Dario. Chi vuole imparare da una seconda?","leo|normal|Chi non ha ancora giocato neanche un minuto.","sveva|happy|...Dopo la scuola, allora. E chi arriva tardi raccoglie i palloni.","!flag:pic_s"]},
    {"if":"","lines":["sveva|determined|Se Dario è stanco, cambiaci. Non mi offendo se mi fai aspettare, ma non farmi aspettare troppo."]}]},
  {"id":"febo",
   "at":[{"area":"scuola","x":330,"y":740,"dir":"up","if":"!viaggio&ch>0","to":[420,740]},{"area":"isola","x":900,"y":560,"dir":"left","if":"viaggio"}],
@@ -138,6 +139,9 @@
    {"if":"gatto2&!gatto3","lines":["oreste|shock|Rigore! Sei tornato! Dov'eri finito, disgraziato?","|normal|Il gatto salta sul bancone e assaggia il pistacchio.","oreste|happy|Leo, gelato gratis per tutta la squadra! E due ore di campo pagate da me!","!sessions:2","!stat:leo:gri:4","!flag:gatto3"]},
    {"if":"gatto1&!gatto2","lines":["oreste|sad|Rigore è arancione e grasso. Gli piacciono i posti alti e l'odore del mare."]},
    {"if":"ch>=1&!gatto1","lines":["oreste|sad|Leo, hai visto il mio gatto? Si chiama Rigore. Da ieri non lo trovo più.",{"ask":"oreste|sad|Mi aiuti a cercarlo?","opts":[{"t":"Lo trovo io!","then":["oreste|happy|Grazie! Gli piacciono i posti alti e l'odore del mare.","!flag:gatto1"]},{"t":"Adesso non posso.","then":["oreste|sad|Capisco. Se lo vedi, digli che il pistacchio è finito nel suo piatto."]}]}]},
+   {"if":"gel_e&gel_s&gel_l&!gel_ok","lines":["oreste|normal|Ghiaccio e menta. Latte e basta. Arancia e... peperoncino?!","|normal|Oreste chiude gli occhi, mescola tutto e assaggia. Resta fermo per dieci secondi. Rigore, il gatto, si sposta.","oreste|shock|È freddo, poi dolce, poi brucia, poi è di nuovo freddo. È... è una squadra!","leo|happy|Come si chiama?","oreste|happy|«Due Mari». E il primo cono è per chi l'ha messo insieme.","!xp:400","!stat:edda:gri:6","!stat:saverio:gri:6","!stat:lara:gri:6","!coins:300","!flag:gel_ok"]},
+   {"if":"gel1&!gel_ok","lines":["oreste|normal|Edda, Saverio e Lara. Un gusto a testa. E non accettare «quello che vuoi tu»: non è un gusto."]},
+   {"if":"ch>=11&!gel1","lines":["oreste|sad|La nazionale mangia qui tutte le sere, e tutte le sere litigano sul gusto. Voglio farne uno solo, per tutti.",{"ask":"oreste|normal|Chiedi tu a Edda, Saverio e Lara che cosa ci metterebbero?","opts":[{"t":"Ci penso io.","then":["oreste|happy|Segnati tutto! Anche le cose strane. Soprattutto quelle.","!flag:gel1"]},{"t":"Fallo alla vaniglia.","then":["oreste|shock|Alla vaniglia. Mi ha detto alla vaniglia. Rigore, tieni il banco, devo sedermi."]}]}]},
    {"if":"fine2","lines":["oreste|happy|Nuovo gusto: Aurora! Cambia colore mentre lo mangi. Non chiedermi come. Non lo so."]},
    {"if":"fine","lines":["oreste|happy|Nuovo gusto: Supernova! Arancia, zenzero e un segreto. Il segreto è altra arancia."]},
    {"if":"","lines":["oreste|happy|Gelato! Gelato fresco! Chi segna mangia gratis. Chi para, doppia panna!"]}]},
@@ -158,6 +162,9 @@
    {"if":"figurine>=12&!fig3","lines":["zoe|shock|DODICI! L'album completo! Non ci credo!","zoe|happy|Tieni questa, è la più rara: tuo nonno, stagione della nebbia. Era la mia preferita. Adesso è tua.","!stat:leo:tir:3","!stat:leo:dri:3","!sessions:3","!flag:fig3"]},
    {"if":"figurine>=8&!fig2","lines":["zoe|happy|Otto figurine! Sei il mio eroe. Dopo Dario.","!sessions:3","!flag:fig2"]},
    {"if":"figurine>=4&!fig1","lines":["zoe|happy|Quattro! Ecco, per te: ho convinto il custode a lasciarvi il campo più a lungo.","!sessions:2","!flag:fig1"]},
+   {"if":"pic_c&pic_r&pic_s&!pic_ok","lines":["zoe|shout|Abbiamo il campo! Le porte! La mister! Siamo una squadra VERA!","sveva|normal|Le Comete Piccole. Hanno già litigato per il numero 10. Tutti e sette.","zoe|determined|Capitano Leo! Prima partita: noi contro di te. Da solo.","@bg:school_day",{"drill":"slalom","title":"Le Comete Piccole","who":"leo","foes":["zoe","pia"],"good":["zoe|happy|Ci hai saltati tutti! Insegnaci! Subito!","!stat:leo:dri:3"],"ok":["zoe|shout|L'ABBIAMO PRESO! Abbiamo preso Leo Astori!","leo|happy|In sette. Ma vale.","!stat:leo:pas:3"]},"|normal|Giocate finché le mamme non chiamano. Poi giocate ancora un po'.","!xp:400","!sessions:3","!stat:sveva:par:3","!flag:pic_ok"]},
+   {"if":"pic1&!pic_ok","lines":["zoe|normal|Ci servono il campo, le porte e un allenatore. Il preside, Remo e Sveva! Io intanto faccio le tessere."]},
+   {"if":"ch>=12&!pic1","lines":["zoe|normal|Leo. Io e i miei amici vogliamo una squadra. Una vera, con le tessere.",{"ask":"zoe|sad|Però dicono tutti che siamo troppo piccoli.","opts":[{"t":"Lo dicevano anche a noi. Che cosa vi serve?","then":["zoe|shout|Il campo della scuola! Due porte! E qualcuno che urli!","leo|happy|Il preside, Remo e Sveva. In quest'ordine.","!flag:pic1"]},{"t":"Tornate tra qualche anno.","then":["zoe|determined|Tra qualche anno saremo più forti di te. Pensaci."]}]}]},
    {"if":"zoe1","lines":["zoe|normal|Il vento ha portato via le figurine dappertutto. Se vedi qualcosa che luccica per terra, è mia!"]},
    {"if":"","lines":["zoe|sad|Il vento mi ha rubato le figurine dei campioni! Dodici! Sono volate in paese, a scuola, al porto... e una forse oltre il mare.","leo|happy|Se le trovo te le riporto.","!flag:zoe1"]}]},
  {"id":"preside",
@@ -166,6 +173,7 @@
    {"if":"tar1&tar2&tar3&tar4&!tar_ok","lines":["|normal|Consegni le tre targhe. Il preside le abbraccia tutte insieme.","preside|happy|Ehm! Grazie! Un signore è entrato in infermeria e ha chiesto un'orata.","preside|normal|Ma chi può essere stato? Hai visto qualcosa?",{"ask":"leo|normal|(Sulla targa della presidenza c'è un pelo di volpe.)","opts":[{"t":"Il vento.","then":["preside|shock|Ehm. Il vento. Con le viti.","|normal|Da dietro l'angolo arriva una risatina. Poi una voce sussurra: «Ti devo un favore, stellina».","!stat:lara:dri:4"]},{"t":"Una volpe. Ma ha le sue ragioni.","then":["preside|happy|Ehm. Allora le darò un incarico ufficiale: responsabile delle targhe.","|normal|Lara la considera la punizione peggiore della sua vita. Le rimette tutte dritte in un'ora.","!stat:lara:pas:4"]}]},"!coins:300","!sessions:2","!flag:tar_ok"]},
    {"if":"tar1&!tar_ok","lines":["preside|sad|Ehm. Mancano ancora delle targhe. Una è in paese, una al porto, una è rimasta qui a scuola. Credo."]},
    {"if":"ch>=11&!tar1","lines":["preside|shock|Ehm! Hanno scambiato le targhe della scuola! Stamattina ho fatto lezione in un ripostiglio!",{"ask":"preside|sad|Presidenza, infermeria e biblioteca. Sparite. Tu che corri tanto... le cercheresti?","opts":[{"t":"Le ritrovo io.","then":["preside|happy|Ehm! Grazie! E se trovi anche chi è stato... no, meglio di no.","!flag:tar1"]},{"t":"Ho la nazionale, preside.","then":["preside|normal|Ehm. Giusto. Allora per oggi la presidenza è la porta con scritto «Scope»."]}]}]},
+   {"if":"pic1&!pic_c","lines":["preside|normal|Ehm. Una squadra di bambini? Nel campo della scuola? Con i vetri appena rimessi?","leo|happy|Cinquant'anni fa qualcuno ha detto di sì a mio nonno.","preside|sad|Era mio padre. Ehm.","preside|happy|Il martedì e il giovedì. E le pallonate, piano.","!flag:pic_c"]},
    {"if":"fine2","lines":["preside|happy|Ehm. La tribuna resta. Il geometra dice che ormai è lei a tenere su la scuola."]},
    {"if":"ch>=10","lines":["preside|normal|Ehm. Hanno messo i tamburi in aula magna. E le tavole da surf in biblioteca. Va tutto... ehm."]},
    {"if":"fine","lines":["preside|happy|Ehm. Ho fatto mettere una targa. C'è scritto «Vietato giocare a pallone nei corridoi». Ma con affetto."]},
@@ -175,6 +183,7 @@
  {"id":"remo",
   "at":[{"area":"porto","x":560,"y":520,"dir":"down","if":"ch<9|fine"},{"area":"isola","x":560,"y":740,"dir":"down","if":"ch=9&step>1"}],
   "say":[
+   {"if":"pic1&!pic_r","lines":["remo|normal|Porte per i bambini? Ho due reti vecchie. Hanno tenuto tonni da un quintale: un pallone lo tengono.","leo|happy|Quanto ti devo?","remo|happy|Un gol. Fatto da loro.","!flag:pic_r"]},
    {"if":"fine","lines":["remo|happy|Il pesce abbocca meglio da quando siete campioni. O sono più bravo io. Facciamo voi."]},
    {"if":"viaggio","lines":["remo|normal|Il traghetto va e viene. Per tornare sull'isola cammina fino in fondo al molo."]},
    {"if":"ch>=5","lines":["remo|normal|Oltre l'orizzonte c'è l'Isola delle Stelle. Tuo nonno ci andò una volta. Tornò zitto."]},
@@ -182,6 +191,7 @@
  {"id":"faro",
   "at":[{"area":"porto","x":1090,"y":300,"dir":"down","if":""}],
   "say":[
+   {"if":"ch>=11&!sca_ok","lines":["faro|normal|Tuo nonno saliva questi centododici scalini con il pallone al piede. Quarantuno secondi. Li ho contati io, da bambino.",{"ask":"faro|happy|Vuoi provare?","opts":[{"t":"Conti pure.","then":["riccardo|normal|Passavo di qui. Vengo anch'io. Per caso.","@bg:town_sunset",{"drill":"corsa","title":"Centododici scalini","who":"leo","foes":["riccardo"],"good":["faro|shock|Quaranta. Quaranta secondi, ragazzo!","|normal|Leo si siede sull'ultimo gradino. Da qui il mare sembra un campo senza linee.","faro|happy|Lui a quel punto diceva sempre: «Domani trentanove».","!stat:leo:vel:3","!stat:leo:gri:8","!flag:sca_ok"],"ok":["faro|normal|Cinquantadue. Il pallone è tornato giù da solo tre volte.","faro|happy|Anche a lui, la prima volta. Torna quando hai fiato."]}]},{"t":"Oggi guardo il mare.","then":["faro|normal|Va bene anche quello. Il mare non cronometra nessuno."]}]}]},
    {"if":"fine","lines":["faro|happy|Aurelio è salito fin quassù. Centododici scalini, alla sua età. Abbiamo guardato il mare senza dire niente. È stato bello."]},
    {"if":"foto","lines":["faro|normal|Conserva quella fotografia. Le cose vecchie parlano, se si ha pazienza."]},
    {"if":"","lines":["faro|normal|Centododici scalini. Tuo nonno li faceva di corsa, con il pallone al piede."]}]},
@@ -265,18 +275,21 @@
  {"id":"edda",
   "at":[{"area":"porto","x":250,"y":430,"dir":"right","if":"edda"}],
   "say":[
+   {"if":"gel1&!gel_e","lines":["leo|normal|Edda, se tu fossi un gelato?","edda|normal|Mi scioglierei. Per questo non lo sono.","edda|happy|Ghiaccio e menta. Più ghiaccio che menta. Come il lago quando comincia a cantare.","!flag:gel_e"]},
    {"if":"fine2","lines":["edda|happy|A Lagoscuro ho parlato in allenamento. Si sono girati tutti. Poi hanno parlato anche loro."]},
    {"if":"ch>=13","lines":["edda|normal|Mi piace il sole. Non dirlo ai Cristalli."]},
    {"if":"","lines":["edda|normal|C'è troppa luce, qui. Tengo il conto dei giorni che mancano all'inverno: centottantuno."]}]},
  {"id":"lara",
   "at":[{"area":"paese","x":560,"y":640,"dir":"right","if":"lara"}],
   "say":[
+   {"if":"gel1&!gel_l","lines":["lara|happy|Un gusto? Arancia! Dolce, allegra, innocente.","leo|normal|E...?","lara|happy|E peperoncino. Tanto. Però non dirlo a nessuno. Voglio vedere la faccia di Tancredi.","!flag:gel_l"]},
    {"if":"fine2","lines":["lara|happy|Ho scambiato le targhette di tutte le stanze. Saverio ha dormito tre notti in quella del preside."]},
    {"if":"","lines":["lara|happy|Ho detto a Omar che la fontana esaudisce i desideri. Ci ha buttato mezzo panino."]}]},
  {"id":"saverio",
   "at":[{"area":"scuola","x":95,"y":600,"dir":"right","if":"saverio"}],
   "say":[
    {"if":"pie1b&!pie_ok","lines":["leo|happy|Da parte di Bruno.",{"if":"pie_a","then":["|normal|Saverio passa il pollice sulla pietra piatta. Non c'è un solo spigolo.","saverio|normal|Il mare ci ha messo mille anni. Paziente."],"else":[{"if":"pie_b","then":["|normal|Saverio mette la pietra rotonda per terra. Non rotola. La guarda con rispetto.","saverio|normal|Tonda, ma sta ferma. Come me."],"else":["|normal|Saverio gira la pietra storta da tutte le parti. Non sta in piedi in nessun modo. Tranne uno.","saverio|normal|Brutta. Poi trovi il lato giusto."]}]},"saverio|happy|Nessuno mi aveva mai regalato qualcosa di così pesante.","|normal|Quella sera, accanto alla sveglia, c'è una pietra. Accanto al letto di Bruno, una sveglia.","!stat:saverio:blo:3","!stat:bruno:blo:3","!xp:250","!flag:pie_ok"]},
+   {"if":"gel1&!gel_s","lines":["leo|normal|Saverio, che gusto ci mettiamo nel gelato della nazionale?","saverio|normal|Latte.","leo|normal|E poi?","saverio|normal|Basta. Il resto è attacco.","!flag:gel_s"]},
    {"if":"fine2","lines":["saverio|happy|Ieri ho cenato alle otto."]},
    {"if":"pie_ok","lines":["saverio|normal|Bruno mi ha regalato una pietra. È una bella pietra."]},
    {"if":"","lines":["saverio|normal|Sette e zero zero: cena. Nove e zero zero: letto. Il resto è difesa."]}]},
@@ -359,6 +372,9 @@
  {"name":"La lettera di Tancredi","if":"let1","done":"let_ok","text":"Dalla a Marea al porto. Per il francobollo chiedi a Zoe, poi torna da Tancredi"},
  {"name":"Una bella pietra","if":"pie1","done":"pie_ok","text":"Sceglila sulla spiaggia del porto, mostrala a Bruno e portala a Saverio"},
  {"name":"La foto intera","if":"fot1","done":"fot_ok","text":"Fai sistemare il pezzo da Ines, rimettilo a casa, parlane con la nonna e poi con Vesper"},
- {"name":"Il pallone caldo","if":"fine2","done":"sogno","text":"Il pallone del nonno scotta. Vai a casa e dormi: qualcuno ti aspetta"}
+ {"name":"Il pallone caldo","if":"fine2","done":"sogno","text":"Il pallone del nonno scotta. Vai a casa e dormi: qualcuno ti aspetta"},
+ {"name":"Il gusto della nazionale","if":"gel1","done":"gel_ok","text":"Chiedi un gusto a Edda, Saverio e Lara, poi torna da Oreste"},
+ {"name":"Le Comete Piccole","if":"pic1","done":"pic_ok","text":"Chiedi il campo al preside, le reti a Remo e una mano a Sveva, poi torna da Zoe"},
+ {"name":"Centododici scalini","if":"ch>=11","done":"sca_ok","text":"Il guardiano del faro ti sfida a battere il tempo del nonno"}
 ]
 }
