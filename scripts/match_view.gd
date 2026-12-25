@@ -36,6 +36,9 @@ var _go: Button              # SLANCIO!
 var _flowbar: Control
 var _pause: Button
 var _radio: Radio
+var _stands: Stadium
+var _colors: Array = []       # maglia e finiture delle due squadre, per i tifosi
+var _crowd := 10.0            # piu' la squadra e' forte, piu' gente c'e'
 var _cut: Cutscene
 var _panel: Control
 var _busy := true
@@ -61,6 +64,10 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	night = opts.get("night", false)
 	tutorial = opts.get("tutorial", false)
 	_out = t0.get("out", [])
+	var foe: Dictionary = DB.teams[DB.people[t1["players"][0]["id"]]["team"]]
+	for c: Dictionary in [Game.club(), foe]:
+		_colors.append([Color(c["shirt"]), Color(c["trim"])])
+	_crowd = float(foe["level"])
 	sim.setup(t0, t1, opts.get("seed", 0))
 	sim.set_weather(opts.get("weather", "sereno"))
 
@@ -76,9 +83,13 @@ func _ready() -> void:
 	pitch.position = Vector2(-M, -M)
 	pitch.scale = Vector2.ONE * 1840.0 / pitch.texture.get_width()
 	pitch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_world.add_child(pitch)
+	_stands = Stadium.new(sim, _colors, clampf(0.45 + _crowd / 40.0, 0.5, 0.97))
+	_world.add_child(_stands)
+	_stands.modulate = Color(0.9, 0.9, 0.95)          # un po' in ombra: si devono vedere prima i giocatori
 	if night:
 		pitch.modulate = Color(0.72, 0.76, 0.98)
-	_world.add_child(pitch)
+		_stands.modulate = Color(0.7, 0.72, 0.92)
 	_marks = Node2D.new()
 	_marks.draw.connect(_draw_marks)
 	_world.add_child(_marks)
@@ -530,8 +541,9 @@ func _sync(d: float) -> void:
 		_ball.frame = int(_t * 20) % 8
 	_cam = _cam.lerp(sim.ball + (sim.carrier.face * 50 if sim.carrier else Vector2.ZERO), minf(1.0, d * 5) if d > 0 else 1.0)
 	var hs := size / 2
-	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - M, MatchSim.H + M - hs.y))
+	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - Stadium.TOP, MatchSim.H + M - hs.y))
 	_world.position = hs - c
+	_stands.view = Rect2(c - hs, size)
 	_marks.queue_redraw()
 	_radar.queue_redraw()
 	_clock.text = "%d° T  %d'" % [sim.half, int(sim.clock)]
@@ -557,6 +569,8 @@ func _drain() -> void:
 	while not sim.events.is_empty():
 		var e: Dictionary = sim.events.pop_front()
 		_radio.hear(e)
+		if e["type"] in ["goal", "surge"]:
+			_stands.cheer(e["team"])
 		await _play(e)
 		if _quit or not is_inside_tree():
 			return

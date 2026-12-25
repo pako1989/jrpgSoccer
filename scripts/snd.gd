@@ -43,6 +43,10 @@ func heat(v: float) -> void:
 	_want = clampf(v, 0.0, 1.0)
 
 
+func heat_now() -> float:
+	return _heat
+
+
 func _blend() -> void:
 	_crowd.volume_db = linear_to_db(maxf(0.0001, Game.options["sfx"] * lerpf(0.4, 1.0, _heat)))
 	if _mix:
