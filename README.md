@@ -24,6 +24,7 @@ Leo torna a Porto Sereno con il pallone di cuoio del nonno e guida le Comete nel
 - **Stili avversari:** ogni squadra gioca a modo suo (pressing, contropiede, possesso, fuorigioco...). Falco Nero ed Eclissi imparano le mosse che ripeti.
 - **Obiettivi:** ogni partita ne propone tre facoltativi, con premi in monete.
 - **Difficoltà:** Facile, Normale o Difficile, modificabile nelle Opzioni.
+- **Scene da giocare:** in alcuni momenti della storia si gioca un minigioco, e come va cambia la scena. Si può saltare.
 - **Allenamenti:** sei minigiochi diversi (tiri, slalom, passaggi, muro, corsa, parate). Più punti fai, più crescono le statistiche.
 - **Negozio di Gino:** le partite danno monete. Scarpini, protezioni e portafortuna migliorano chi li indossa.
 - **Tra le partite:** allenamenti, negozio, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico.

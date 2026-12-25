@@ -92,7 +92,12 @@ func t_data() -> bool:
 func check_lines(lines: Array) -> void:
 	for l: Variant in lines:
 		if l is Dictionary:
-			if l.has("ask"):
+			if l.has("drill"):
+				check(l["title"].length() <= 26 and l["foes"].size() > 0 and db.people.has(l["who"]), "minigioco " + l["title"])
+				check(l["foes"].all(func(id: String) -> bool: return db.people.has(id)), "avversari di " + l["title"])
+				check(l["drill"] in ["tiri", "slalom", "muro", "corsa"], l["drill"])
+				check_lines(l["good"] + l["ok"])
+			elif l.has("ask"):
 				check_lines([l["ask"]])
 				check(l["opts"].size() >= 2, "almeno due scelte")
 				for o: Dictionary in l["opts"]:
@@ -1017,6 +1022,8 @@ func hear(lines: Array) -> void:
 				game.fx_apply([l])
 		elif l.has("opts"):
 			hear(l["opts"][0]["then"])
+		elif l.has("drill"):
+			hear(l["ok"])
 		else:
 			hear(l["then"] if game.cond(l["if"]) else l["else"])
 
@@ -1105,7 +1112,15 @@ func t_story() -> bool:
 		var n: String = s.get_script().get_global_name()
 		seen[n] = true
 		if n == "StoryScreen":
-			if s.choosing():
+			if s.stage:                       # un minigioco si salta, il successivo si gioca
+				seen["drill"] = int(seen.get("drill", 0)) + 1
+				if seen["drill"] % 2:
+					s.stage.leave()
+				else:
+					s.stage.game.finish()
+					while s.stage:
+						await process_frame
+			elif s.choosing():
 				s.choose(game.num("scelte") % s._opts.size())
 				game.flags["scelte"] = game.num("scelte") + 1
 			s.advance()
@@ -1122,6 +1137,7 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
+	check(int(seen.get("drill", 0)) >= 5, "minigiochi nella storia: %d" % seen.get("drill", 0))
 	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari", "prisma_aurora"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
 	for x: Array in [["tancredi", "zanna_mare"], ["lara", "volpe_ghiaccio"], ["saverio", "muro_due_mari"]]:

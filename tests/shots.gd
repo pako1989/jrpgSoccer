@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -670,3 +670,24 @@ func s_tactics(m: Control) -> void:
 	v._on_pause()
 	await secs(0.3)
 	await snap("tact_pausa")
+
+
+## Minigiochi dentro la storia.
+func s_storydrill(m: Control) -> void:
+	game.new_game()
+	for x: Array in [[0, 1, 2.0], [1, 1, 1.0], [12, 0, 3.0], [11, 2, 0.3]]:
+		var s: Control = cls("story_screen").new()
+		s.setup(db.chapters[x[0]]["steps"][x[1]]["lines"])
+		await go(m, s)
+		while s.stage == null:
+			if s.choosing():
+				s.choose(0)
+			s.advance()
+			await process_frame
+		if x[0] == 0:
+			await snap("sd_carta")
+		s.stage.game.rng.seed = 5
+		s.stage.get_node("Card").queue_free()
+		s.stage.game.start()
+		await secs(x[2])
+		await snap("sd_%d" % x[0])

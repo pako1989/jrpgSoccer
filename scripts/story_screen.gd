@@ -5,6 +5,7 @@ extends Control
 ##   "chi|espressione|testo"           battuta (chi vuoto = narratore)
 ##   "!tipo:argomenti"                 effetto, vedi Game.fx_apply(); vale quando la scena finisce
 ##   {"ask": battuta, "opts": [{"t": testo, "then": righe}]}   scelta
+##   {"drill": esercizio, "title": titolo, "who": chi, "foes": avversari, "good": righe, "ok": righe}   minigioco, vedi Drill
 ##   {"if": condizione, "then": righe, "else": righe}
 
 signal done
@@ -25,6 +26,7 @@ var _typing := false
 var _acc := 0.0
 var _ready_for_input := false
 var _over := false
+var stage: DrillStage         # minigioco in corso
 var _fx: Array = []
 var _opts: Array = []         # scelte in attesa
 var _choice: Control
@@ -121,6 +123,9 @@ func _next() -> void:
 		return
 	_opts = []
 	var line: Variant = _lines[_i]
+	if line is Dictionary and line.has("drill"):
+		_play(line)
+		return
 	if line is Dictionary:
 		_opts = line["opts"]
 		line = line["ask"]
@@ -133,7 +138,7 @@ func _advance_to_line() -> bool:
 	while _i < _lines.size():
 		var l: Variant = _lines[_i]
 		if l is Dictionary:
-			if l.has("ask"):
+			if l.has("ask") or l.has("drill"):
 				return true
 			_insert(l["then"] if Game.cond(l["if"]) else l["else"])
 		elif l.begins_with("!"):
@@ -151,6 +156,27 @@ func _advance_to_line() -> bool:
 			return true
 		_i += 1
 	return false
+
+
+## Un minigioco dentro la scena: con 4 punti su 6 seguono le righe "good", altrimenti "ok".
+func _play(l: Dictionary) -> void:
+	stage = DrillStage.new()
+	stage.can_skip = true
+	stage.setup(l["drill"], l["who"], l["title"], l["foes"], l.get("sky", ""))
+	stage.size = size
+	var back := TextureRect.new()
+	back.texture = _bg.texture
+	back.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	back.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	back.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(UI.full(back))
+	add_child(UI.full(stage))
+	var pts: int = await stage.done
+	back.queue_free()
+	stage.queue_free()
+	stage = null
+	_insert(l["good"] if pts >= 4 else l["ok"])
+	_next()
 
 
 func _insert(more: Array) -> void:
@@ -201,13 +227,15 @@ func choosing() -> bool:
 
 ## Salta fino alla prossima scelta, senza perdere effetti lungo la strada.
 func skip() -> void:
-	if _over or not _ready_for_input or _choice:
+	if _over or not _ready_for_input or _choice or stage:
 		return
 	while _opts.is_empty():
 		if not _advance_to_line():
 			_finish()
 			return
-		if _lines[_i] is Dictionary:
+		if _lines[_i] is Dictionary and _lines[_i].has("drill"):
+			_insert(_lines[_i]["ok"])
+		elif _lines[_i] is Dictionary:
 			_opts = _lines[_i]["opts"]
 			_say(_lines[_i]["ask"])
 	_acc = 1e6
@@ -264,7 +292,7 @@ func _process(d: float) -> void:
 
 
 func advance() -> void:
-	if not _ready_for_input or _over:
+	if not _ready_for_input or _over or stage:
 		return
 	if _typing:
 		_acc = 1e6
@@ -278,7 +306,10 @@ func _gui_input(e: InputEvent) -> void:
 
 
 func back() -> void:
-	advance()
+	if stage:
+		stage.leave()
+	else:
+		advance()
 
 
 func _finish() -> void:

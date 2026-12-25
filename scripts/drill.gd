@@ -5,9 +5,11 @@ extends Control
 signal done(points: int)
 signal said(text: String, good: int)      # good: 0 sbagliato, 1 bene, 2 perfetto
 
-const FOE := "molo"            # chi fa da avversario in allenamento
+const FOE := "molo"            # chi fa da avversario in allenamento, se nessuno e' indicato
 
 var who := "leo"
+var foes: Array = []           # avversari di una scena della storia
+var sky := "town_sunset"       # sfondo della corsa
 var points := 0
 var turn := 0
 var running := false
@@ -102,6 +104,10 @@ func ball(at: Vector2, side: float, spin := 0.0) -> void:
 	_top.draw_texture_rect_region(t, Rect2(at - Vector2(side, side) / 2, Vector2(side, side)), Rect2(int(spin) % 8 * w, 0, w, t.get_height()))
 
 
+func rival(i: int) -> String:
+	return "%s%d" % [FOE, i] if foes.is_empty() else foes[i % foes.size()]
+
+
 func shade(at: Vector2, r: float) -> void:
 	draw_set_transform(at, 0, Vector2(1, 0.35))
 	draw_circle(Vector2.ZERO, r, Color(0.03, 0.1, 0.1, 0.35))
@@ -156,7 +162,7 @@ class Shoot extends Drill:
 		goal = Rect2(size.x / 2 - 185, 84, 370, 132)
 		from = Vector2(size.x / 2, size.y - 42)
 		kx = goal.get_center().x
-		keeper = figure("sveva" if who == "dario" else "dario", Vector2(kx, goal.end.y + 4), 2.0, 1)
+		keeper = figure(foes[0] if not foes.is_empty() else "sveva" if who == "dario" else "dario", Vector2(kx, goal.end.y + 4), 2.0, 1)
 		me = figure(who, from + Vector2(-46, 18), 2.1, 2)
 
 	func next() -> void:
@@ -259,7 +265,7 @@ class Slalom extends Drill:
 				busy = [busy[rng.randi() % 2]]
 			var nodes: Array = []
 			for l: int in busy:
-				nodes.append(figure("%s%d" % [FOE, 2 + rng.randi() % 9], Vector2(x, lane_y(l)), 1.6))
+				nodes.append(figure(rival(2 + rng.randi() % 9), Vector2(x, lane_y(l)), 1.6))
 				nodes[-1].flip_h = true
 			rows.append({"x": x, "lanes": busy, "nodes": nodes, "done": false})
 			x += 235.0 + i * 5.0
@@ -326,7 +332,7 @@ class Passing extends Drill:
 	const TURNS := 6
 	var me: Sprite2D
 	var mates: Array[Sprite2D] = []
-	var foes: Array[Sprite2D] = []
+	var marks: Array[Sprite2D] = []
 	var free := 0
 	var left := 1.0
 	var target := -1
@@ -345,7 +351,7 @@ class Passing extends Drill:
 		for i in 4:
 			mates.append(figure(ids[-1 - i], spot(i), 1.7, 1))
 		for i in 4:
-			foes.append(figure("%s%d" % [FOE, 3 + i * 2], Vector2(-100, 0), 1.7, 1))
+			marks.append(figure(rival(3 + i * 2), Vector2(-100, 0), 1.7, 1))
 
 	func limit() -> float:
 		return 2.5 - turn * 0.24
@@ -365,13 +371,13 @@ class Passing extends Drill:
 				at = at + Vector2(-44 if i > 1 else 44, -14) if turn >= 2 else Vector2(-100, 0)
 			else:
 				at = at.lerp(me.position, 0.23) + Vector2(rng.randf_range(-5, 5), 0)
-			foes[i].position = at
+			marks[i].position = at
 		running = true
 
 	func play(d: float) -> void:
 		for i in 4:
 			mates[i].frame = 8 + 1 + int(_t * 7 + i) % 4
-			foes[i].frame = 8 + 1 + int(_t * 7 + i * 2) % 4
+			marks[i].frame = 8 + 1 + int(_t * 7 + i * 2) % 4
 		if target >= 0:
 			fly += d / 0.3
 			if fly >= 1.0:
@@ -414,14 +420,14 @@ class Passing extends Drill:
 		draw_line(Vector2(0, 84), Vector2(size.x, 84), Color(1, 1, 1, 0.6), 3)
 		if mouse_filter == Control.MOUSE_FILTER_STOP:
 			time_bar(left)
-		for s: Sprite2D in mates + foes + [me]:
+		for s: Sprite2D in mates + marks + [me]:
 			shade(s.position, 17)
 		if not running and turn > 0 and not ok:
 			draw_arc(mates[free].position - Vector2(0, 28), 40, 0, TAU, 32, UI.GREEN, 4)
 
 	func _draw_top() -> void:
 		var a := me.position + Vector2(20, -6)
-		ball(a if target < 0 else a.lerp(mates[target].position if ok or fly < 1.0 else foes[target].position, minf(1, fly)), 20, fly * 14)
+		ball(a if target < 0 else a.lerp(mates[target].position if ok or fly < 1.0 else marks[target].position, minf(1, fly)), 20, fly * 14)
 
 
 # ---------------------------------------------------------------- muro
@@ -447,7 +453,7 @@ class Wall extends Drill:
 
 	func build() -> void:
 		me = figure(who, Vector2(lane_x(1), size.y - 18), 2.0, 2)
-		foe = figure("molo10", Vector2(lane_x(1), top()), 1.3, 1)
+		foe = figure(rival(10), Vector2(lane_x(1), top()), 1.3, 1)
 
 	func length() -> float:
 		return 1.75 - turn * 0.12
@@ -528,6 +534,7 @@ class Wall extends Drill:
 class Run extends Drill:
 	const TIME := 11.0
 	var me: Sprite2D
+	var foe: Sprite2D             # chi corre contro di noi, nelle scene della storia
 	var hold := false
 	var v := 0.3
 	var speed := 0.0
@@ -540,6 +547,8 @@ class Run extends Drill:
 
 	func build() -> void:
 		phase = rng.randf() * TAU
+		if not foes.is_empty():
+			foe = figure(foes[0], Vector2(size.x * 0.42, size.y - 112), 2.1)
 		me = figure(who, Vector2(size.x * 0.42, size.y - 78), 2.4)
 
 	func next() -> void:
@@ -565,6 +574,9 @@ class Run extends Drill:
 		if ok():
 			inside += d
 		me.frame = 1 + int(_t * (6 + v * 12)) % 4
+		if foe:                       # e' davanti finche' restiamo poco nella fascia verde
+			foe.frame = 1 + int(_t * 13) % 4
+			foe.position.x = lerpf(foe.position.x, me.position.x + clampf((time * 0.6 - inside) * 75.0, -210.0, 210.0), minf(1.0, d * 3.0))
 		if time >= TIME:
 			points = clampi(roundi((inside / TIME - 0.12) * 7.6), 0, 6)
 			say("Che passo!" if points >= 5 else "Traguardo!", 2 if points >= 5 else 1)
@@ -578,7 +590,7 @@ class Run extends Drill:
 
 	func _draw() -> void:
 		var y := size.y - 150.0
-		var sky := DB.tex("bg/town_sunset")
+		var sky := DB.tex("bg/" + sky)
 		var w := float(sky.get_width())
 		draw_texture_rect_region(sky, Rect2(0, 0, size.x, y), Rect2(0, 0, w, w * y / size.x))
 		draw_rect(Rect2(0, y, size.x, 40), Color("3f9fc8"))
@@ -590,6 +602,8 @@ class Run extends Drill:
 		for i in 14:
 			var x := fposmod(i * 71.0 - _t * (120.0 + v * 260.0), size.x + 40.0) - 20.0
 			draw_circle(Vector2(x, size.y - 82 + (i * 37) % 66), 3, Color("c9a768"))
+		if foe:
+			shade(foe.position, 21)
 		shade(me.position, 24)
 
 	func _draw_top() -> void:
@@ -625,7 +639,7 @@ class Saves extends Drill:
 
 	func build() -> void:
 		goal = Rect2(size.x / 2 - 220, 96, 440, size.y - 116)
-		foe = figure("molo10", Vector2(size.x / 2, 86), 0.9, 1)
+		foe = figure(rival(10), Vector2(size.x / 2, 86), 0.9, 1)
 		me = figure(who, _home(), 2.5, 2)
 
 	func _home() -> Vector2:
