@@ -223,6 +223,37 @@ func play_cup() -> void:
 	show_screen(v)
 
 
+func play_daily() -> void:
+	var team := Daily.rival()
+	var level := Daily.level()
+	var rule := Daily.rule()
+	var v := MatchView.new()
+	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level, Daily.boost()),
+		{"knockout": rule in ["golden", "rigori"], "weather": "sereno" if rule == "rigori" else Weather.pick(team), "scout": team, "rule": rule})
+	v.finished.connect(func(sim: MatchSim) -> void:
+		if sim == null:
+			hub()
+			return
+		var r := ResultScreen.new()
+		r.setup(sim, level, true)
+		if Daily.beaten(sim):
+			r._coins += Daily.win()
+			var n := Daily.streak()
+			r.extra = "Sfida vinta!" if n < 2 else "Sfida vinta, %d giorni di fila!" % n
+			Game.sessions += 1
+		else:
+			r.extra = "Sfida persa: puoi riprovare fino a mezzanotte."
+		if sim.winner() == 0:
+			Game.wins += 1
+		elif sim.winner() == 1:
+			Game.losses += 1
+		Game.save_game()
+		r.done.connect(hub)
+		show_screen(r))
+	Snd.music("boss")
+	show_screen(v)
+
+
 func _halftime(v: MatchView, sim: MatchSim, ch: Dictionary) -> void:
 	for t: String in ch.get("learn_half", []):
 		Game.learn(t)

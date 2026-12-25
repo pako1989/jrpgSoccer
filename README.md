@@ -31,6 +31,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Carte da collezione:** dopo ogni partita una bustina con i giocatori delle squadre incontrate (`scripts/cards.gd`). Si guardano nell'album; una squadra completa vale 150 monete.
 - **Tribune:** i tifosi delle due squadre si agitano con l'azione e saltano ai gol; più l'avversario è forte, più gente c'è (`scripts/stadium.gd`).
 - **Musica e pubblico:** quando l'azione arriva vicino alla porta si aggiunge una seconda traccia e i tifosi alzano la voce (`Snd.heat`, `tools/gen_music.py`).
+- **Sfida del giorno:** ogni giorno un avversario e una di sette regole speciali, con un premio che cresce vincendo di fila (`scripts/daily.gd`).
 - **Radiocronaca:** una riga sotto il tabellone commenta la partita e avvisa di chi è stanco o senza grinta (`data/radio.json`, `scripts/radio.gd`). Si spegne dalle Opzioni.
 - **Meteo:** pioggia, vento, neve, nebbia e gran caldo cambiano la partita per tutte e due le squadre. Il simbolo accanto alla pausa dice che tempo fa.
 - **Stili avversari:** ogni squadra gioca a modo suo (pressing, contropiede, possesso, fuorigioco...). Falco Nero ed Eclissi imparano le mosse che ripeti.

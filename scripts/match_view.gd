@@ -70,6 +70,8 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	_crowd = float(foe["level"])
 	sim.setup(t0, t1, opts.get("seed", 0))
 	sim.set_weather(opts.get("weather", "sereno"))
+	if opts.has("rule"):
+		sim.play_by(opts["rule"])
 
 
 func _ready() -> void:
@@ -157,7 +159,7 @@ func _intro() -> void:
 	if not autoplay and not Versus.skip:
 		await _versus()
 	Snd.play("whistle")
-	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!" if sim.weather == "sereno" else DB.weather[sim.weather]["name"] + ": calcio d'inizio!")
+	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], Daily.RULES[sim.rule]["name"] + "!" if sim.rule != "" else ("Primo tempo: calcio d'inizio!" if sim.weather == "sereno" else DB.weather[sim.weather]["name"] + ": calcio d'inizio!"))
 	sim.events = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] != "kickoff")
 	if tutorial:
 		await tip("mister", "La palla è nostra! Trascina il dito sulla metà sinistra dello schermo per guidare chi ha il pallone. Se non tocchi nulla, corre da solo verso la porta.")
@@ -183,7 +185,10 @@ func _versus() -> void:
 	var v := Versus.new()
 	v.ours = {"name": us["name"], "col": _colors[0][0], "trim": _colors[0][1], "who": "leo" if sim.by_id(0, "leo") else sim.teams[0][9].id, "line": "Livello medio %d" % roundi(Game.avg_level())}
 	v.theirs = {"name": foe["name"], "col": _colors[1][0], "trim": _colors[1][1], "who": star, "line": "%s, %s" % [DB.people[star]["short"], DB.styles[id]["name"].to_lower()] if DB.styles.has(id) else DB.people[star]["short"]}
-	v.note = ("Eliminazione diretta" if sim.knockout else "") + (", " if sim.knockout and sim.weather != "sereno" else "") + ("" if sim.weather == "sereno" else DB.weather[sim.weather]["name"].to_lower() if sim.knockout else DB.weather[sim.weather]["name"])
+	if sim.rule != "":
+		v.note = "Sfida del giorno: " + Daily.RULES[sim.rule]["name"].to_lower()
+	else:
+		v.note = ("Eliminazione diretta" if sim.knockout else "") + (", " if sim.knockout and sim.weather != "sereno" else "") + ("" if sim.weather == "sereno" else DB.weather[sim.weather]["name"].to_lower() if sim.knockout else DB.weather[sim.weather]["name"])
 	add_child(v)
 	await v.done
 

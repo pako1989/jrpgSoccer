@@ -100,6 +100,7 @@ var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
 var tactic: Array = ["equilibrio", "equilibrio"]      # vedi data/tactics.json
 var _tac: Array = [{}, {}]
+var rule := ""                    # regola speciale della sfida del giorno, vedi Daily
 var weather := "sereno"           # vedi data/weather.json
 var _sky: Dictionary = {}
 var wind := 0                     # squadra con il vento alle spalle nel primo tempo
@@ -138,6 +139,40 @@ func setup(t0: Dictionary, t1: Dictionary, seed_ := 0) -> void:
 		off[t] = []
 		sent[t] = []
 	_kickoff(0)
+
+
+## Applica la regola della sfida del giorno. Si chiama subito dopo setup.
+func play_by(r: String) -> void:
+	rule = r
+	match r:
+		"rimonta":
+			score = [0, 1]
+			half = 2
+			clock = 45.0
+		"rigori":
+			half = 2
+			events.clear()
+			_end_half()
+		"dieci":
+			for p: Player in teams[0]:
+				if p.role == "DF" and p.id != "leo":
+					teams[0].erase(p)
+					bench[0].append(p)
+					_renumber(0)
+					break
+		"piedi":
+			for t in 2:
+				for p: Player in teams[t] + bench[t]:
+					p.techs = []
+
+
+## Dopo un gol si riparte dal centro, a meno che non valga il primo che segna.
+func _restart(t: int) -> void:
+	if rule == "golden":
+		phase = Phase.DONE
+		_emit("end")
+	else:
+		_kickoff(t)
 
 
 func _make(t: int, src: Dictionary) -> Player:
@@ -310,7 +345,7 @@ func speed(p: Player) -> float:
 ## La barra dello slancio si riempie con duelli vinti, tecniche, parate e gol; un gol subito la riempie di piu'.
 func _flow(t: int, why: String) -> void:
 	if surge[t] <= 0.0:
-		flow[t] = minf(100.0, flow[t] + FLOW[why])
+		flow[t] = minf(100.0, flow[t] + FLOW[why] * (3.0 if rule == "slancio" else 1.0))
 
 
 func can_surge(t: int) -> bool:
@@ -868,11 +903,16 @@ func _book(d: Player, card: int) -> int:
 	stats["red"][d.team] += 1
 	teams[d.team].erase(d)
 	sent[d.team].append(d)
-	for i in teams[d.team].size():
-		teams[d.team][i].idx = i
+	_renumber(d.team)
 	if active_def == d:
 		active_def = null
 	return 2
+
+
+## In dieci: i posti restano in ordine, senza buchi.
+func _renumber(t: int) -> void:
+	for i in teams[t].size():
+		teams[t][i].idx = i
 
 
 ## Il punto e' nell'area difesa dalla squadra t?
@@ -1317,7 +1357,7 @@ func _finish_shot(ko: Dictionary) -> void:
 			feats["air"] += int(air)
 			feats["early"] += int(half == 1)
 		_emit("goal", {"p": p, "team": p.team, "minute": int(clock) + 1})
-		_kickoff(1 - p.team)
+		_restart(1 - p.team)
 	elif res == "catch":
 		_give(gk)
 		phase = Phase.RUN
@@ -1417,7 +1457,7 @@ func _pen_resolve(dir: int) -> void:
 			if t == 0:
 				feats["early"] += int(half == 1)
 			_emit("goal", {"p": p, "team": t, "minute": int(clock) + 1})
-			_kickoff(1 - t)
+			_restart(1 - t)
 			return
 		if same:
 			gk.saves += 1

@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1332,6 +1332,78 @@ func t_audio() -> bool:
 	snd.music("town")
 	check(snd._mix == null and snd._heat == 0.0, "fuori dalla partita una traccia sola")
 	snd.music("")
+	return true
+
+
+## Sfida del giorno: regole, premi, giorni di fila, partite intere con ogni regola.
+func t_daily() -> bool:
+	var k: GDScript = load("res://scripts/daily.gd")
+	game.new_game()
+	game.chapter = 8
+	var seen := {}
+	for i in 7:
+		seen[k.rule("2026-12-%02d" % (20 + i))] = 1
+	check(seen.size() == k.RULES.size(), "tutte le regole in una settimana")
+	var a: String = k.rival("2026-12-25")
+	game.chapter = 9
+	check(k.rival("2026-12-25") == a, "stessa squadra tutto il giorno")
+	var c: int = game.coins
+	check(k.win("2026-12-25") == 250 and game.coins == c + 250 and k.win("2026-12-25") == 0, "un premio al giorno")
+	check(k.streak("2026-12-26") == 1 and k.prize("2026-12-26") == 300, "il premio cresce")
+	check(k.win("2026-12-26") == 300 and k.streak("2026-12-26") == 2 and k.streak("2026-12-28") == 0, "giorni di fila")
+	check(k.prize("2027-01-01") == 250, "saltare un giorno azzera")
+	var d: Dictionary = JSON.parse_string(JSON.stringify(game.to_dict()))
+	check(game.from_dict(d) and k.streak("2026-12-26") == 2 and k.valid({"team": "boh"}) == {} and k.valid(3) == {}, "salvataggio")
+	for r: String in k.RULES:
+		for s in 3:
+			var m := new_sim("volpi", s + 1, [true, false])
+			m.knockout = r in ["golden", "rigori"]
+			m.half_seconds = 40.0
+			m.play_by(r)
+			if r == "dieci":
+				check(m.teams[0].size() == 10 and m.by_id(0, "leo") != null, "in dieci")
+				var last: Object = m.teams[0][9]
+				check(m.substitute(last, m.bench[0].filter(func(p: Object) -> bool: return db.people[p.id]["role"] != "GK")[0]) and m.teams[0].size() == 10 and not last in m.teams[0], "cambio in dieci")
+			var n := 0
+			var goals := 0
+			while m.phase != 3 and n < 40000:
+				n += 1
+				for e: Dictionary in m.events:
+					goals += int(e["type"] == "goal")
+				m.events.clear()
+				if m.phase == 2:
+					var en: Array = m.decision["options"].filter(func(o: Dictionary) -> bool: return o["enabled"])
+					if r == "piedi":
+						check(en.all(func(o: Dictionary) -> bool: return o["tech"] == ""), "niente tecniche")
+					m.choose(en[n % en.size()])
+				else:
+					m.tick(1.0 / 30.0)
+			check(m.phase == 3, "finisce " + r)
+			if r == "golden":
+				check(m.score[0] + m.score[1] <= 1 and m.winner() >= 0, "un gol solo")
+			if r == "rigori":
+				check(m.score == [0, 0] and m.winner() >= 0, "solo rigori")
+			if r == "rimonta":
+				check(m.score[1] >= 1, "si parte sotto")
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await secs_(0.6)
+	main.menu()
+	await secs_(0.7)
+	main._screen._daily()
+	await process_frame
+	main.play_daily()
+	await secs_(0.7)
+	var v: Control = main._screen
+	v.autoplay = true
+	v.sim.score = [3, 0]
+	v.sim.pens = {}
+	v.finished.emit(v.sim)
+	await secs_(0.8)
+	check(k.done() and main._screen.extra.begins_with("Sfida vinta"), "vittoria segnata")
+	main.queue_free()
+	await process_frame
+	game.new_game()
 	return true
 
 
