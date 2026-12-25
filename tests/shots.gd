@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,34 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_bans(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	game.recruit()
+	game.banned = ["bruno"]
+	game.flags["stile_tigri"] = 1
+	await go(m, cls("squad_screen").new())
+	m._screen._sel = "bruno"
+	m._screen._refresh()
+	await secs(0.3)
+	await snap("squal_squadra")
+	m._screen._set_tab(1)
+	await secs(0.3)
+	await snap("squal_modulo")
+	game.tutorial_done = true
+	m.play_match("tigri", 5, true)
+	await secs(2.5)
+	await snap("squal_partita")
+	var s: Object = m._screen.sim
+	s.score = [2, 1]
+	s.phase = 3
+	s.sent[0].append(s.teams[0].pop_at(3))
+	var r: Control = cls("result_screen").new()
+	r.setup(s, 5, true)
+	await go(m, r)
+	await snap("squal_risultato")
+
+
 func s_dream(m: Control) -> void:
 	game.new_game()
 	game.flags["sa_camminare"] = 1

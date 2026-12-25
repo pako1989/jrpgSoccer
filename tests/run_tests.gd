@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1217,6 +1217,35 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+## Un rosso costa la partita dopo.
+func t_bans() -> bool:
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	game.new_game()
+	game.banned = ["bruno"]
+	check("bruno" in setup.ours()["players"].map(func(p: Dictionary) -> String: return p["id"]), "senza riserve gioca lo stesso")
+	game.chapter = 5
+	game.recruit()
+	game.banned = ["bruno", "ivo"]
+	var o: Dictionary = setup.ours()
+	var ids: Array = (o["players"] + o["bench"]).map(func(p: Dictionary) -> String: return p["id"])
+	check(o["players"].size() == 11 and not "bruno" in ids and not "ivo" in ids, "gli squalificati non ci sono")
+	check(o["out"].size() == 1 and o["out"][0][0] == "bruno", "il mister lo dice")
+	check(game.from_dict(JSON.parse_string(JSON.stringify(game.to_dict()))) and game.banned == ["bruno", "ivo"], "squalifica salvata")
+	var m := new_sim("tigri", 3, [true, false])
+	var tino: Object = m.by_id(0, "tino")
+	m.teams[0].erase(tino)
+	m.sent[0].append(tino)
+	m.score = [2, 1]
+	m.phase = 3
+	var r: Control = load("res://scripts/result_screen.gd").new()
+	r.setup(m, 5, true)
+	check(game.banned == ["tino"], "scontata la vecchia, arriva la nuova %s" % [game.banned])
+	r.free()
+	game.new_game()
+	check(game.banned.is_empty(), "nuova partita senza squalifiche")
+	return true
+
+
 ## La partita sognata: si apre dopo il mondiale, il premio arriva una volta sola.
 func t_dream() -> bool:
 	var beds := func() -> Array:
