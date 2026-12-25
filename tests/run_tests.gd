@@ -1204,7 +1204,7 @@ func t_story() -> bool:
 				s.sim.score[0] = s.sim.score[1] + 1
 	Engine.time_scale = 1.0
 	check(game.finished(), "storia completata (capitolo %d)" % game.chapter)
-	check(int(seen.get("drill", 0)) >= 10, "minigiochi nella storia: %d" % seen.get("drill", 0))
+	check(int(seen.get("drill", 0)) >= 13, "minigiochi nella storia: %d" % seen.get("drill", 0))
 	for t in ["tiro_cometa", "cometa_gemella", "supernova", "cometa_due_mari", "prisma_aurora"]:
 		check(t in game.roster["leo"]["techs"], "imparata " + t)
 	for x: Array in [["tancredi", "zanna_mare"], ["lara", "volpe_ghiaccio"], ["saverio", "muro_due_mari"]]:
