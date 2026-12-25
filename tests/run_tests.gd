@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -620,6 +620,40 @@ func t_surge() -> bool:
 	m.teams[1][9].pos = Vector2(500, 480)
 	m.tick(0.02)
 	check(m.surge[1] > 0.0, "l'avversario lo usa in attacco")
+	return true
+
+
+## Tattiche: si salvano, cambiano la squadra e il computer le usa nel finale.
+func t_tactics() -> bool:
+	game.new_game()
+	for id: String in db.tactics:
+		check(db.tactics[id].has("name") and db.tactics[id].has("tip"), "tattica " + id)
+		for s: String in db.tactics[id].get("mods", {}):
+			check(db.STAT_NAMES.has(s), "statistica %s in %s" % [s, id])
+	game.tactic = "avanti"
+	var d: Variant = JSON.parse_string(JSON.stringify(game.to_dict()))
+	game.new_game()
+	check(game.tactic == "equilibrio" and game.from_dict(d) and game.tactic == "avanti", "tattica salvata")
+	d["tactic"] = "inventata"
+	check(game.from_dict(d) and game.tactic == "equilibrio", "tattica sconosciuta")
+	game.new_game()
+	var m := new_sim("tigri", 3, [true, false])
+	var leo: Object = m.by_id(0, "leo")
+	var v: float = m.val(leo, "tir")
+	m.set_tactic(0, "avanti")
+	check(m.val(leo, "tir") > v, "tutti avanti: tiri piu' forti")
+	check(m.trait_of(1, "press", 2) == 3.0, "senza tattica vale lo stile")
+	m.score = [1, 0]
+	m.clock = 61.0
+	m.half = 2
+	m.events.clear()
+	m._rethink()
+	m._rethink()
+	check(m.tactic[1] == "avanti" and m.tactic[0] == "avanti" and m.events.size() == 1, "chi perde si butta avanti, una volta sola")
+	m.score = [0, 1]
+	m.clock = 80.0
+	m._rethink()
+	check(m.tactic[1] == "barricata", "chi vince di misura si chiude")
 	return true
 
 

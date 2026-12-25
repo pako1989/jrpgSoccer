@@ -188,6 +188,21 @@ func _gear(h: Control) -> void:
 		list.add_child(b)
 
 
+func _tactic() -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.02, 0.03, 0.1, 0.7)
+	add_child(UI.full(dim))
+	var c := CenterContainer.new()
+	dim.add_child(UI.full(c))
+	var p := PanelContainer.new()
+	c.add_child(p)
+	var pk := TacticPicker.new()
+	p.add_child(pk)
+	Game.tactic = await pk.picked
+	dim.queue_free()
+	_refresh()
+
+
 func _formation() -> void:
 	var h := UI.hbox(10)
 	_body.add_child(UI.full(h))
@@ -222,6 +237,7 @@ func _formation() -> void:
 		fg.add_child(UI.button(k, func() -> void:
 			Game.formation = k
 			_refresh(), Vector2(80, 38), UI.ORANGE if k == Game.formation else Color("3a4a8a")))
+	v.add_child(UI.button("Tattica: " + DB.tactics[Game.tactic]["name"], _tactic, Vector2(164, 36), Color("7a52c8")))
 	var t := UI.label("Tocca due giocatori per scambiarli di posto." if _swap == "" else "Con chi scambi %s?" % DB.people[_swap]["short"], 18, UI.CREAM, 4)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)

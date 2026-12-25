@@ -23,7 +23,7 @@ const TALK := {
 
 func _ready() -> void:
 	Snd.music("hub")
-	add_child(UI.bg("bg/school_day"))
+	add_child(UI.bg("bg/centro" if Game.national() and DB.art("bg_hd/centro") else "bg/school_day"))
 	var sf := UI.safe(self)
 	var m := UI.margin(14 + int(sf.x), 10, 14 + int(sf.y), 10)
 	add_child(UI.full(m))

@@ -22,6 +22,7 @@ const FORMATIONS := {
 var teams: Dictionary = {}
 var techs: Dictionary = {}
 var chapters: Array = []
+var tactics: Dictionary = {}  # tattiche da scegliere, vedi data/tactics.json
 var styles: Dictionary = {}   # come giocano le squadre avversarie
 var items: Dictionary = {}    # negozio di Gino
 var people: Dictionary = {}
@@ -43,6 +44,8 @@ func _init() -> void:
 	items.erase("_comment")
 	styles = _json("res://data/styles.json")
 	styles.erase("_comment")
+	tactics = _json("res://data/tactics.json")
+	tactics.erase("_comment")
 	var story := _json("res://data/story.json")
 	chapters = story["chapters"]
 	joins = story["joins"]

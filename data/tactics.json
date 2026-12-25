@@ -1,0 +1,9 @@
+{
+"_comment": "Tattiche che si cambiano quando si vuole. press e reach come in styles.json; line = difesa piu' alta (+) o piu' bassa (-); push = quanto sale la squadra in attacco; tire = fatica; mods moltiplica le statistiche.",
+"equilibrio": {"name": "Equilibrio", "tip": "Nessun rischio, nessuna sorpresa."},
+"pressing": {"name": "Pressing", "tip": "In tre sul pallone, contrasti più forti. Ci si stanca molto prima.", "press": 3, "reach": 250, "line": 0.03, "tire": 1.6, "mods": {"con": 1.09}},
+"possesso": {"name": "Possesso", "tip": "Passaggi più sicuri e meno fatica, ma si tira più piano.", "tire": 0.75, "mods": {"pas": 1.12, "tir": 0.94}},
+"contropiede": {"name": "Contropiede", "tip": "Difesa bassa, poi via in Dribbling. Contrasti più deboli.", "line": -0.03, "push": 0.03, "mods": {"dri": 1.12, "int": 1.06, "con": 0.95}},
+"avanti": {"name": "Tutti avanti", "tip": "Tiri più potenti e più compagni in area. Dietro resta poco.", "line": 0.05, "push": 0.08, "tire": 1.2, "mods": {"tir": 1.1, "blo": 0.86, "int": 0.92}},
+"barricata": {"name": "Barricata", "tip": "Tutti dietro a difendere il risultato. Attaccare diventa difficile.", "line": -0.02, "push": -0.08, "mods": {"blo": 1.25, "con": 1.12, "int": 1.12, "tir": 0.86, "dri": 0.92}}
+}

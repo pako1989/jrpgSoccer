@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -648,3 +648,25 @@ func s_surge(m: Control) -> void:
 	v.sim.open_command()
 	await secs(0.6)
 	await snap("surge_comandi")
+
+
+func s_tactics(m: Control) -> void:
+	game.new_game()
+	game.chapter = 11
+	game.stage = "match"
+	await go(m, cls("hub_screen").new())
+	await snap("tact_hub")
+	var q: Control = cls("squad_screen").new()
+	q._tab = 1
+	await go(m, q)
+	await snap("tact_squadra")
+	q._tactic()
+	await secs(0.3)
+	await snap("tact_scelta")
+	var v := await mk(m, "lupi")
+	while v._busy:
+		await secs(0.05)
+	v.goals = cls("match_goals").pick("lupi", false)
+	v._on_pause()
+	await secs(0.3)
+	await snap("tact_pausa")

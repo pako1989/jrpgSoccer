@@ -14,6 +14,7 @@ const ROWS := [["molo", 2, 1, []], ["tigri", 5, 4, ["tiro_cometa"]], ["lago", 7,
 	["albione", 34, 35, NAZ + ["zanna_mare", "volpe_ghiaccio"]], ["auravia", 36, 37, NAZ + ["zanna_mare", "volpe_ghiaccio", "muro_due_mari"]]]
 var luck := RandomNumberGenerator.new()
 var gear := false             # con "negozio" spende le monete delle vittorie precedenti
+var tactic := "equilibrio"    # con "tattica=nome"
 var sloppy := 0.25            # quota di scelte a caso
 
 
@@ -30,6 +31,8 @@ func _initialize() -> void:
 			n = int(a.substr(2))
 		elif a.begins_with("caso="):
 			sloppy = float(a.substr(5))
+		elif a.begins_with("tattica="):
+			tactic = a.substr(8)
 		elif a.begins_with("coppa="):
 			await cups(game, db, setup, sim_s, int(a.substr(6).get_slice(":", 0)), int(a.get_slice(":", 1)), n)
 			quit()
@@ -44,6 +47,7 @@ func _initialize() -> void:
 			continue
 		game.new_game()
 		game.flags["riccardo"] = 1
+		game.tactic = tactic
 		game.chapter = r
 		if game.national():
 			game.fx_apply(["!flag:toni", "!flag:tancredi", "!flag:edda", "!flag:lara", "!flag:saverio"])
