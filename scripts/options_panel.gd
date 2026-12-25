@@ -9,7 +9,7 @@ func _ready() -> void:
 	add_child(UI.full(c))
 	var p := PanelContainer.new()
 	c.add_child(p)
-	var v := UI.vbox(7)
+	var v := UI.vbox(5)
 	p.add_child(v)
 	var close := UI.button("Chiudi", func() -> void:
 		Game.save_options()
@@ -21,6 +21,7 @@ func _ready() -> void:
 		v.add_child(_row(k[1], _volume(k[0])))
 	v.add_child(_row("Difficoltà (dalla prossima partita)", _cycle("difficulty", MatchSetup.DIFF_NAMES)))
 	v.add_child(_row("Durata partita", _cycle("half", ["Breve", "Normale", "Lunga"])))
+	v.add_child(_row("Tiri e parate con il tocco a tempo", _toggle("timing", "Sì", "No")))
 	v.add_child(_row("Scene d'azione", _toggle("fast", "Rapide", "Complete")))
 	var h := UI.hbox(8)
 	for k: Array in [["vibrate", "Vibrazione"], ["flash", "Lampi"], ["shake", "Scosse"], ["radio", "Radio"]]:

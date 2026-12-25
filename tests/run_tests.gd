@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1420,6 +1420,34 @@ func t_held() -> bool:
 		check(Held.read().is_empty() and not FileAccess.file_exists(Held.path()), "scartata")
 	main.queue_free()
 	await process_frame
+	return true
+
+
+## Il tocco a tempo: giudizi, tocco vero sullo schermo, effetto sulla scelta.
+func t_timing() -> bool:
+	var Ring: GDScript = load("res://scripts/timing_ring.gd")
+	for x: Array in [[0.0, "perfect"], [-0.06, "perfect"], [0.12, "good"], [-0.15, "good"], [-0.3, "early"], [0.3, "late"]]:
+		check(Ring.grade(x[0]) == x[1], "scarto %s" % x[0])
+	check(Ring.gain("early") == 1.0 and Ring.gain("late") == 1.0, "sbagliare non toglie niente")
+	for x: Array in [[0.0, 1.12], [-0.5, 1.0], [99.0, 1.0]]:      # a tempo, presto, mai
+		var r: Control = Ring.new()
+		r.who = "leo"
+		root.add_child(r)
+		var got := [0.0]
+		r.done.connect(func(k: float) -> void: got[0] = k)
+		if x[0] < 10.0:
+			r._t = Ring.WAIT + r.close + x[0]
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = true
+			r._gui_input(e)
+			r._gui_input(e)
+		for i in 60:
+			if is_instance_valid(r) and not r.is_queued_for_deletion():
+				r._process(0.05)
+		check(is_equal_approx(got[0], x[1]), "tocco %s: %s" % [x[0], got[0]])
+		await process_frame
+		check(not is_instance_valid(r), "si toglie")
 	return true
 
 

@@ -18,6 +18,7 @@ var gear := false             # con "negozio" spende le monete delle vittorie pr
 var tactic := "equilibrio"    # con "tattica=nome"
 var season := 1              # con "stagione=n": storia ricominciata, tutti al livello 39
 var sky := "sereno"           # con "meteo=nome"
+var timing := true           # "fermo" = senza tocchi a tempo
 var daily := ""               # con "sfida=regola": partita della sfida del giorno, al livello che avrebbe
 var sloppy := 0.25            # quota di scelte a caso
 
@@ -39,6 +40,8 @@ func _initialize() -> void:
 			season = int(a.substr(9))
 		elif a.begins_with("meteo="):
 			sky = a.substr(6)
+		elif a == "fermo":
+			timing = false
 		elif a.begins_with("sfida="):
 			daily = a.substr(6)
 		elif a.begins_with("tattica="):
@@ -140,7 +143,10 @@ func play(m: Object, ev: Dictionary) -> void:
 	var half := 1
 	while m.phase != 3:
 		if m.phase == 2:
-			m.choose(pick(m.decision))
+			var o := pick(m.decision)
+			if o["type"] in ["shot", "save"] and not m.decision["kind"] in ["pen_shoot", "pen_save"]:      # tocco a tempo: un terzo perfetti, un terzo buoni
+				o["mult"] *= [1.0, 1.05, 1.12][luck.randi() % 3] if timing else 1.0
+			m.choose(o)
 			count(m, ev)
 			continue
 		m.tick(1.0 / 20.0)

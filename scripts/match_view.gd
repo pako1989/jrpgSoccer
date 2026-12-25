@@ -864,7 +864,27 @@ func _decide() -> void:
 				continue
 			sim.choose(picked, target)
 			return
+	if picked["type"] in ["shot", "save"] and not d["kind"] in ["pen_shoot", "pen_save"]:
+		picked = await _timed(d["actor"], picked)
 	sim.choose(picked)
+
+
+## Il tocco a tempo: il giudizio cambia la forza del tiro o della parata.
+func _timed(p: MatchSim.Player, o: Dictionary) -> Dictionary:
+	o = o.duplicate()
+	if not Game.options["timing"]:
+		o["mult"] *= TimingRing.OFF
+		return o
+	await _tip_once("tempismo", "Tiri e parate vanno fatti a tempo! Il cerchio si stringe: tocca quando combacia con quello bianco. Se sbagli non perdi niente.")
+	var r := TimingRing.new()
+	r.who = p.id
+	r.keeper = o["type"] == "save"
+	r.close = [0.95, 0.8, 0.65][Game.options["difficulty"]]
+	add_child(r)
+	_panel = r
+	o["mult"] *= await r.done
+	_panel = null
+	return o
 
 
 func _side_card(p: MatchSim.Player, expr: String, flip: bool) -> Control:
