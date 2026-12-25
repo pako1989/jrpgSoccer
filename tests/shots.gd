@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter"]:
 		if want.is_empty() or t in want:
 			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
@@ -534,6 +534,7 @@ func s_radio(m: Control) -> void:
 	game.chapter = 5
 	game.tutorial_done = true
 	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
 	m.play_match("tigri", 5, true)
 	await secs(0.5)
 	var v: Control = m._screen
@@ -562,6 +563,7 @@ func s_stadium(m: Control) -> void:
 	for t in ["tigri", "lupi", "auravia"]:
 		i += 1
 		game.flags["stile_" + t] = 1
+		game.flags["regola_scatto"] = 1
 		game.flags["meteo_neve"] = 1
 		m.play_match(t, 5 * i, true)
 		await secs(0.6)
@@ -590,6 +592,74 @@ func s_versus(m: Control) -> void:
 		await snap("versus_" + x[0])
 		m._screen._quit = true
 		await secs(3.0)
+
+
+func s_banter(m: Control) -> void:
+	game.new_game()
+	game.chapter = 8
+	game.tutorial_done = true
+	game.flags["regola_scatto"] = 1
+	game.flags["stile_lupi"] = 1
+	for w: String in db.weather:
+		game.flags["meteo_" + w] = 1
+	m.play_match("lupi", 12, true)
+	await secs(0.8)
+	var v: Object = m._screen
+	while v._busy:
+		await process_frame
+	v._hud.get_node("Obiettivi").free()
+	v.sim._duel_cd = 9.0
+	v._talk._show("lup4", "goal")
+	await secs(0.3)
+	await snap("battuta")
+	await go(m, cls("title_screen").new())
+	m._screen._open(cls("options_panel").new())
+	await secs(0.3)
+	await snap("battuta_opzioni")
+
+
+func s_dash(m: Control) -> void:
+	game.new_game()
+	game.chapter = 8
+	game.recruit()
+	game.tutorial_done = true
+	game.flags["regola_scatto"] = 1
+	for w: String in db.weather:
+		game.flags["meteo_" + w] = 1
+	game.flags["stile_lupi"] = 1
+	game.flags["regola_scatto"] = 1
+	m.play_match("lupi", 12, true)
+	await secs(0.8)
+	var v: Object = m._screen
+	while v._busy:
+		await process_frame
+	v.sim._duel_cd = 9.0
+	v._joy_id = 0
+	v._joy_from = Vector2(110, 250)
+	v._joy = Vector2(1, 0.2)
+	v.sim.start_dash(0)
+	await secs(0.4)
+	await snap("scatto")
+
+
+func s_timing(m: Control) -> void:
+	for x: Array in [["leo", false, 0.6, 9.0], ["dario", true, 1.13, 1.0]]:
+		var r: Control = cls("timing_ring").new()
+		r.who = x[0]
+		r.keeper = x[1]
+		m._screen.add_child(r)
+		r.set_process(false)
+		r._t = x[2]
+		if x[3] == 1.0:
+			r._judge("perfect")
+			r._pop = 0.6
+		r._ring.queue_redraw()
+		await snap("tempo_" + x[0])
+		r.queue_free()
+	await go(m, cls("title_screen").new())
+	m._screen._open(cls("options_panel").new())
+	await secs(0.3)
+	await snap("tempo_opzioni")
 
 
 func s_held(m: Control) -> void:
@@ -661,6 +731,7 @@ func s_guide(m: Control) -> void:
 	game.chapter = 5
 	game.tutorial_done = true
 	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
 	await go(m, cls("hub_screen").new())
 	var o: Control = cls("options_panel").new()
 	m._screen.add_child(o)
@@ -762,6 +833,7 @@ func s_bans(m: Control) -> void:
 	game.recruit()
 	game.banned = ["bruno"]
 	game.flags["stile_tigri"] = 1
+	game.flags["regola_scatto"] = 1
 	await go(m, cls("squad_screen").new())
 	m._screen._sel = "bruno"
 	m._screen._refresh()

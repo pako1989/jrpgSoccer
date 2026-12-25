@@ -31,6 +31,9 @@ const THROW := 330.0          # quanto lontano arriva una rimessa con le mani
 const MIN_TEAM := 9           # sotto questo numero l'arbitro perdona: niente partite senza squadra
 const SURGE := 14.0           # secondi di corsa che dura uno slancio
 const FLOW := {"duel": 13.0, "tech": 6.0, "save": 20.0, "block": 12.0, "goal": 8.0, "hurt": 30.0}      # quanto riempie la barra
+const DASH := 1.1              # secondi di uno scatto
+const DASH_CD := 4.5           # riposo prima del prossimo
+const DASH_COST := 0.035       # energia spesa
 const GRADE := 0.05           # quanto rende in piu' una tecnica per ogni grado
 const DUO_COST := 16.0        # grinta che ci mette il compagno
 
@@ -48,6 +51,7 @@ class Player:
 	var face := Vector2.RIGHT
 	var moving := false
 	var stun := 0.0
+	var dash := 0.0           # secondi di scatto rimasti
 	var fresh := 1.0          # energia: cala correndo, 0-1
 	var drift := 0.0          # quanto anticipa o ritarda sulla linea del fuorigioco
 	var tire := 1.0           # quanto in fretta si stanca
@@ -96,6 +100,8 @@ var ai_tech := 1.0                # quanto l'avversario usa le tecniche
 
 var flow: Array = [0.0, 0.0]      # barra dello slancio, 0-100
 var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
+
+var dash_cd: Array = [0.0, 0.0]   # riposo dopo lo scatto
 
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
 var tactic: Array = ["equilibrio", "equilibrio"]      # vedi data/tactics.json
@@ -356,6 +362,7 @@ func _kickoff(t: int) -> void:
 		for p: Player in teams[tm]:
 			p.pos = p.home
 			p.stun = 0.0
+			p.dash = 0.0
 			p.face = Vector2(dir_of(tm), 0)
 			p.moving = false
 	var best: Player = teams[t].back()
@@ -389,6 +396,8 @@ func speed(p: Player) -> float:
 		v *= 0.93
 	if surge[p.team] > 0.0:
 		v *= 1.06
+	if p.dash > 0.0:
+		v *= 1.45
 	return v * (0.88 + 0.12 * p.gp / p.gp_max) * (0.92 + 0.08 * p.fresh)
 
 
@@ -411,6 +420,28 @@ func start_surge(t: int) -> void:
 	_emit("surge", {"team": t, "p": _best_at(t, "tir")})
 
 
+## Chi scatterebbe adesso: chi ha il pallone o il difensore guidato.
+func dasher(t: int) -> Player:
+	if carrier == null:
+		return null
+	return carrier if carrier.team == t else active_def
+
+
+func can_dash(t: int) -> bool:
+	var p := dasher(t)
+	return phase == Phase.RUN and dash_cd[t] <= 0.0 and p != null and p.team == t and p.role != "GK" and p.stun <= 0.0 and p.fresh > 0.2
+
+
+## Scatto: per poco piu' di un secondo si corre molto piu' forte, ma costa energia.
+func start_dash(t: int) -> void:
+	if not can_dash(t):
+		return
+	var p := dasher(t)
+	p.dash = DASH
+	p.fresh = maxf(0.0, p.fresh - DASH_COST)
+	dash_cd[t] = DASH_CD
+
+
 ## Avanza la simulazione. dir = comando del giocatore (zero = automatico).
 func tick(dt: float, dir := Vector2.ZERO) -> void:
 	if phase == Phase.DECIDE or phase == Phase.DONE:
@@ -422,11 +453,13 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 		_rethink()
 	for tm in 2:
 		surge[tm] = maxf(0.0, surge[tm] - dt)
+		dash_cd[tm] = maxf(0.0, dash_cd[tm] - dt)
 		if not human[tm] and can_surge(tm) and carrier and carrier.pos.distance_to(goal_of(tm)) < W * 0.6:
 			start_surge(tm)
 			return
 		for p: Player in teams[tm]:
 			p.stun = maxf(0.0, p.stun - dt)
+			p.dash = maxf(0.0, p.dash - dt)
 			p.fresh = maxf(0.0, p.fresh - minutes * p.tire * trait_of(tm, "tire", 1.0) * float(_sky.get("tire", 1.0)) * (0.0085 if p.moving else 0.004))
 			p.gp = minf(p.gp_max, p.gp + dt * 0.9)
 			p.moving = false
@@ -533,13 +566,15 @@ func _run_carrier(dt: float, dir: Vector2) -> void:
 		return
 	if _duel_cd <= 0.0:
 		for o: Player in teams[1 - p.team]:
-			if o.stun <= 0.0 and o.role != "GK" and o.pos.distance_to(p.pos) < CONTACT:
+			if o.stun <= 0.0 and o.role != "GK" and o.pos.distance_to(p.pos) < CONTACT * (0.75 if p.dash > 0.0 else 1.0):
 				_begin_duel(p, o)
 				return
 	if not human[p.team]:
 		_ai_think -= dt
 		if _ai_think <= 0.0:
 			_ai_think = rng.randf_range(0.6, 1.3)
+			if rng.randf() < 0.3:
+				start_dash(p.team)
 			if dist < float(style[p.team].get("far", 280.0)) and rng.randf() < 0.5:
 				_begin_shot(p, _ai_shot(p, false), false, null)
 			elif rng.randf() < float(style[p.team].get("pass", 0.22)):

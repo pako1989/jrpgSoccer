@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -865,6 +865,7 @@ func t_touch() -> bool:
 	await create_timer(0.6).timeout
 	game.tutorial_done = true
 	game.flags["stile_molo"] = 1
+	game.flags["regola_scatto"] = 1
 	main.play_match("molo", 2, true)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -880,6 +881,10 @@ func t_touch() -> bool:
 	await create_timer(0.7).timeout
 	check(v._joy.y < -0.8, "levetta %s" % v._joy)
 	check(p.pos.y < y - 25.0, "il giocatore va dove punta il dito (%.0f)" % (p.pos.y - y))
+	v.sim._duel_cd = 9.0
+	await touch(v._run.get_global_rect().get_center(), true, 1)
+	check(p.dash > 0.0 and not v.sim.can_dash(0) and v._joy.y < -0.8, "scatto con il secondo dito mentre si guida")
+	await touch(v._run.get_global_rect().get_center(), false, 1)
 	await touch(Vector2(120, 150), false)
 	check(v._joy == Vector2.ZERO, "levetta rilasciata")
 	v.sim._duel_cd = 9.0
@@ -1133,6 +1138,7 @@ func t_halftime() -> bool:
 	root.add_child(main)
 	await create_timer(0.6).timeout
 	game.flags["stile_falco"] = 1
+	game.flags["regola_scatto"] = 1
 	main.play_match("falco", 12, false)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -1420,6 +1426,109 @@ func t_held() -> bool:
 		check(Held.read().is_empty() and not FileAccess.file_exists(Held.path()), "scartata")
 	main.queue_free()
 	await process_frame
+	return true
+
+
+## Il tocco a tempo: giudizi, tocco vero sullo schermo, effetto sulla scelta.
+func t_timing() -> bool:
+	var Ring: GDScript = load("res://scripts/timing_ring.gd")
+	for x: Array in [[0.0, "perfect"], [-0.06, "perfect"], [0.12, "good"], [-0.15, "good"], [-0.3, "early"], [0.3, "late"]]:
+		check(Ring.grade(x[0]) == x[1], "scarto %s" % x[0])
+	check(Ring.gain("early") == 1.0 and Ring.gain("late") == 1.0, "sbagliare non toglie niente")
+	for x: Array in [[0.0, 1.12], [-0.5, 1.0], [99.0, 1.0]]:      # a tempo, presto, mai
+		var r: Control = Ring.new()
+		r.who = "leo"
+		root.add_child(r)
+		var got := [0.0]
+		r.done.connect(func(k: float) -> void: got[0] = k)
+		if x[0] < 10.0:
+			r._t = Ring.WAIT + r.close + x[0]
+			var e := InputEventMouseButton.new()
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = true
+			r._gui_input(e)
+			r._gui_input(e)
+		for i in 60:
+			if is_instance_valid(r) and not r.is_queued_for_deletion():
+				r._process(0.05)
+		check(is_equal_approx(got[0], x[1]), "tocco %s: %s" % [x[0], got[0]])
+		await process_frame
+		check(not is_instance_valid(r), "si toglie")
+	return true
+
+
+## Lo scatto: corre di piu', stanca, poi deve riprendere fiato; dopo una fotografia continua.
+func t_dash() -> bool:
+	game.new_game()
+	var far := []
+	for quick: bool in [false, true]:
+		var m := new_sim("tigri", 3, [true, true])
+		m._duel_cd = 99.0
+		var p: Object = m.carrier
+		var x: float = p.pos.x
+		var f: float = p.fresh
+		if quick:
+			m.start_dash(0)
+			check(p.dash > 0.0 and p.fresh < f and not m.can_dash(0), "parte")
+			m.start_dash(1)
+			check(m.dash_cd[1] == 0.0 or m.active_def != null, "chi non ha nessuno non scatta")
+		for i in 20:
+			m.tick(0.05, Vector2(1, 0))
+		far.append(p.pos.x - x)
+		if quick:
+			var b := new_sim("tigri", 3, [true, true])
+			b.thaw(m.freeze())
+			check(is_equal_approx(b.carrier.dash, p.dash) and b.dash_cd == m.dash_cd, "nella fotografia")
+			for i in 100:
+				m._duel_cd = 9.0
+				m.dash_cd[0] = maxf(0.0, m.dash_cd[0] - 0.05)
+			check(m.can_dash(0), "dopo il riposo si riparte")
+			p.fresh = 0.1
+			check(not m.can_dash(0), "sfinito non scatta")
+	check(far[1] > far[0] * 1.3, "piu' veloce %s" % [far])
+	return true
+
+
+## Battute: ognuno esiste, ogni capitano ha le sue, i fumetti sono piccoli, e nessuno parla da fuori.
+func t_banter() -> bool:
+	var sc: GDScript = load("res://scripts/banter.gd")
+	game.new_game()
+	for who: String in db.banter:
+		check(db.people.has(who), "chi e' %s" % who)
+	for t: String in db.teams:
+		var foe: Dictionary = db.teams[t]
+		if db.styles.has(t) or t == "sogno":
+			var star: String = foe.get("star", foe["players"][9]["id"])
+			for k in ["start", "goal", "hurt", "late"]:
+				check(not sc.lines(star, k).is_empty(), "%s: %s" % [star, k])
+	var sim := new_sim("lupi", 5, [true, false])
+	var holder := Control.new()
+	holder.theme = load("res://scripts/ui.gd").theme()
+	root.add_child(holder)
+	var b: Control = sc.new(sim, "lup4")
+	holder.add_child(b)
+	b.play(0.1)
+	check(b._l.text == db.banter["lup4"]["start"][0] and b.modulate.a == 0.0 or b._left > 0.0, "apre il capitano")
+	for who: String in db.banter:
+		for k: String in db.banter[who]:
+			for x: String in db.banter[who][k]:
+				b._l.text = x
+				b.reset_size()
+				check(b.size.x <= 250 and b.size.y <= 80, "fumetto grande (%s): %s" % [b.size, x])
+	b._queue.clear()
+	b._left = 0.0
+	sim.score[0] = 1
+	b.hear({"type": "goal", "team": 0, "p": sim.by_id(0, "leo"), "minute": 5})
+	check(b._queue == [["leo", "goal"], ["lup4", "hurt"]], "gol nostro: %s" % [b._queue])
+	b.play(0.1)
+	b.play(0.1)
+	check(b.modulate.a > 0.9 and b._l.text in db.banter["leo"]["goal"], "si vede")
+	b._queue.clear()
+	sim.clock = 80.0
+	sim.score = [0, 1]
+	b.play(0.1)
+	check(b._queue.size() == 1 and b._queue[0][1] == "late" and sim.by_id(0, b._queue[0][0]) != null, "nel finale parla chi perde")
+	holder.free()
 	return true
 
 

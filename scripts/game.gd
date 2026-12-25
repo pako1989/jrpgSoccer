@@ -41,7 +41,7 @@ var area := "paese"         # dove si trova Leo sulla mappa
 var pos := Vector2(330, 450)
 var season := 1              # quante volte si e' cominciata la storia con la stessa squadra
 var vault: Dictionary = {}  # chi deve ancora rientrare in questa stagione, con i suoi livelli
-var options := {"music": 0.7, "sfx": 0.9, "half": 1, "difficulty": 1, "fast": false, "vibrate": true, "flash": true, "shake": true, "radio": true,
+var options := {"music": 0.7, "sfx": 0.9, "half": 1, "difficulty": 1, "fast": false, "vibrate": true, "flash": true, "shake": true, "radio": true, "timing": true, "talk": true,
 	"slot": 0, "diffs": []}     # partita in uso, e difficolta' scelta in ognuna
 
 

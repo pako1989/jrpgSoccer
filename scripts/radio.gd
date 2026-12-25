@@ -69,8 +69,7 @@ func hear(e: Dictionary) -> void:
 ## Chiamata a ogni passo in cui il gioco scorre.
 func play(d: float) -> void:
 	if is_instance_valid(under):
-		_left = 0.0
-		modulate.a = 0.0
+		hush()
 		return
 	_left -= d
 	modulate.a = clampf(_left / 0.3, 0.0, 1.0)
@@ -81,6 +80,11 @@ func play(d: float) -> void:
 		_still += d
 		if _still >= QUIET:
 			_comment()
+
+
+func hush() -> void:
+	_left = 0.0
+	modulate.a = 0.0
 
 
 func _queue(key: String, d: Dictionary, w: int) -> void:
