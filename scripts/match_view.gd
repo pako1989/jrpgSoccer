@@ -52,9 +52,15 @@ var _t := 0.0
 var _quit := false
 var goals: Array = []         # obiettivi facoltativi, vedi MatchGoals
 var _told := {}
+var ticket := {}              # che partita e', per riprenderla se l'app viene chiusa: vedi Held
+var _last := {}               # ultimo momento buono da cui riprendere
+var _last_t := 0.0
+var _break := false           # intervallo in corso
+var _again := false           # partita ripresa
 
 
 func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
+	ticket.merge({"t0": t0, "t1": t1, "opts": opts})
 	sim.half_seconds = [60.0, 80.0, 110.0][Game.options["half"]]
 	sim.hint_truth = MatchSetup.difficulty()["hint"]
 	sim.ai_tech = MatchSetup.difficulty()["tech"]
@@ -72,6 +78,36 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	sim.set_weather(opts.get("weather", "sereno"))
 	if opts.has("rule"):
 		sim.play_by(opts["rule"])
+
+
+## Rimette la partita com'era quando si e' interrotta. Dopo setup.
+func resume(state: Dictionary) -> void:
+	sim.thaw(state)
+	_seen = state["seen"]
+	_again = true
+	_last = state
+	for g: Dictionary in goals:
+		if MatchGoals.met(g, sim):
+			_told[g["k"]] = true
+
+
+func _photo() -> void:
+	if _break or sim.events.any(func(e: Dictionary) -> bool: return e["type"] == "halftime"):
+		return
+	var s := sim.freeze()
+	if not s.is_empty():
+		s["seen"] = _seen.duplicate()
+		_last = s
+
+
+## Scrive la partita su file: l'app sta per andare in secondo piano e il telefono potrebbe chiuderla.
+func keep() -> void:
+	if _quit or not ticket.has("kind"):
+		return
+	if sim.phase == MatchSim.Phase.RUN:
+		_photo()
+	if not _last.is_empty():
+		Held.write(ticket.merged({"state": _last, "day": Daily.today()}))
 
 
 func _ready() -> void:
@@ -156,6 +192,11 @@ func _exit_tree() -> void:
 
 
 func _intro() -> void:
+	if _again:
+		await _cut.banner("Si riprende!", "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
+		_cut.end()
+		_busy = false
+		return
 	if not autoplay and not Versus.skip:
 		await _versus()
 	Snd.play("whistle")
@@ -509,6 +550,10 @@ func tip(who: String, text: String) -> void:
 func _process(d: float) -> void:
 	_t += d
 	if not _busy and not _quit:
+		_last_t += d
+		if _last_t > 2.0 and sim.events.is_empty():
+			_last_t = 0.0
+			_photo()
 		_radio.play(d)
 		_radio.position = Vector2((size.x - _radio.size.x) / 2, _flowbar.position.y + 10)
 		var left := minf(d, 0.1)
@@ -635,6 +680,7 @@ func _play(e: Dictionary) -> void:
 				await _cut.cutin(e["from"].id, e["opt"]["tech"], e["from"].team == 1)
 				_cut.end()
 		"halftime":
+			_break = true
 			Snd.play("whistle")
 			await _cut.banner("Fine primo tempo", "%d - %d" % [sim.score[0], sim.score[1]])
 			if story_halftime.is_valid():
@@ -642,6 +688,7 @@ func _play(e: Dictionary) -> void:
 				_refresh_techs()
 			if not autoplay and sim.subs_left(0) > 0:
 				await _subs("Intervallo")
+			_break = false
 			Snd.play("whistle")
 			await _cut.banner("Secondo tempo", "%s %d - %d %s" % [sim.names[0], sim.score[0], sim.score[1], sim.names[1]])
 			_cam = Vector2(800, 480)

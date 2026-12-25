@@ -497,6 +497,7 @@ func erase(i: int) -> void:
 	for e: String in ["", ".bak", ".tmp"]:
 		if FileAccess.file_exists(slot_path(i) + e):
 			DirAccess.remove_absolute(slot_path(i) + e)
+	Held.drop(i)
 
 
 ## Che cosa c'e' in una partita salvata, senza caricarla. Vuoto se il posto e' libero.

@@ -6,6 +6,7 @@ var _screen: Control
 var _fade: ColorRect
 var _busy := false
 var _from_menu := false
+var _held := {}              # partita da riprendere, usata dalla prossima _prepare
 
 
 func _ready() -> void:
@@ -50,6 +51,8 @@ func _notification(what: int) -> void:
 			_screen.back()
 	elif what == NOTIFICATION_APPLICATION_PAUSED:
 		if _screen is MatchView:
+			Game.save_game()
+			_screen.keep()
 			_screen.back()
 		elif not _screen is TitleScreen:
 			Game.save_game()
@@ -108,11 +111,29 @@ func story() -> void:
 	show_screen(s)
 
 
+## Prepara la partita e il biglietto per ritrovarla se l'app viene chiusa.
+func _prepare(v: MatchView, kind: String, args: Array, t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
+	v.ticket = {"kind": kind, "args": args}
+	if _held.is_empty():
+		v.setup(t0, t1, opts)
+	else:
+		v.setup(_held["t0"], _held["t1"], _held["opts"])
+		v.resume(_held["state"])
+		_held = {}
+	v.finished.connect(func(_s: MatchSim) -> void: Held.drop())
+
+
+## Riprende la partita interrotta, letta da Held.
+func resume(d: Dictionary) -> void:
+	_held = d
+	callv({"match": "play_match", "dream": "play_dream", "cup": "play_cup", "daily": "play_daily"}[d["kind"]], d["args"])
+
+
 func play_match(team: String, level: int, friendly: bool) -> void:
 	var v := MatchView.new()
 	var ch: Dictionary = {} if friendly else DB.chapters[Game.chapter]
 	var night: bool = ch.get("stadium", "day") == "night"
-	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level, 1.0 if friendly else Game.foe_boost(team)), {"knockout": ch.get("knockout", false), "night": night, "weather": Weather.pick(team, ch), "tutorial": not Game.tutorial_done, "scout": team, "goals": MatchGoals.pick(team, friendly)})
+	_prepare(v, "match", [team, level, friendly], MatchSetup.ours(team), MatchSetup.enemy(team, level, 1.0 if friendly else Game.foe_boost(team)), {"knockout": ch.get("knockout", false), "night": night, "weather": Weather.pick(team, ch), "tutorial": not Game.tutorial_done, "scout": team, "goals": MatchGoals.pick(team, friendly)})
 	if not friendly:
 		v.story_halftime = func(sim: MatchSim) -> void: await _halftime(v, sim, ch)
 	v.finished.connect(func(sim: MatchSim) -> void:
@@ -157,7 +178,7 @@ func play_dream() -> void:
 	var team: String = DB.dream["team"]
 	var level := maxi(int(DB.dream["level"]), int(Game.avg_level()))
 	var v := MatchView.new()
-	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level), {"knockout": true, "night": true, "scout": team, "goals": MatchGoals.pick(team, true)})
+	_prepare(v, "dream", [], MatchSetup.ours(team), MatchSetup.enemy(team, level), {"knockout": true, "night": true, "scout": team, "goals": MatchGoals.pick(team, true)})
 	v.finished.connect(func(sim: MatchSim) -> void:
 		if sim == null:
 			hub()
@@ -198,7 +219,7 @@ func play_cup() -> void:
 	var team := Cup.rival()
 	var level := Cup.level()
 	var v := MatchView.new()
-	v.setup(Cup.boost(MatchSetup.ours(team)), MatchSetup.enemy(team, level, Cup.even(team)),
+	_prepare(v, "cup", [], Cup.boost(MatchSetup.ours(team)), MatchSetup.enemy(team, level, Cup.even(team)),
 		{"knockout": true, "night": int(Game.cup["round"]) == 2, "weather": Weather.pick(team), "scout": team, "goals": MatchGoals.pick(team, true)})
 	v.finished.connect(func(sim: MatchSim) -> void:
 		if sim == null:
@@ -228,7 +249,7 @@ func play_daily() -> void:
 	var level := Daily.level()
 	var rule := Daily.rule()
 	var v := MatchView.new()
-	v.setup(MatchSetup.ours(team), MatchSetup.enemy(team, level, Daily.boost()),
+	_prepare(v, "daily", [], MatchSetup.ours(team), MatchSetup.enemy(team, level, Daily.boost()),
 		{"knockout": rule in ["golden", "rigori"], "weather": "sereno" if rule == "rigori" else Weather.pick(team), "scout": team, "rule": rule})
 	v.finished.connect(func(sim: MatchSim) -> void:
 		if sim == null:

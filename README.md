@@ -40,7 +40,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **Scene da giocare:** in alcuni momenti della storia si gioca un minigioco, e come va cambia la scena. Si può saltare.
 - **Allenamenti:** sei minigiochi diversi (tiri, slalom, passaggi, muro, corsa, parate). Più punti fai, più crescono le statistiche.
 - **Negozio di Gino:** le partite danno monete. Scarpini, protezioni e portafortuna migliorano chi li indossa.
-- **Tra le partite:** allenamenti, negozio, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico, con tre partite separate; se l'ultimo file si rovina il gioco riprende da quello prima.
+- **Tra le partite:** allenamenti, negozio, schede dei giocatori, modulo, amichevoli. Il salvataggio è automatico, con tre partite separate; se l'ultimo file si rovina il gioco riprende da quello prima. Se il telefono chiude il gioco durante una partita, da Continua la si riprende dallo stesso momento (`scripts/held.gd`).
 
 ## Aprire il progetto
 

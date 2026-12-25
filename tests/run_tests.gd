@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1336,6 +1336,109 @@ func t_audio() -> bool:
 
 
 ## Sfida del giorno: regole, premi, giorni di fila, partite intere con ogni regola.
+## Una partita fotografata a meta' e ripresa deve continuare identica all'originale.
+func t_held() -> bool:
+	var Held: GDScript = load("res://scripts/held.gd")
+	var setup: GDScript = load("res://scripts/match_setup.gd")
+	var Sim: GDScript = load("res://scripts/match_sim.gd")
+	game.new_game()
+	game.chapter = 6
+	game.recruit()
+	for n in 6:
+		var a: Object = Sim.new()
+		a.setup(setup.ours(), setup.enemy("volpi", 8), 40 + n)
+		a.set_weather(["sereno", "vento", "neve"][n % 3])
+		_advance(a, 10.0 + n * 13.0)
+		if a.subs_left(0) > 0:
+			a.substitute(a.teams[0][5], a.bench[0].filter(func(p: Object) -> bool: return db.people[p.id]["role"] != "GK")[0])
+		var s: Dictionary = bytes_to_var(var_to_bytes(a.freeze()))
+		check(not s.is_empty(), "fotografia al %d'" % a.clock)
+		var b: Object = Sim.new()
+		b.setup(setup.ours(), setup.enemy("volpi", 8), 999)
+		b.thaw(s)
+		check(b.score == a.score and b.clock == a.clock and b.off[0].size() == 1 and b.weather == a.weather and b.carrier.id == a.carrier.id, "ripresa uguale")
+		for m: Object in [a, b]:
+			m.active_def = null
+			_advance(m, 88.0)
+		check(a.score == b.score and a.shots == b.shots and is_equal_approx(a.clock, b.clock) and a.stats == b.stats, "continua uguale (%s, %s)" % [a.score, b.score])
+	# dall'inizio alla fine attraverso la schermata
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 30:
+		await process_frame
+	load("res://scripts/versus.gd").skip = true
+	for kind: String in ["match", "cup", "daily", "dream"]:
+		game.new_game()
+		game.chapter = db.chapters.size() if kind == "dream" else 7
+		game.recruit()
+		game.tutorial_done = true
+		if kind == "cup":
+			load("res://scripts/cup.gd").start(1)
+		main.callv({"match": "play_match", "cup": "play_cup", "daily": "play_daily", "dream": "play_dream"}[kind], ["volpi", 9, true] if kind == "match" else [])
+		await _until(func() -> bool: return not main._busy and is_a(main._screen, "MatchView"))
+		var v: Object = main._screen
+		_advance(v.sim, 20.0 if v.sim.half == 1 else 60.0)
+		v.sim.score[0] = 3
+		v.sim.events.clear()
+		main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+		if v.sim.rule == "rigori":
+			check(Held.read().is_empty(), "ai rigori non si salva")
+			main.title()
+		else:
+			var at: float = v.sim.clock
+			var rule: String = v.sim.rule
+			check(FileAccess.file_exists(Held.path()), "%s: scritta" % kind)
+			main.title()
+			await _until(func() -> bool: return not main._busy and is_a(main._screen, "TitleScreen"))
+			main._screen._continue()
+			await process_frame
+			var ask: Object = main._screen._panel
+			check(is_a(ask, "ConfirmPanel") and "3 - " in ask.text, "%s: chiede" % kind)
+			ask.yes.emit()
+			await _until(func() -> bool: return not main._busy and is_a(main._screen, "MatchView"))
+			var w: Object = main._screen
+			check(w.sim.score[0] == 3 and is_equal_approx(w.sim.clock, at) and w.ticket["kind"] == kind and w.sim.rule == rule, "%s: ripresa" % kind)
+			w._quit = true
+			w.finished.emit(null)
+			check(not FileAccess.file_exists(Held.path()), "%s: finita, via il file" % kind)
+		await _until(func() -> bool: return not main._busy and not is_a(main._screen, "MatchView"))
+	var big: Object = new_sim("volpi", 5, [true, false])
+	var t0 := Time.get_ticks_usec()
+	for i in 100:
+		big.freeze()
+	print("  una fotografia: %.2f ms" % ((Time.get_ticks_usec() - t0) / 100000.0))
+	# un salvataggio andato avanti, o un file rovinato, non riprende niente
+	for bad in 2:
+		Held.write({"kind": "match", "state": {"sim": {}}})
+		check(not Held.read().is_empty(), "valida")
+		if bad == 0:
+			game.wins += 1
+		else:
+			var f := FileAccess.open(Held.path(), FileAccess.WRITE)
+			f.store_string("{}")
+			f.close()
+		check(Held.read().is_empty() and not FileAccess.file_exists(Held.path()), "scartata")
+	main.queue_free()
+	await process_frame
+	return true
+
+
+## Porta avanti la partita, tutta al computer, finche' si corre almeno al minuto dato.
+func _advance(m: Object, minute: float) -> void:
+	m.human = [false, false]
+	while m.phase != 3 and (m.clock < minute or m.phase != 0):
+		m.tick(0.05)
+		m.events.clear()
+
+
+func _until(f: Callable) -> void:
+	for i in 600:
+		if f.call():
+			return
+		await process_frame
+	check(false, "attesa troppo lunga")
+
+
 func t_daily() -> bool:
 	var k: GDScript = load("res://scripts/daily.gd")
 	game.new_game()

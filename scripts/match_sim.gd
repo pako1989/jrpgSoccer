@@ -166,6 +166,56 @@ func play_by(r: String) -> void:
 					p.techs = []
 
 
+# ---------------------------------------------------------------- partita interrotta
+
+const LISTS := ["teams", "bench", "off", "sent"]
+## Riferimenti e azioni in corso: si fotografa solo mentre si corre, quando non servono.
+const LOOSE := ["carrier", "active_def", "events", "decision", "rng", "_duel", "_shot", "_pk", "_flight"]
+
+
+static func _vars(o: Object) -> Array:
+	return o.get_property_list().filter(func(p: Dictionary) -> bool: return p["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE).map(func(p: Dictionary) -> String: return p["name"])
+
+
+## Tutto quello che serve per riprendere da qui. Vuoto se c'e' un'azione a meta'.
+func freeze() -> Dictionary:
+	if phase != Phase.RUN or carrier == null:
+		return {}
+	var out := {"sim": {}, "lists": {}, "carrier": [carrier.team, carrier.idx], "rng": [rng.seed, rng.state]}
+	for k: String in _vars(self):
+		if not k in LISTS and not k in LOOSE:
+			var v: Variant = get(k)
+			out["sim"][k] = v.duplicate(true) if v is Array or v is Dictionary else v
+	var names_ := _vars(carrier)
+	for k: String in LISTS:
+		out["lists"][k] = get(k).map(func(l: Array) -> Array: return l.map(func(p: Player) -> Dictionary:
+			var d := {}
+			for n: String in names_:
+				var v: Variant = p.get(n)
+				d[n] = v.duplicate(true) if v is Array or v is Dictionary else v
+			return d))
+	return out
+
+
+## Il contrario di freeze. Si chiama dopo setup.
+func thaw(d: Dictionary) -> void:
+	for k: String in d["sim"]:
+		set(k, d["sim"][k])
+	for k: String in LISTS:
+		set(k, d["lists"][k].map(func(l: Array) -> Array: return l.map(func(s: Dictionary) -> Player:
+			var p := Player.new()
+			for n: String in s:
+				p.set(n, s[n])
+			return p)))
+	rng.seed = d["rng"][0]
+	rng.state = d["rng"][1]
+	carrier = teams[d["carrier"][0]][d["carrier"][1]]
+	active_def = null
+	events.clear()
+	decision = {}
+	_flight = {}
+
+
 ## Dopo un gol si riparte dal centro, a meno che non valga il primo che segna.
 func _restart(t: int) -> void:
 	if rule == "golden":
