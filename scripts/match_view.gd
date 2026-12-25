@@ -36,6 +36,9 @@ var _go: Button              # SLANCIO!
 var _flowbar: Control
 var _pause: Button
 var _radio: Radio
+var _stands: Stadium
+var _colors: Array = []       # maglia e finiture delle due squadre, per i tifosi
+var _crowd := 10.0            # piu' la squadra e' forte, piu' gente c'e'
 var _cut: Cutscene
 var _panel: Control
 var _busy := true
@@ -61,6 +64,10 @@ func setup(t0: Dictionary, t1: Dictionary, opts: Dictionary) -> void:
 	night = opts.get("night", false)
 	tutorial = opts.get("tutorial", false)
 	_out = t0.get("out", [])
+	var foe: Dictionary = DB.teams[DB.people[t1["players"][0]["id"]]["team"]]
+	for c: Dictionary in [Game.club(), foe]:
+		_colors.append([Color(c["shirt"]), Color(c["trim"])])
+	_crowd = float(foe["level"])
 	sim.setup(t0, t1, opts.get("seed", 0))
 	sim.set_weather(opts.get("weather", "sereno"))
 
@@ -76,9 +83,13 @@ func _ready() -> void:
 	pitch.position = Vector2(-M, -M)
 	pitch.scale = Vector2.ONE * 1840.0 / pitch.texture.get_width()
 	pitch.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	_world.add_child(pitch)
+	_stands = Stadium.new(sim, _colors, clampf(0.45 + _crowd / 40.0, 0.5, 0.97))
+	_world.add_child(_stands)
+	_stands.modulate = Color(0.9, 0.9, 0.95)          # un po' in ombra: si devono vedere prima i giocatori
 	if night:
 		pitch.modulate = Color(0.72, 0.76, 0.98)
-	_world.add_child(pitch)
+		_stands.modulate = Color(0.7, 0.72, 0.92)
 	_marks = Node2D.new()
 	_marks.draw.connect(_draw_marks)
 	_world.add_child(_marks)
@@ -143,6 +154,8 @@ func _exit_tree() -> void:
 
 
 func _intro() -> void:
+	if not autoplay:
+		await _versus()
 	Snd.play("whistle")
 	await _cut.banner("%s  -  %s" % [sim.names[0], sim.names[1]], "Primo tempo: calcio d'inizio!" if sim.weather == "sereno" else DB.weather[sim.weather]["name"] + ": calcio d'inizio!")
 	sim.events = sim.events.filter(func(e: Dictionary) -> bool: return e["type"] != "kickoff")
@@ -159,6 +172,20 @@ func _intro() -> void:
 		await tip("mister", "%s è squalificato per il rosso dell'altra volta. Al suo posto gioca %s." % [DB.people[x[0]]["short"], DB.people[x[1]]["short"]])
 	_show_goals()
 	_busy = false
+
+
+## I due capitani si guardano negli occhi prima del fischio.
+func _versus() -> void:
+	var id: String = DB.people[sim.teams[1][0].id]["team"]
+	var foe: Dictionary = DB.teams[id]
+	var star: String = foe.get("star", foe["players"][9]["id"])
+	var us := Game.club()
+	var v := Versus.new()
+	v.ours = {"name": us["name"], "col": _colors[0][0], "trim": _colors[0][1], "who": "leo" if sim.by_id(0, "leo") else sim.teams[0][9].id, "line": "Livello medio %d" % roundi(Game.avg_level())}
+	v.theirs = {"name": foe["name"], "col": _colors[1][0], "trim": _colors[1][1], "who": star, "line": "%s, %s" % [DB.people[star]["short"], DB.styles[id]["name"].to_lower()] if DB.styles.has(id) else DB.people[star]["short"]}
+	v.note = ("Eliminazione diretta" if sim.knockout else "") + (", " if sim.knockout and sim.weather != "sereno" else "") + ("" if sim.weather == "sereno" else DB.weather[sim.weather]["name"].to_lower() if sim.knockout else DB.weather[sim.weather]["name"])
+	add_child(v)
+	await v.done
 
 
 ## All'inizio gli obiettivi restano qualche secondo a sinistra, senza fermare il gioco.
@@ -493,7 +520,19 @@ func _keys() -> Vector2:
 	return Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
 
 
+## Quanto e' caldo il momento: pallone vicino a una porta, slancio, ultimi minuti in bilico.
+func _heat() -> float:
+	var near := absf(sim.ball.x / MatchSim.W - 0.5) * 2.0
+	var h := smoothstep(0.35, 0.85, near) * 0.75
+	if sim.surge[0] > 0.0 or sim.surge[1] > 0.0:
+		h = maxf(h, 0.8)
+	if sim.clock > 78.0 and absi(sim.score[0] - sim.score[1]) <= 1:
+		h = maxf(h, 0.55) + 0.2
+	return h
+
+
 func _sync(d: float) -> void:
+	Snd.heat(_heat())
 	for p: MatchSim.Player in _spr:
 		var s: Sprite2D = _spr[p]
 		s.position = p.pos
@@ -518,8 +557,9 @@ func _sync(d: float) -> void:
 		_ball.frame = int(_t * 20) % 8
 	_cam = _cam.lerp(sim.ball + (sim.carrier.face * 50 if sim.carrier else Vector2.ZERO), minf(1.0, d * 5) if d > 0 else 1.0)
 	var hs := size / 2
-	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - M, MatchSim.H + M - hs.y))
+	var c := Vector2(clampf(_cam.x, hs.x - M, MatchSim.W + M - hs.x), clampf(_cam.y, hs.y - Stadium.TOP, MatchSim.H + M - hs.y))
 	_world.position = hs - c
+	_stands.view = Rect2(c - hs, size)
 	_marks.queue_redraw()
 	_radar.queue_redraw()
 	_clock.text = "%d° T  %d'" % [sim.half, int(sim.clock)]
@@ -545,6 +585,8 @@ func _drain() -> void:
 	while not sim.events.is_empty():
 		var e: Dictionary = sim.events.pop_front()
 		_radio.hear(e)
+		if e["type"] in ["goal", "surge"]:
+			_stands.cheer(e["team"])
 		await _play(e)
 		if _quit or not is_inside_tree():
 			return
@@ -621,6 +663,8 @@ func _play(e: Dictionary) -> void:
 		"surge":
 			var ours: bool = e["team"] == 0
 			Snd.play("levelup")
+			if ours:
+				Snd.play("clap")
 			await _face("leo" if ours and sim.by_id(0, "leo") else e["p"].id, "SLANCIO!", "%s: tecniche a metà grinta!" % sim.names[e["team"]])
 			if not ours:
 				await _tip_once("slancio_loro", "Anche gli avversari hanno il loro slancio. Dura poco: difendi la porta e aspetta che passi.")

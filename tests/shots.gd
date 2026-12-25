@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -551,6 +551,44 @@ func s_radio(m: Control) -> void:
 	v.add_child(cls("options_panel").new())
 	await secs(0.2)
 	await snap("radio_opzioni")
+
+
+func s_stadium(m: Control) -> void:
+	game.new_game()
+	game.chapter = 5
+	game.tutorial_done = true
+	var i := 0
+	for t in ["tigri", "lupi", "auravia"]:
+		i += 1
+		game.flags["stile_" + t] = 1
+		game.flags["meteo_neve"] = 1
+		m.play_match(t, 5 * i, true)
+		await secs(0.6)
+		var v: Control = m._screen
+		v.autoplay = true
+		await secs(1.5)
+		v._quit = true
+		root.get_node("Snd").heat([0.0, 0.7, 1.0][i - 1])
+		if i > 1:
+			v._stands.cheer(0)
+		v.sim.ball = Vector2([500, 900, 1300][i - 1], 30 if i != 2 else 940)
+		v.sim.carrier.pos = v.sim.ball
+		v.sim.carrier = null
+		await secs(1.6)
+		await snap("stadio_%d" % i)
+
+
+func s_versus(m: Control) -> void:
+	game.new_game()
+	for x: Array in [["lupi", 7], ["auravia", 14]]:
+		game.chapter = x[1]
+		game.recruit()
+		game.tutorial_done = true
+		m.play_match(x[0], 30, false)
+		await secs(2.0)
+		await snap("versus_" + x[0])
+		m._screen._quit = true
+		await secs(3.0)
 
 
 func s_packs(m: Control) -> void:

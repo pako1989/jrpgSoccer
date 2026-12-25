@@ -121,7 +121,8 @@ func play_match(team: String, level: int, friendly: bool) -> void:
 			return
 		Game.tutorial_done = true
 		_after(sim, team, level, friendly, v.goals))
-	Snd.music("boss" if team in ["falco", "lago", "lupi", "giaguari", "eclissi", "albione", "auravia"] and not friendly else "match")
+	var big: bool = team in ["falco", "lago", "lupi", "giaguari", "eclissi", "albione", "auravia"] and not friendly
+	Snd.music("world" if Game.chapter >= Game.NATIONAL and team != "auravia" else ("boss" if big else "match"))
 	show_screen(v)
 
 
@@ -183,7 +184,7 @@ func play_dream() -> void:
 			s.done.connect(hub)
 			show_screen(s))
 		show_screen(r))
-	Snd.music("boss")
+	Snd.music("dream")
 	show_screen(v)
 
 
