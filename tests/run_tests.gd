@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -57,6 +57,7 @@ func t_data() -> bool:
 					taught = taught or t in ch.get("learn_half", [])
 					for st: Dictionary in ch["steps"]:
 						taught = taught or "!learn:" + t in st["lines"]
+				taught = taught or "!learn:" + t in db.dream["win"]
 				check(taught, "mai insegnata: " + t)
 		check(not d.has("duo") or db.people.has(d["duo"]), "compagno " + t)
 	for ch: Dictionary in db.chapters:
@@ -71,6 +72,8 @@ func t_data() -> bool:
 	for k: String in db.joins:
 		check(db.teams.has(k), "rivincita " + k)
 		check_lines(db.joins[k])
+	for k in ["pre", "again", "win", "lose", "rewin"]:
+		check_lines(db.dream[k])
 	for p: Dictionary in db.world["people"]:
 		check(db.people.has(p["id"]) and ResourceLoader.exists("res://assets/field/%s.png" % db.face(p["id"])), "abitante " + p["id"])
 		for a: Dictionary in p["at"]:
@@ -1036,7 +1039,7 @@ func t_reach() -> bool:
 func t_quests() -> bool:
 	var last: int = db.chapters.size()
 	for q: Dictionary in db.world["quests"]:
-		if q["done"].begins_with("rec_"):       # si fa vincendo amichevoli
+		if q["done"].begins_with("rec_") or q["done"] == "sogno":       # si fanno vincendo una partita
 			continue
 		var offers := 0
 		for c in last + 1:
@@ -1214,6 +1217,44 @@ func t_story() -> bool:
 
 
 ## La nazionale: chi c'e', con che divisa, e come si convincono gli altri a entrare.
+## La partita sognata: si apre dopo il mondiale, il premio arriva una volta sola.
+func t_dream() -> bool:
+	var beds := func() -> Array:
+		return db.world["things"].filter(func(o: Dictionary) -> bool: return o["area"] == "casa" and o["x"] == 392 and game.cond(o.get("if", ""))).map(func(o: Dictionary) -> String: return o["label"])
+	game.new_game()
+	game.chapter = db.chapters.size() - 1
+	check(beds.call() == ["GUARDA"], "prima del finale il letto si guarda soltanto")
+	game.chapter = db.chapters.size()
+	check(beds.call() == ["DORMI"], "dopo il finale si dorme")
+	check(not db.dream["team"] in load("res://scripts/cup.gd").pool(), "la squadra segreta non sta nella Coppa")
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	await secs_(0.8)
+	for run: Array in [[0, 1, "lose"], [2, 0, "win"], [1, 0, "rewin"]]:
+		main.play_dream()
+		await secs_(0.8)
+		var v: Control = main._screen
+		check(v.sim.names[1] == "LA FOTO" and v.sim.knockout, "si gioca contro la foto")
+		var before: int = game.coins
+		v.sim.score = [run[0], run[1]]
+		v.finished.emit(v.sim)
+		await secs_(0.8)
+		var r: Control = main._screen
+		check(r.get_script() == load("res://scripts/result_screen.gd"), "risultato " + run[2])
+		check(game.coins - before - r._coins == (1000 if run[2] == "win" else 0), "premio " + run[2])
+		check(game.flags.has("sogno") == (run[2] != "lose") and ("prima_cometa" in game.roster["leo"]["techs"]) == (run[2] != "lose"), "tecnica " + run[2])
+		r.done.emit()
+		await secs_(0.8)
+		check(main._screen.get_script() == load("res://scripts/story_screen.gd"), "scena " + run[2])
+	main.queue_free()
+	await process_frame
+	return true
+
+
+func secs_(t: float) -> void:
+	await create_timer(t).timeout
+
+
 func t_national() -> bool:
 	var setup: GDScript = load("res://scripts/match_setup.gd")
 	game.new_game()

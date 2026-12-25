@@ -241,7 +241,7 @@ func refresh() -> void:
 				o["node"] = _prop(t["img"], o["pos"])
 			_things.append(o)
 	_asks = people.filter(func(w: Walker) -> bool: return not w.story and tells_new(lines_for(w.id)))
-	_asks += _things.filter(func(o: Dictionary) -> bool: return tells_new(o.get("lines", [])) or o.get("open", "") == "invite" and Game.can_invite())
+	_asks += _things.filter(func(o: Dictionary) -> bool: return tells_new(o.get("lines", [])) or o.get("open", "") == "invite" and Game.can_invite() or o.get("open", "") == "dream" and not Game.flags.has("sogno"))
 	_solids.clear()
 	for r: Array in _map["solids"]:
 		_solids.append(Rect2(r[0], r[1], r[2], r[3]))
@@ -456,6 +456,7 @@ func act() -> void:
 			"training": get_parent().show_screen(TrainingScreen.new())
 			"squad": get_parent().show_screen(SquadScreen.new())
 			"cup": get_parent().cup()
+			"dream": get_parent().dream()
 			"invite": get_parent().show_screen(InviteScreen.new())
 			"shop": get_parent().show_screen(ShopScreen.new())
 			_: talk(_near["lines"])

@@ -28,6 +28,7 @@ var styles: Dictionary = {}   # come giocano le squadre avversarie
 var items: Dictionary = {}    # negozio di Gino
 var people: Dictionary = {}
 var joins: Dictionary = {}    # scena di chi entra in nazionale dopo una rivincita vinta
+var dream: Dictionary = {}    # la partita segreta, dopo il finale
 var map: Dictionary = {}      # geometria delle zone
 var world: Dictionary = {}    # persone, cose e incarichi sulla mappa
 var _tex: Dictionary = {}
@@ -52,6 +53,7 @@ func _init() -> void:
 	var story := _json("res://data/story.json")
 	chapters = story["chapters"]
 	joins = story["joins"]
+	dream = story["dream"]
 	map = _json("res://data/map.json")
 	world = _json("res://data/world.json")
 	action_order = _json("res://data/action_atlas.json")["order"]

@@ -128,5 +128,13 @@
 "bussola": {"name":"Bussola","type":"pass","mult":1.75,"cost":24,"fx":"bolt","color":"#8ae0ff","who":{"aur6":1}},
 "ghiaccio_nero": {"name":"Ghiaccio Nero","type":"block","mult":1.8,"cost":36,"fx":"ice","color":"#8a93a8","who":{"aur3":1}},
 "sesto_senso": {"name":"Sesto Senso","type":"intercept","mult":1.75,"cost":30,"fx":"ghost","color":"#d8c8ff","who":{"aur4":1,"aur2":1}},
-"notte_polare": {"name":"Notte Polare","type":"save","mult":1.85,"cost":50,"fx":"dark","color":"#8aa8ff","who":{"aur1":1}}
+"notte_polare": {"name":"Notte Polare","type":"save","mult":1.85,"cost":50,"fx":"dark","color":"#8aa8ff","who":{"aur1":1}},
+"prima_cometa": {"name":"La Prima Cometa","type":"shot","mult":2.3,"cost":74,"fx":"comet","color":"#ffe2a0","who":{"leo":0,"old10":1},"desc":"Il tiro come lo faceva il nonno, prima che avesse un nome."},
+"volo_corvo": {"name":"Volo del Corvo","type":"shot","mult":1.95,"cost":52,"fx":"dark","color":"#c0586a","who":{"old9":1}},
+"mani_nebbia": {"name":"Mani nella Nebbia","type":"save","mult":1.9,"cost":50,"fx":"ghost","color":"#c8d0e0","who":{"old1":1}},
+"treccia_vento": {"name":"Treccia di Vento","type":"dribble","mult":1.85,"cost":34,"fx":"wind","color":"#ffd0a0","who":{"old8":1}},
+"vecchio_scoglio": {"name":"Vecchio Scoglio","type":"block","mult":1.85,"cost":36,"fx":"rock","color":"#a89878","who":{"old3":1}},
+"conto_mente": {"name":"Conto a Mente","type":"intercept","mult":1.8,"cost":30,"fx":"bolt","color":"#9ab8e8","who":{"old4":1}},
+"alta_marea": {"name":"Alta Marea","type":"tackle","mult":1.8,"cost":32,"fx":"wave","color":"#5aa8d0","who":{"old7":1}},
+"filo_rosso": {"name":"Filo Rosso","type":"pass","mult":1.8,"cost":26,"fx":"bolt","color":"#ff7a6a","who":{"old6":1}}
 }

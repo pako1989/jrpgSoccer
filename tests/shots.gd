@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream"]:
 		if want.is_empty() or t in want:
 			await call("s_" + t, main)
 	quit()
@@ -510,6 +510,27 @@ func s_world(m: Control) -> void:
 
 
 ## La nazionale: menu, amichevoli, formazione, mappa, partita e cambi.
+func s_dream(m: Control) -> void:
+	game.new_game()
+	game.flags["sa_camminare"] = 1
+	game.chapter = db.chapters.size()
+	for id: String in game.roster:
+		game.roster[id]["lv"] = 38
+	await go(m, cls("map_screen").new())
+	m._screen.load_area("casa", Vector2(380, 230), "up")
+	await secs(0.8)
+	await snap("sogno_letto")
+	for l: String in ["old10|happy|Oh, finalmente! Siamo in undici da un'ora e ci mancavano gli avversari.", "old8|determined|E io sono Ada. Se dici che le ragazze stanno a guardare, ti faccio un tunnel.", "old1|normal|Era dentro. Si vedeva benissimo."]:
+		var s: Control = cls("story_screen").new()
+		s.setup(["@bg:stadium_night", l])
+		await go(m, s)
+		await secs(1.6)
+		await snap("sogno_" + l.get_slice("|", 0))
+	m.play_dream()
+	await secs(2.5)
+	await snap("sogno_partita")
+
+
 func s_national(m: Control) -> void:
 	game.new_game()
 	game.flags["riccardo"] = 1
