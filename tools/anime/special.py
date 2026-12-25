@@ -3,6 +3,7 @@ from chars import Q
 NEG="from behind, from below, ass focus, crotch, extra ball, extra arms, extra legs, chibi, emblem, brand logo, jersey number, bad hands, bad feet, text, lowres, bad anatomy, error, worst quality, low quality, low score, signature, watermark, blurry"
 KICK="shouting, full body, from side, midair, kicking one soccer ball"
 LOOK={
+"old10":"1boy, teenage boy, spiky dark blue hair, white headband, blue eyes, beige soccer uniform, brown trim",
 "arbitro":"1boy, adult man, short black hair, plain yellow referee shirt, black shorts, black wristwatch",
 "leo":"1boy, teenage boy, spiky blue hair, red headband, blue eyes, orange soccer uniform, white shorts",
 "nico":"1boy, teenage boy, wavy blonde hair, light blue eyes, orange soccer uniform, white shorts",
@@ -15,6 +16,7 @@ LOOK={
 T={
 "arbitro":("arbitro","serious, upper body, blowing whistle, whistle in mouth, pointing at viewer, raised arm, soccer stadium, dramatic light"),
 "tiro_cometa":("leo",KICK+", burning ball, orange fire trail, comet, night sky, stadium"),
+"prima_cometa":("old10",KICK+", white golden comet trail, starry night sky, seaside dirt field, sepia light"),
 "supernova":("leo",KICK+", glowing golden ball, supernova explosion, light rays, galaxy, starry sky"),
 "fulmine_dorato":("nico",KICK+", golden lightning, electricity, sparks, dark clouds, stadium"),
 "rovesciata_sole":("nico","short hair, shouting, full body, from side, midair, leaning back, high kick, leg up, kicking one soccer ball, huge sun, sunset, orange sky, sun rays, stadium"),
