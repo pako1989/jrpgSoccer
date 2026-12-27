@@ -17,10 +17,14 @@ func _ready() -> void:
 	var top := _row("Opzioni", UI.button("Guida", func() -> void: get_parent().add_child(GuidePanel.new()), Vector2(120, 38), Color("8a5bd0")))
 	top.add_child(close)
 	v.add_child(top)
+	var vol := UI.hbox(10)
 	for k: Array in [["music", "Musica"], ["sfx", "Effetti"]]:
-		v.add_child(_row(k[1], _volume(k[0])))
+		vol.add_child(_row(k[1], _volume(k[0])))
+		vol.get_child(-1).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_child(vol)
 	v.add_child(_row("Difficoltà (dalla prossima partita)", _cycle("difficulty", MatchSetup.DIFF_NAMES)))
 	v.add_child(_row("Durata partita", _cycle("half", ["Breve", "Normale", "Lunga"])))
+	v.add_child(_row("Duelli lontani dalle porte", _toggle("run_duels", "Di corsa", "Con i comandi")))
 	v.add_child(_row("Tiri e parate con il tocco a tempo", _toggle("timing", "Sì", "No")))
 	v.add_child(_row("Scene d'azione", _toggle("fast", "Rapide", "Complete")))
 	var h := UI.hbox(8)
@@ -40,7 +44,7 @@ func _row(t: String, c: Control) -> Control:
 
 func _volume(k: String) -> Control:
 	var h := UI.hbox(8)
-	var bar := UI.bar(Game.options[k], 1.0, UI.GOLD, Vector2(120, 12))
+	var bar := UI.bar(Game.options[k], 1.0, UI.GOLD, Vector2(76, 12))
 	bar.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	var ch := func(d: float) -> void:
 		Game.options[k] = clampf(snappedf(Game.options[k] + d, 0.1), 0.0, 1.0)

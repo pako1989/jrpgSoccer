@@ -25,6 +25,7 @@ var _marks: Node2D
 var _fx: FieldFx
 var _spr := {}
 var _anim := {}
+var _slip := {}               # scarto da recuperare dopo un duello di corsa, per non far saltare le figure
 var _ball: Sprite2D
 var _shadow: Node2D
 var _hud: Control
@@ -757,24 +758,61 @@ func _process(d: float) -> void:
 			_radio.play(d)
 		_radio.position = Vector2((size.x - _radio.size.x) / 2, _flowbar.position.y + 10)
 		var left := minf(d, 0.1)
-		_plain_pass()
+		sim.on_run = Game.options["run_duels"] and not tutorial
+		_flow_on()
 		while left > 0.0 and sim.events.is_empty() and sim.phase != MatchSim.Phase.DECIDE and sim.phase != MatchSim.Phase.DONE:
 			var st := minf(left, 1.0 / 60.0)
 			sim.tick(st, _joy if _joy.length() > 0.25 else _keys())
 			left -= st
-			_plain_pass()
+			_flow_on()
 		if not sim.events.is_empty() or sim.phase == MatchSim.Phase.DECIDE or sim.phase == MatchSim.Phase.DONE:
 			_drain()
 	_sync(d)
 
 
-## Un passaggio normale non ferma niente: si sente e basta, e il pollice resta sulla levetta.
-func _plain_pass() -> void:
-	while not sim.events.is_empty() and sim.events[0]["type"] == "pass" and sim.events[0]["opt"]["tech"] == "" and sim.phase == MatchSim.Phase.FLIGHT:
-		var e: Dictionary = sim.events.pop_front()
+## Passaggi normali e duelli di corsa non fermano niente: il pollice resta sulla levetta.
+func _flow_on() -> void:
+	while not sim.events.is_empty():
+		var e: Dictionary = sim.events[0]
+		var duel: bool = e["type"] == "duel" and e.get("run", false) and (autoplay or Game.flags.has("regola_corsa"))      # il primo passa da _drain, che lo spiega
+		if not duel and not (e["type"] == "pass" and e["opt"]["tech"] == "" and sim.phase == MatchSim.Phase.FLIGHT):
+			return
+		sim.events.pop_front()
 		_radio.hear(e)
 		_talk.hear(e)
-		Snd.play("pass")
+		if duel:
+			_run_duel(e)
+		else:
+			Snd.play("pass")
+
+
+## Duello lontano dalle porte: si vede in campo, senza scena.
+func _run_duel(e: Dictionary) -> void:
+	var a: MatchSim.Player = e["att"]
+	var d: MatchSim.Player = e["def"]
+	for p: MatchSim.Player in [a, d]:
+		if _spr.has(p):
+			_slip[p] = _spr[p].position - p.pos
+	var good: bool = e["win"] == (a.team == 0)
+	var text: String = {"dribble": "Superato!", "pass": "Passata!", "onetwo": "Triangolo!"}[e["ao"]["type"]]
+	if not e["win"]:
+		text = "Contrasto!" if e["dop"]["type"] == "tackle" else "Intercettato!"
+	var at := d.pos if e["win"] else a.pos
+	_fx.burst(at, 12)
+	if e["win"]:
+		Snd.play("dribble")
+	else:
+		Snd.play("tackle")
+	var l := UI.label(text, 24, UI.GREEN if good else Color("ff8a78"), 7)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	l.add_theme_font_override("font", get_theme_font("font", "Label"))      # sotto un Node2D il tema non arriva
+	_world.add_child(l)
+	l.reset_size()
+	l.position = at - Vector2(l.size.x / 2, 74)
+	var t := l.create_tween()
+	t.tween_property(l, "position:y", l.position.y - 16, 0.8).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(l, "modulate:a", 0.0, 0.3).set_delay(0.6)
+	t.tween_callback(l.queue_free)
 
 
 func _keys() -> Vector2:
@@ -796,7 +834,11 @@ func _sync(d: float) -> void:
 	Snd.heat(_heat())
 	for p: MatchSim.Player in _spr:
 		var s: Sprite2D = _spr[p]
-		s.position = p.pos
+		if _slip.has(p):
+			_slip[p] = _slip[p].move_toward(Vector2.ZERO, d * 420.0)
+			if _slip[p] == Vector2.ZERO:
+				_slip.erase(p)
+		s.position = p.pos + _slip.get(p, Vector2.ZERO)
 		if absf(p.face.x) >= absf(p.face.y) * 0.8:
 			s.frame_coords.y = 0
 			s.flip_h = p.face.x < 0
@@ -812,7 +854,7 @@ func _sync(d: float) -> void:
 			_anim[p] += d * 9.0
 			f = 1 + int(_anim[p]) % 4
 		s.frame_coords.x = f
-	_ball.position = sim.ball + Vector2(0, 0.5)
+	_ball.position = sim.ball + Vector2(0, 0.5) + _slip.get(sim.carrier, Vector2.ZERO)
 	_ball.offset = Vector2(0, -5 - sim.ball_h) / _ball.scale
 	if not _busy:
 		_ball.frame = int(_t * 20) % 8
@@ -886,7 +928,10 @@ func _drain() -> void:
 func _play(e: Dictionary) -> void:
 	match e["type"]:
 		"duel":
-			if not e["shot"]:
+			if e.get("run", false):
+				_run_duel(e)
+				await _tip_once("corsa", "Lontano dalle porte i duelli si giocano di corsa: scegliamo noi la mossa. Passa prima del contatto, o usa SCATTO! Vicino alle porte decidi tu. Si cambia dalle Opzioni.")
+			elif not e["shot"]:
 				await _cut.duel(e)
 		"shot":
 			await _cut.shot(e)
