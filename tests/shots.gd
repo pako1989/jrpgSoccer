@@ -30,7 +30,7 @@ func _initialize() -> void:
 	var main: Control = load("res://scenes/main.tscn").instantiate()
 	root.add_child(main)
 	await secs(1.4)
-	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter", "life", "quick"]:
+	for t in ["title", "options", "difficulty", "story", "hub", "squad", "formation", "training", "shop", "scout", "match", "subs", "duo", "rules", "scenes", "duel", "shot", "save", "aerial", "pen", "result", "map", "choice", "world", "national", "cup", "cards", "quests", "surge", "tactics", "storydrill", "grades", "hearts", "dream", "bans", "album", "weather", "season", "mapdrill", "guide", "slots", "radio", "packs", "stadium", "versus", "daily", "held", "timing", "dash", "banter", "life", "quick", "run"]:
 		if want.is_empty() or t in want:
 			cls("versus").skip = t != "versus"
 			await call("s_" + t, main)
@@ -627,6 +627,32 @@ func s_quick(m: Control) -> void:
 	v.sim._duel_cd = 9.0
 	await secs(0.5)
 	await snap("quick_dif")
+	v._quit = true
+
+
+## Duello di corsa in campo, spiegazione compresa.
+func s_run(m: Control) -> void:
+	var v: Control = (await scene(m, "tigri"))[0]
+	v._quit = false
+	v.sim._duel_cd = 99.0
+	while v._busy:
+		await process_frame
+	for i in 3:
+		game.flags["regola_corsa"] = 1
+		if i == 2:
+			game.flags.erase("regola_corsa")
+		var a: Object = v.sim.teams[i % 2][9]
+		var d: Object = v.sim.teams[1 - i % 2][5]
+		a.stun = 0.0
+		d.stun = 0.0
+		v.sim._give(a)
+		a.pos = Vector2(800, 480)
+		d.pos = a.pos + Vector2(10 if i % 2 == 0 else -10, 0)
+		v.sim._duel_cd = 0.0
+		await secs(0.35)
+		await snap("run_%d" % i)
+		v.sim._duel_cd = 9.0
+		await secs(0.9)
 	v._quit = true
 
 
