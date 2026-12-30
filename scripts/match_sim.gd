@@ -31,6 +31,8 @@ const THROW := 330.0          # quanto lontano arriva una rimessa con le mani
 const MIN_TEAM := 9           # sotto questo numero l'arbitro perdona: niente partite senza squadra
 const SURGE := 14.0           # secondi di corsa che dura uno slancio
 const FLOW := {"duel": 13.0, "tech": 6.0, "save": 20.0, "block": 12.0, "goal": 8.0, "hurt": 30.0}      # quanto riempie la barra
+const QUICK := 0.86            # un passaggio al volo e' meno preciso di uno scelto con calma
+const HURRY := 0.3           # e lo e' ancora meno se se ne fanno tanti di fila
 const DASH := 1.1              # secondi di uno scatto
 const DASH_CD := 4.5           # riposo prima del prossimo
 const DASH_COST := 0.035       # energia spesa
@@ -85,6 +87,7 @@ var ball_h := 0.0
 var events: Array = []
 var decision: Dictionary = {}
 var active_def: Player        # difensore guidato dal giocatore
+var def_hold := 0.0           # secondi in cui il difensore scelto a mano non viene cambiato
 var rng := RandomNumberGenerator.new()
 var shots: Array = [0, 0]
 var possession: Array = [0.0, 0.0]
@@ -103,6 +106,8 @@ var flow: Array = [0.0, 0.0]      # barra dello slancio, 0-100
 var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 
 var dash_cd: Array = [0.0, 0.0]   # riposo dopo lo scatto
+
+var hurry := 0.0                  # passaggi al volo fatti da poco
 
 var style: Array = [{}, {}]       # modo di giocare, vedi data/styles.json
 var tactic: Array = ["equilibrio", "equilibrio"]      # vedi data/tactics.json
@@ -426,6 +431,25 @@ func start_surge(t: int) -> void:
 
 
 ## Chi scatterebbe adesso: chi ha il pallone o il difensore guidato.
+func can_switch(t: int) -> bool:
+	return phase == Phase.RUN and carrier != null and human[t] and carrier.team != t and carrier.role != "GK"
+
+
+## Cambia il difensore guidato: quello indicato, o il piu' vicino al pallone tra gli altri.
+func switch_def(t: int, to: Player = null) -> bool:
+	if not can_switch(t):
+		return false
+	if to == null:
+		for p: Player in teams[t]:
+			if p != active_def and p.role != "GK" and p.stun <= 0.0 and (to == null or p.pos.distance_to(ball) < to.pos.distance_to(ball)):
+				to = p
+	if to == null or not to in teams[t] or to.role == "GK" or to.stun > 0.0:
+		return false
+	active_def = to
+	def_hold = 4.0
+	return true
+
+
 func dasher(t: int) -> Player:
 	if carrier == null:
 		return null
@@ -454,6 +478,8 @@ func tick(dt: float, dir := Vector2.ZERO) -> void:
 	var minutes := dt * 45.0 / half_seconds
 	clock += minutes
 	_duel_cd -= dt
+	def_hold = maxf(0.0, def_hold - dt)
+	hurry = maxf(0.0, hurry - dt * 0.3)
 	if phase == Phase.RUN:
 		_rethink()
 	for tm in 2:
@@ -508,7 +534,7 @@ func _move_teams(dt: float, dir: Vector2, owner_team: int) -> void:
 			c.sort_custom(func(a: Player, b: Player) -> bool: return a.pos.distance_squared_to(ball) < b.pos.distance_squared_to(ball))
 			chasers = c.slice(0, int(trait_of(tm, "press", 2)))
 			if human[tm] and not chasers.is_empty():
-				if active_def == null or active_def.stun > 0.0 or active_def.pos.distance_to(ball) > chasers[0].pos.distance_to(ball) + 60.0:
+				if active_def == null or active_def.stun > 0.0 or def_hold <= 0.0 and active_def.pos.distance_to(ball) > chasers[0].pos.distance_to(ball) + 60.0:
 					active_def = chasers[0]
 		for p: Player in teams[tm]:
 			if p == carrier or p == _flight.get("to"):
@@ -738,6 +764,21 @@ func can_command() -> bool:
 func open_command() -> void:
 	if can_command():
 		_ask(carrier.team, "free", carrier, null, _att_options(carrier, null, true), "Che cosa fai?")
+
+
+func quick_mult() -> float:
+	return QUICK / (1.0 + HURRY * hurry)
+
+
+## Passaggio rapido, senza fermare l'azione. Falso se non si puo' fare.
+func quick_pass(to: Player) -> bool:
+	if not can_command() or to == carrier or not to in teams[carrier.team] or to.role == "GK" or is_offside(carrier, to):
+		return false
+	var p := carrier
+	var o := opt(p, "pass")
+	_launch_pass(p, to, o["mult"] * pay(p, o) * quick_mult(), null, o)
+	hurry += 1.0
+	return true
 
 
 func _keeper_ball() -> void:

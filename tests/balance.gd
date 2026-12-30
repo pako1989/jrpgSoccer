@@ -19,6 +19,7 @@ var tactic := "equilibrio"    # con "tattica=nome"
 var season := 1              # con "stagione=n": storia ricominciata, tutti al livello 39
 var sky := "sereno"           # con "meteo=nome"
 var dashes := true           # "piano" = senza scatti
+var quick := false            # "rapido" = passa spesso al volo a chi e' libero
 var timing := true           # "fermo" = senza tocchi a tempo
 var daily := ""               # con "sfida=regola": partita della sfida del giorno, al livello che avrebbe
 var sloppy := 0.25            # quota di scelte a caso
@@ -43,6 +44,8 @@ func _initialize() -> void:
 			sky = a.substr(6)
 		elif a == "piano":
 			dashes = false
+		elif a == "rapido":
+			quick = true
 		elif a == "fermo":
 			timing = false
 		elif a.begins_with("sfida="):
@@ -155,6 +158,10 @@ func play(m: Object, ev: Dictionary) -> void:
 		m.tick(1.0 / 20.0)
 		if dashes and m.can_dash(0) and luck.randf() < 0.1:
 			m.start_dash(0)
+		if quick and m.can_command() and luck.randf() < 0.06:
+			var to: Object = m._best_target(m.carrier)
+			if to and m.pass_risk(m.carrier, to, m.quick_mult()) < 0.2:
+				m.quick_pass(to)
 		if m.can_surge(0) and m.carrier and m.carrier.team == 0:      # come un giocatore attento: si parte con il pallone
 			m.start_surge(0)
 		if m.can_command() and m.carrier.pos.distance_to(m.goal_of(0)) < 260.0 and luck.randf() < 0.05:

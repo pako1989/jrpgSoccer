@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "fieldfx", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -866,6 +866,8 @@ func t_touch() -> bool:
 	game.tutorial_done = true
 	game.flags["stile_molo"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	main.play_match("molo", 2, true)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -887,6 +889,51 @@ func t_touch() -> bool:
 	await touch(v._run.get_global_rect().get_center(), false, 1)
 	await touch(Vector2(120, 150), false)
 	check(v._joy == Vector2.ZERO, "levetta rilasciata")
+	for side in 2:                          # passaggio al volo: a sinistra con un colpetto, a destra appena si tocca
+		v.sim._give(v.sim.teams[0][9])
+		v.sim._duel_cd = 9.0
+		for q: Object in v.sim.teams[0] + v.sim.teams[1]:
+			q.stun = 9.0
+			q.pos = Vector2(1500 if q.team == 1 else 60, 60)
+		var from: Object = v.sim.carrier
+		var to: Object = v.sim.teams[0][8]
+		from.pos = Vector2(800, 480)
+		to.pos = from.pos + Vector2(-150 if side == 0 else 150, 40)
+		v.sim.ball = from.pos
+		await create_timer(0.5).timeout
+		v.sim._duel_cd = 9.0
+		var at: Vector2 = to.pos + v._world.position + Vector2(0, -16)
+		check(v._mates.any(func(m: Dictionary) -> bool: return m["p"] == to), "compagno segnato")
+		await touch(at, true)
+		await touch(at, false)
+		check(v.sim.carrier != from and (v.sim._flight.get("to") == to or v.sim.carrier == to), "passaggio al volo %d" % side)
+		check(not v._busy, "l'azione non si ferma")
+		await create_timer(0.6).timeout
+		check(v.sim.carrier == to, "arriva %d" % side)
+	for q: Object in v.sim.teams[0]:
+		q.stun = 0.0
+	v.sim._give(v.sim.teams[1][9])
+	v.sim.carrier.pos = Vector2(800, 480)
+	v.sim.ball = Vector2(800, 480)
+	for i in 3:
+		v.sim.teams[0][7 + i].pos = Vector2(500 + i * 60, 480 + i * 60)
+	v.sim._duel_cd = 9.0
+	await create_timer(0.4).timeout
+	var was: Object = v.sim.active_def
+	check(was != null and v._swap.visible and not v._cmd.visible, "in difesa c'e' CAMBIA")
+	await touch(v._swap.get_global_rect().get_center(), true)
+	await touch(v._swap.get_global_rect().get_center(), false)
+	var now: Object = v.sim.active_def
+	check(now != null and now != was, "cambia difensore")
+	for q: Object in v.sim.teams[0]:
+		if q != now and q.role != "GK" and v._view().grow(-60).has_point(q.pos):
+			var spot: Vector2 = q.pos + v._world.position + Vector2(0, -16)
+			await touch(spot, true)
+			await touch(spot, false)
+			check(v.sim.active_def != now, "si prende chi si tocca")
+			break
+	v.sim._give(v.sim.teams[0][9])
+	v.sim._duel_cd = 9.0
 	v.sim._duel_cd = 9.0
 	check(await press(v, "II"), "pausa")
 	check(await press(v, "Riprendi"), "riprendi")
@@ -1139,6 +1186,8 @@ func t_halftime() -> bool:
 	await create_timer(0.6).timeout
 	game.flags["stile_falco"] = 1
 	game.flags["regola_scatto"] = 1
+	game.flags["regola_passaggio"] = 1
+	game.flags["regola_cambia"] = 1
 	main.play_match("falco", 12, false)
 	await create_timer(1.0).timeout
 	var v: Control = main._screen
@@ -1204,6 +1253,9 @@ func t_story() -> bool:
 			s.back()
 		elif n == "MatchView":
 			s.autoplay = true
+			for b in s.get_children():       # un suggerimento aperto prima di autoplay aspetta un tocco
+				if b is Button:
+					b.pressed.emit()
 			if not fixed.has(s.get_instance_id()):        # partita accorciata e vinta
 				fixed[s.get_instance_id()] = true
 				s.sim.half_seconds = 14.0
@@ -1607,6 +1659,36 @@ func t_awards() -> bool:
 	s.queue_free()
 	await process_frame
 	game.new_game()
+	return true
+
+
+## Segni sul campo: nascono, spariscono, restano pochi e non cambiano la partita.
+func t_fieldfx() -> bool:
+	game.new_game()
+	for w: String in db.weather:
+		var ends: Array = []
+		for on: bool in [false, true]:
+			var m := new_sim("tigri", 3, [false, false])
+			m.set_weather(w)
+			var fx: Node2D = load("res://scripts/field_fx.gd").new(m)
+			fx.view = Rect2(0, 0, 1600, 960)
+			var most := 0
+			var trail := 0
+			for i in 400:
+				m.tick(0.05)
+				m.events.clear()
+				if on:
+					fx.step(0.05)
+					most = maxi(most, fx.bits.size())
+					trail = maxi(trail, fx.trail.size())
+			ends.append([m.score.duplicate(), m.ball])
+			if on:
+				check(most > 5 and most <= fx.MANY and fx.prints.size() <= fx.MANY, "%s: pezzetti %d" % [w, most])
+				check(trail > 3 and trail <= 17, "scia %d" % trail)
+				check((fx.prints.size() > 0) == (w == "neve"), "impronte solo sulla neve")
+			fx.air.free()
+			fx.free()
+		check(ends[0] == ends[1], "stessa partita con e senza: " + w)
 	return true
 
 
