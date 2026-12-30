@@ -1253,6 +1253,9 @@ func t_story() -> bool:
 			s.back()
 		elif n == "MatchView":
 			s.autoplay = true
+			for b in s.get_children():       # un suggerimento aperto prima di autoplay aspetta un tocco
+				if b is Button:
+					b.pressed.emit()
 			if not fixed.has(s.get_instance_id()):        # partita accorciata e vinta
 				fixed[s.get_instance_id()] = true
 				s.sim.half_seconds = 14.0
