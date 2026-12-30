@@ -19,6 +19,7 @@ var tactic := "equilibrio"    # con "tattica=nome"
 var season := 1              # con "stagione=n": storia ricominciata, tutti al livello 39
 var sky := "sereno"           # con "meteo=nome"
 var dashes := true           # "piano" = senza scatti
+var on_run := false           # "corsa" = duelli lontani dalle porte senza fermarsi
 var quick := false            # "rapido" = passa spesso al volo a chi e' libero
 var timing := true           # "fermo" = senza tocchi a tempo
 var daily := ""               # con "sfida=regola": partita della sfida del giorno, al livello che avrebbe
@@ -46,6 +47,8 @@ func _initialize() -> void:
 			dashes = false
 		elif a == "rapido":
 			quick = true
+		elif a == "corsa":
+			on_run = true
 		elif a == "fermo":
 			timing = false
 		elif a.begins_with("sfida="):
@@ -116,7 +119,7 @@ func _initialize() -> void:
 					s[k] += m.shots[k]
 				w[m.winner() if m.winner() >= 0 else 2] += 1
 			print("%-6s %-9s gol %.1f-%.1f tiri %.1f-%.1f  vinte %d%%  V/S/P %s" % [row[0], setup.DIFF_NAMES[diff], g[0] / float(n), g[1] / float(n), s[0] / float(n), s[1] / float(n), 100 * w[0] / n, w])
-			print("       a partita: duelli %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f gialli %.2f rossi %.2f rimesse %.1f" % ["duel", "pass", "foul", "rigore", "corner", "offside", "giallo", "rosso", "throwin"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
+			print("       a partita: duelli %.1f di corsa %.1f passaggi %.1f falli %.1f rigori %.2f angoli %.1f fuorigioco %.1f gialli %.2f rossi %.2f rimesse %.1f" % ["duel", "corsa", "pass", "foul", "rigore", "corner", "offside", "giallo", "rosso", "throwin"].map(func(x: String) -> float: return ev.get(x, 0) / float(n)))
 	quit()
 
 
@@ -147,6 +150,7 @@ func shop(game: Node, db: Node, r: int) -> void:
 
 func play(m: Object, ev: Dictionary) -> void:
 	var half := 1
+	m.on_run = on_run
 	while m.phase != 3:
 		if m.phase == 2:
 			var o := pick(m.decision)
@@ -181,6 +185,8 @@ func count(m: Object, ev: Dictionary) -> void:
 			var c: String = "giallo" if e["card"] == 1 else "rosso"
 			ev[c] = int(ev.get(c, 0)) + 1
 		ev[k] = int(ev.get(k, 0)) + 1
+		if e.get("run", false):
+			ev["corsa"] = int(ev.get("corsa", 0)) + 1
 	m.events.clear()
 
 

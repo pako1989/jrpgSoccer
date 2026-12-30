@@ -33,6 +33,8 @@ const SURGE := 14.0           # secondi di corsa che dura uno slancio
 const FLOW := {"duel": 13.0, "tech": 6.0, "save": 20.0, "block": 12.0, "goal": 8.0, "hurt": 30.0}      # quanto riempie la barra
 const QUICK := 0.86            # un passaggio al volo e' meno preciso di uno scelto con calma
 const HURRY := 0.3           # e lo e' ancora meno se se ne fanno tanti di fila
+const FAR := 560.0             # oltre questa distanza dalla porta da segnare un duello non e' ancora un pericolo
+const HOME := 420.0            # e la nostra porta deve essere almeno cosi' lontana
 const DASH := 1.1              # secondi di uno scatto
 const DASH_CD := 4.5           # riposo prima del prossimo
 const DASH_COST := 0.035       # energia spesa
@@ -106,6 +108,8 @@ var flow: Array = [0.0, 0.0]      # barra dello slancio, 0-100
 var surge: Array = [0.0, 0.0]     # secondi di slancio rimasti
 
 var dash_cd: Array = [0.0, 0.0]   # riposo dopo lo scatto
+
+var on_run := false               # i duelli lontani dalle porte si risolvono da soli, senza fermare il gioco
 
 var hurry := 0.0                  # passaggi al volo fatti da poco
 
@@ -838,6 +842,41 @@ func shot_chance(p: Player, mult: float, aerial: bool) -> float:
 
 # ---------------------------------------------------------------- duelli
 
+## Un duello a centrocampo, che si puo' giocare senza fermarsi.
+func far_duel(a: Player) -> bool:
+	return on_run and a.pos.distance_to(goal_of(a.team)) > FAR and a.pos.distance_to(goal_of(1 - a.team)) > HOME
+
+
+## Chi e' guidato dal giocatore sceglie da solo la mossa base migliore secondo l'indizio. Niente tecniche: si tengono per le azioni decisive.
+func _run_duel(a: Player, d: Player) -> void:
+	for p: Player in [a, d]:
+		var key := "att_opt" if p == a else "def_opt"
+		if human[p.team]:
+			continue
+		_duel[key] = opt(p, _duel[key]["type"])
+	if human[a.team]:
+		var seen := _hinted(_duel["def_opt"]["type"], ["tackle", "intercept", "block"])
+		var best := opt(a, "dribble")
+		var mate := _best_target(a)
+		var p := opt(a, "pass")
+		if mate and not is_offside(a, mate) and pass_risk(a, mate) < 0.35 and duel_chance(a, p, d, opt(d, seen)) > duel_chance(a, best, d, opt(d, seen)):
+			best = p
+			_duel["target"] = mate
+		_duel["att_opt"] = best
+	if human[d.team]:
+		var seen := _hinted(_duel["att_opt"]["type"], ["dribble", "pass"])
+		var t := opt(d, "tackle")
+		var i := opt(d, "intercept")
+		_duel["def_opt"] = i if d.yellow > 0 or duel_chance(a, opt(a, seen), d, i) < duel_chance(a, opt(a, seen), d, t) else t
+	_duel["run"] = true
+	_resolve_duel()
+
+
+## L'indizio sull'avversario: quasi sempre vero.
+func _hinted(truth: String, all: Array) -> String:
+	return truth if rng.randf() < hint_truth else all[rng.randi() % all.size()]
+
+
 func _begin_duel(a: Player, d: Player) -> void:
 	a.face = (d.pos - a.pos).normalized() if a.pos != d.pos else a.face
 	d.face = -a.face
@@ -846,9 +885,11 @@ func _begin_duel(a: Player, d: Player) -> void:
 		_duel["att_opt"] = _ai_attack(a, d)
 	if not human[d.team]:
 		_duel["def_opt"] = _ai_defend(a, d)
+	if far_duel(a) and human[a.team] != human[d.team]:
+		_run_duel(a, d)
+		return
 	if human[a.team]:
-		var truth: String = _duel["def_opt"]["type"]
-		var seen := truth if rng.randf() < hint_truth else ["tackle", "intercept", "block"][rng.randi() % 3] as String
+		var seen := _hinted(_duel["def_opt"]["type"], ["tackle", "intercept", "block"])
 		var ops := _att_options(a, d, false)
 		for o: Dictionary in ops:
 			if o["type"] != "shot":
@@ -856,8 +897,7 @@ func _begin_duel(a: Player, d: Player) -> void:
 		var wait := expected()
 		_ask(a.team, "duel_att", a, d, ops, "%s: %s" % [d.short, HINT_DEF[seen] if wait == "" else "Ti ha studiato! Si aspetta un %s." % BASE_LABEL[wait].to_lower()])
 	elif human[d.team]:
-		var truth: String = _duel["att_opt"]["type"]
-		var seen := truth if rng.randf() < hint_truth else ["dribble", "pass", "shot"][rng.randi() % 3] as String
+		var seen := _hinted(_duel["att_opt"]["type"], ["dribble", "pass", "shot"])
 		var ops: Array = []
 		for ty: String in ["tackle", "intercept", "block"]:
 			ops.append(opt(d, ty))
@@ -1249,6 +1289,7 @@ func _resolve_duel() -> void:
 	var ao: Dictionary = _duel["att_opt"]
 	var dop: Dictionary = _duel["def_opt"]
 	var target: Player = _duel.get("target")
+	var run: bool = _duel.get("run", false)
 	_duel = {}
 	_duel_cd = 2.4
 	var ka := pay(a, ao)
@@ -1268,7 +1309,7 @@ func _resolve_duel() -> void:
 		target = _partner(a)
 	elif ao["type"] == "pass" and target == null:
 		target = _best_target(a)
-	_emit("duel", {"att": a, "def": d, "ao": ao, "dop": dop, "win": win, "shot": false, "target": target})
+	_emit("duel", {"att": a, "def": d, "ao": ao, "dop": dop, "win": win, "shot": false, "target": target, "run": run})
 	if rng.randf() < foul_risk(d, dop):
 		_foul(a, d, dop)
 		return

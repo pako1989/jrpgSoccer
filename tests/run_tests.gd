@@ -23,7 +23,7 @@ func _initialize() -> void:
 	game.options["music"] = 0.0
 	game.options["sfx"] = 0.0
 	var only := OS.get_cmdline_user_args()
-	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "fieldfx", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
+	for t in ["data", "text", "save", "progress", "oldsave", "difficulty", "subs", "duo", "rules", "training", "shop", "styles", "goals", "surge", "tactics", "grades", "hearts", "dream", "bans", "album", "weather", "season", "memory", "guide", "slots", "radio", "cards", "audio", "versus", "daily", "held", "timing", "dash", "banter", "assist", "awards", "life", "fieldfx", "onrun", "runview", "sim", "pens", "layout", "quests", "touch", "map", "choices", "reach", "halftime", "national", "cup", "story"]:
 		if only.is_empty() or t in only:
 			check(await call("t_" + t) == true, t + " interrotto")
 	print("Risultati: %d ok, %d falliti" % [ok, bad])
@@ -1435,7 +1435,11 @@ func t_held() -> bool:
 		main.callv({"match": "play_match", "cup": "play_cup", "daily": "play_daily", "dream": "play_dream"}[kind], ["volpi", 9, true] if kind == "match" else [])
 		await _until(func() -> bool: return not main._busy and is_a(main._screen, "MatchView"))
 		var v: Object = main._screen
+		var today: String = v.sim.rule
+		if today == "golden":            # un gol chiuderebbe la partita prima della fotografia
+			v.sim.rule = ""
 		_advance(v.sim, 20.0 if v.sim.half == 1 else 60.0)
+		v.sim.rule = today
 		v.sim.score[0] = 3
 		v.sim.events.clear()
 		main._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
@@ -1692,6 +1696,103 @@ func t_fieldfx() -> bool:
 	return true
 
 
+## Duelli di corsa: solo lontano dalle porte, senza domande ne' tecniche; vicino si sceglie ancora.
+func t_onrun() -> bool:
+	game.new_game()
+	var far := 0
+	var near := 0
+	for on: bool in [false, true]:
+		for n in 6:
+			var m := new_sim("tigri", 50 + n, [true, false])
+			m.on_run = on
+			var last: Array = []
+			while m.phase != m.Phase.DONE:
+				if m.phase == m.Phase.DECIDE:
+					var dc: Dictionary = m.decision
+					if dc["kind"] in ["duel_att", "duel_def"]:
+						var a: Object = dc["actor"] if dc["kind"] == "duel_att" else dc["foe"]
+						check(not m.far_duel(a), "vicino alle porte si sceglie")
+						near += int(on)
+					var en: Array = dc["options"].filter(func(o: Dictionary) -> bool: return o["enabled"])
+					m.choose(en[m.rng.randi() % en.size()])
+				else:
+					m.tick(0.05)
+				for e: Dictionary in m.events:
+					if e.get("run", false):
+						far += 1
+						check(on, "di corsa solo se acceso")
+						check(e["ao"]["tech"] == "" and e["dop"]["tech"] == "" and not e["shot"], "di corsa niente tecniche")
+						last.append(e["win"])
+				m.events.clear()
+			check(not on or (true in last and false in last), "si vince e si perde")
+	check(far > 60 and near > 60, "di corsa %d, scelti %d" % [far, near])
+	# chi e' ammonito non rischia il contrasto
+	var s := new_sim("tigri", 3, [true, false])
+	s.on_run = true
+	for i in 30:
+		var a: Object = s.teams[1][9]
+		var d: Object = s.teams[0][5]
+		s._give(a)
+		a.pos = Vector2(800, 480)
+		d.pos = Vector2(790, 480)
+		d.yellow = 1
+		s.events.clear()
+		s._begin_duel(a, d)
+		var ev: Array = s.events.filter(func(e: Dictionary) -> bool: return e["type"] == "duel")
+		check(ev.size() == 1 and ev[0]["dop"]["type"] == "intercept", "ammonito: intercetto")
+		s.phase = s.Phase.RUN
+	return true
+
+
+## Nella schermata il duello di corsa non toglie il dito dalla levetta e non apre pannelli.
+func t_runview() -> bool:
+	game.new_game()
+	game.chapter = 1
+	game.tutorial_done = true
+	for k: String in ["stile_tigri", "regola_scatto", "regola_corsa", "regola_passaggio", "regola_cambia"]:
+		game.flags[k] = 1
+	for w: String in db.weather:           # il tempo e' a caso: nessuna spiegazione in mezzo
+		game.flags["meteo_" + w] = 1
+	load("res://scripts/versus.gd").skip = true
+	var main: Control = load("res://scenes/main.tscn").instantiate()
+	root.add_child(main)
+	for i in 30:
+		await process_frame
+	main.play_match("tigri", 5, true)
+	await _within(func() -> bool: return not main._busy and is_a(main._screen, "MatchView") and not main._screen._busy)
+	var v: Control = main._screen
+	v.sim.style[1] = v.sim.style[1].merged({"rough": -1.0}, true)      # un fallo aprirebbe la punizione
+	for on: bool in [true, false]:
+		game.options["run_duels"] = on
+		var a: Object = v.sim.teams[0][9]
+		var d: Object = v.sim.teams[1][5]
+		for q: Object in v.sim.teams[0] + v.sim.teams[1]:
+			q.stun = 9.0
+			q.pos = Vector2(1500 if q.team == 1 else 60, 60)
+		v.sim._give(a)
+		v.sim.phase = v.sim.Phase.RUN
+		v.sim.events.clear()
+		a.pos = Vector2(800, 480)
+		v.sim._duel_cd = 9.0
+		await touch(Vector2(120, 250), true)
+		check(v._joy_id == 0, "dito sulla levetta")
+		d.pos = a.pos + Vector2(8, 0)
+		d.stun = 0.0
+		v.sim._duel_cd = 0.0
+		await _within(func() -> bool: return v.sim.phase == v.sim.Phase.DECIDE or on and v.sim._duel_cd > 0.0)
+		check((v.sim.phase == v.sim.Phase.DECIDE) != on, "pannello solo se scelto")
+		if on:
+			check(v._joy_id == 0 and not v._busy, "la corsa continua")
+		await touch(Vector2(120, 250), false)
+		if v._busy and on:
+			await _within(func() -> bool: return not v._busy or v.sim.phase == v.sim.Phase.DECIDE)
+	game.options["run_duels"] = true
+	v._quit = true
+	main.queue_free()
+	await process_frame
+	return true
+
+
 ## Mappa viva: solo all'aperto, i piccioni scappano e tornano, non cambiano il salvataggio.
 func t_life() -> bool:
 	game.new_game()
@@ -1741,6 +1842,16 @@ func _until(f: Callable) -> void:
 			return
 		await process_frame
 	check(false, "attesa troppo lunga")
+
+
+## Come _until, ma a secondi: senza schermo i fotogrammi corrono piu' delle animazioni.
+func _within(f: Callable, secs := 12.0) -> void:
+	var end := Time.get_ticks_msec() + secs * 1000.0
+	while not f.call():
+		if Time.get_ticks_msec() > end:
+			check(false, "attesa oltre %d secondi" % int(secs))
+			return
+		await process_frame
 
 
 func t_daily() -> bool:

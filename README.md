@@ -16,6 +16,7 @@ Le stesse cose, più in breve, stanno nella Guida del gioco (Opzioni, Diario o P
 - **CAMBIA:** in difesa si guida un altro giocatore: tocca lui, o il pulsante per il più vicino al pallone.
 - **COMANDI:** ferma l'azione per passare o tirare.
 - **Duelli:** Contrasto ferma il dribbling, Intercetto ferma i passaggi, Blocco ferma i tiri. L'indizio sull'avversario è quasi sempre vero.
+- **Duelli di corsa:** lontano dalle due porte i duelli si risolvono in campo, senza pannello né scena e senza tecniche (`MatchSim.far_duel`). Dalle Opzioni si può tornare a sceglierli tutti.
 - **Tocco a tempo:** su tiri e parate un cerchio si stringe; toccare quando combacia dà fino al 12% di forza in più (`scripts/timing_ring.gd`, si spegne dalle Opzioni).
 - **Grinta (G):** serve per le tecniche speciali. Anche i portieri si stancano a forza di parare.
 - **Gradi delle tecniche:** una tecnica usata spesso sale a V2 e poi a V3, e rende di più. Il progresso si vede in Squadra.
